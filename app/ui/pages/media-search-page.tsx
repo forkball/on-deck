@@ -14,6 +14,7 @@ import { Page } from '../components/page.tsx'
 import { MediaItemCard } from '../components/media-item-card.tsx'
 import { markdownToPlainText } from '../components/markdown.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
+import { withSearchParams } from '../backLink.ts'
 
 // A result, with the single issues it collects when it has any: a volume's
 // (arrangeBookResults), or a series' own (data/catalog/series.ts).
@@ -83,7 +84,7 @@ export function MediaSearchPage(handle: Handle<MediaSearchPageProps>) {
     const ctx: ResultContext = {
       mediaType,
       interactionsByItemId,
-      returnTo: `${ui.hrefs.search()}?q=${encodeURIComponent(query)}`,
+      returnTo: withSearchParams(ui.hrefs.search(), { q: query }),
     }
 
     return (
