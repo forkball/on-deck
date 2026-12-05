@@ -1,7 +1,7 @@
 import type { Handle, RemixNode } from 'remix/ui'
 import { css } from 'remix/ui'
 
-import { routes } from '../../routes.ts'
+import { assetServer } from '../../assets.ts'
 
 export interface DocumentProps {
   children?: RemixNode
@@ -12,6 +12,21 @@ export interface DocumentProps {
 }
 
 const APP_NAME = readAppDisplayName('On%20Deck')
+
+const ENTRY = 'app/browser/entry.ts'
+
+// The entry's URL, and every module it imports, so the browser can fetch the
+// whole graph at once rather than discovering it an import at a time.
+//
+// Awaited here, at startup, because a component can't await. It has to be the
+// asset server's answer, not a URL built from the route: once assets are
+// fingerprinted (see assets.ts) the plain path is a 404, so a page rendered
+// before the lookup landed would load with no scripts at all. Costs ~50ms once.
+const [entryHref, entryGraph] = await Promise.all([
+  assetServer.getHref(ENTRY),
+  assetServer.getPreloads(ENTRY),
+])
+const entryPreloads = entryGraph.filter((url) => url !== entryHref)
 
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
@@ -29,11 +44,14 @@ export function Document(handle: Handle<DocumentProps>) {
           <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Short+Stack&display=swap" />
           <link rel="stylesheet" href="/vendor/doodle/doodle.css" />
           <link rel="stylesheet" href="/app.css" />
+          {entryPreloads.map((href) => (
+            <link key={href} rel="modulepreload" href={href} />
+          ))}
           {head}
         </head>
         <body class="doodle" mix={css({ margin: 0, fontFamily: "'Short Stack', cursive" })}>
           {children}
-          <script type="module" src={routes.assets.href({ path: 'app/browser/entry.ts' })}></script>
+          <script type="module" src={entryHref}></script>
         </body>
       </html>
     )
