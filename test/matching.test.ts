@@ -6,7 +6,7 @@ import {
   applyVerdicts,
   searchQueryFor,
   chooseMatch,
-  seriesKey,
+  pickSeriesKey,
   seriesKeysFor,
   decadeYear,
   matchesSeries,
@@ -71,31 +71,34 @@ describe('matchesDecade', () => {
   })
 })
 
-describe('seriesKey', () => {
+describe('pickSeriesKey', () => {
   const pick = (series_name?: string) => ({ title: 'x', year: 2023, reason: '', series_name })
 
   it('matches the same series written two ways', () => {
-    assert.equal(seriesKey(pick('The Empyrean')), seriesKey(pick('Empyrean')))
-    assert.equal(seriesKey(pick('A Court of Thorns and Roses')), seriesKey(pick('a court of thorns & roses')))
+    assert.equal(pickSeriesKey(pick('The Empyrean')), pickSeriesKey(pick('Empyrean')))
+    assert.equal(
+      pickSeriesKey(pick('A Court of Thorns and Roses')),
+      pickSeriesKey(pick('a court of thorns & roses')),
+    )
   })
 
   it('keeps different series apart', () => {
-    assert.notEqual(seriesKey(pick('The Empyrean')), seriesKey(pick('Throne of Glass')))
+    assert.notEqual(pickSeriesKey(pick('The Empyrean')), pickSeriesKey(pick('Throne of Glass')))
   })
 
   // Standalones must not collapse into one another: every one of them answers null,
   // and null is never looked up in the set of series already taken.
   it('ignores the words a model adds around a series name', () => {
-    const empyrean = seriesKey(pick('The Empyrean'))
-    assert.equal(seriesKey(pick('Empyrean series')), empyrean)
-    assert.equal(seriesKey(pick('The Empyrean Trilogy')), empyrean)
-    assert.equal(seriesKey(pick('Empyrean Book 2')), empyrean)
+    const empyrean = pickSeriesKey(pick('The Empyrean'))
+    assert.equal(pickSeriesKey(pick('Empyrean series')), empyrean)
+    assert.equal(pickSeriesKey(pick('The Empyrean Trilogy')), empyrean)
+    assert.equal(pickSeriesKey(pick('Empyrean Book 2')), empyrean)
   })
 
   it('answers null for a standalone, however it says so', () => {
-    assert.equal(seriesKey(pick('')), null)
-    assert.equal(seriesKey(pick('   ')), null)
-    assert.equal(seriesKey(pick(undefined)), null)
+    assert.equal(pickSeriesKey(pick('')), null)
+    assert.equal(pickSeriesKey(pick('   ')), null)
+    assert.equal(pickSeriesKey(pick(undefined)), null)
   })
 })
 

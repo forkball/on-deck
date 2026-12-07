@@ -9,15 +9,10 @@ import type { ParsedRow } from './batches.ts'
 import { STATUS_RANK, type StagedRow } from './review.ts'
 import type { SteamGame } from './steamApi.ts'
 import type { CatalogQuery } from '../catalog/query.ts'
-import { normalizeTitle } from '../titles.ts'
+import { normalizeTitle, withoutStoreEdition, withoutTrailingParenthetical } from '../titles.ts'
 
 const NOT_A_GAME =
   /\b(soundtrack|ost|demo|playtest|beta|dedicated server|sdk|benchmark|artbook|art book|season pass|dlc|editor|mod tools|trailer|wallpaper)\b/i
-
-const EDITION_SUFFIX =
-  /\b(game of the year|goty|definitive|complete|deluxe|ultimate|enhanced|remastered|special|anniversary|legendary|collection|gold|platinum|premium|classic|directors cut)\b.*$/
-
-const TRAILING_PARENTHETICAL = /\s*\([^)]*\)\s*$/
 
 // The statuses an import stages; not_interested is never one.
 type LogStatus = StagedRow['logStatus']
@@ -70,13 +65,13 @@ export async function matchSteamTitle<Result extends CandidateLike>(
 export function searchVariants(steamName: string): string[] {
   const variants = [steamName]
 
-  const withoutYear = steamName.replace(TRAILING_PARENTHETICAL, '').trim()
+  const withoutYear = withoutTrailingParenthetical(steamName)
   if (withoutYear && withoutYear !== steamName) variants.push(withoutYear)
 
   // Trademark symbols and punctuation differ constantly between the two catalogues
   // ("Sid Meier's Civilization® VI"), which is what the shared rule levels out.
   const normalized = normalizeTitle(withoutYear)
-  const base = normalized.replace(EDITION_SUFFIX, '').trim()
+  const base = withoutStoreEdition(normalized)
   if (base && base !== normalized) variants.push(base)
 
   return variants

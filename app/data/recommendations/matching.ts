@@ -2,7 +2,7 @@ import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { getCatalogProvider, type CatalogSearchResult, type LengthBucket } from '../catalog/provider.ts'
 import type { CatalogQuery } from '../catalog/query.ts'
 import { pool } from '../db.ts'
-import { normalizeName, normalizeTitle, withoutSubtitle } from '../titles.ts'
+import { normalizeName, normalizeTitle, withoutSeriesWords, withoutSubtitle } from '../titles.ts'
 import { parseMediaMetadata, type MediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType } from '../mediaItems.ts'
 import { requestStructured } from './claude.ts'
@@ -148,19 +148,14 @@ export function titlesLikelyMatch(pickTitle: string, foundTitle: string): boolea
 // was filtered.
 function normalizeSeries(name: string): string | null {
   // The words around the name that get added or dropped freely between one
-  // entry and its sibling: "The Empyrean", "Empyrean series", "The Empyrean
-  // Trilogy" and "Empyrean Book 2" are one series, and a key that treats them as
-  // four misses the duplicate it exists to catch. Catalogs vary the same way —
-  // IGDB has both "Portal" and "The Legend of Zelda" as written.
-  const key = normalizeTitle(name)
-    .replace(/^the /, '')
-    .replace(/(?: (?:series|trilogy|saga|cycle|duology|quartet|collection|franchise|books?|\d+))+$/, '')
-    .trim()
-
-  return key || null
+  // entry and its sibling — see withoutSeriesWords. A key that treats "The
+  // Empyrean" and "Empyrean Book 2" as two series misses the duplicate it exists
+  // to catch.
+  return withoutSeriesWords(name) || null
 }
 
-export function seriesKey(pick: Pick): string | null {
+// The series a pick names, as normalizeSeries keys it.
+export function pickSeriesKey(pick: Pick): string | null {
   return normalizeSeries(pick.series_name ?? '')
 }
 
@@ -180,7 +175,7 @@ export function seriesKeysFor(pick: Pick, match: CatalogSearchResult): string[] 
   const fromCatalog = (match.series ?? []).map(normalizeSeries).filter((key): key is string => key != null)
   if (fromCatalog.length > 0) return [...new Set(fromCatalog)]
 
-  const fromPick = seriesKey(pick)
+  const fromPick = pickSeriesKey(pick)
   return fromPick ? [fromPick] : []
 }
 

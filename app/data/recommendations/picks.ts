@@ -18,7 +18,7 @@ export interface Pick {
   // "no answer given" rather than as standalone.
   part_of_series?: boolean
   // The series this belongs to, empty for a standalone. Asked for on every run, to
-  // keep one series from taking several of the eight slots — see seriesKey.
+  // keep one series from taking several of the eight slots — see pickSeriesKey in matching.ts.
   series_name?: string
   // Who made it, asked for only where the catalog's search reads it — see
   // searchesCreator. A title alone often does not find a book at all.
