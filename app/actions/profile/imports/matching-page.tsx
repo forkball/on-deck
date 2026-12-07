@@ -7,6 +7,8 @@ import { DiscardImport } from './discard-import.tsx'
 
 export interface ImportMatchingPageProps {
   displayName: string
+  // The batch's plural noun ("movies", "games"), for the heading.
+  noun: string
   total: number
   matched: number
   failed?: boolean
@@ -18,20 +20,21 @@ export interface ImportMatchingPageProps {
 
 export function ImportMatchingPage(handle: Handle<ImportMatchingPageProps>) {
   return () => {
-    const { displayName, total, matched, failed, error, progressHref, reviewHref, discardHref } = handle.props
+    const { displayName, noun, total, matched, failed, error, progressHref, reviewHref, discardHref } =
+      handle.props
     const percent = total === 0 ? 0 : Math.min(100, Math.round((matched / total) * 100))
 
     return (
       <Page
         title="Matching your import"
-        heading={failed ? 'That import stopped' : 'Matching your films'}
+        heading={failed ? 'That import stopped' : `Matching your ${noun}`}
         displayName={displayName}
       >
         {failed ? (
           <>
             <p mix={css({ color: 'var(--danger)' })}>{error ?? 'Something went wrong while matching.'}</p>
             <p mix={css({ color: 'var(--soft)' })}>
-              Nothing was written to your log — upload the file again to start over.
+              Nothing was written to your log — import again to start over.
             </p>
           </>
         ) : (
@@ -84,7 +87,7 @@ export function ImportMatchingPage(handle: Handle<ImportMatchingPageProps>) {
           </>
         )}
         <DiscardImport href={discardHref} label="Discard this import" cancelLabel="Keep waiting">
-          Nothing has been added to your log. You can upload the file again.
+          Nothing has been added to your log. You can import again.
         </DiscardImport>
       </Page>
     )

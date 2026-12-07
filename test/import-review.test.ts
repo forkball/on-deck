@@ -252,6 +252,7 @@ describe('buildReview bucketing', () => {
 describe('buildReview conflicts', () => {
   const existing: ExistingEntry = {
     mediaItemId: 1,
+    status: 'consumed',
     rating: 4.5,
     disliked: null,
     consumedAt: Date.parse('2023-03-12T00:00:00Z'),
@@ -333,6 +334,52 @@ describe('buildReview conflicts', () => {
 
     assert.equal(model.conflicts.length, 1)
     assert.deepEqual(model.counts, { total: 1, save: 1, unchanged: 0, leftOut: 0 })
+  })
+
+  // A Steam row carries a status and nothing else.
+  const steamRow = (logStatus: StagedRow['logStatus']) =>
+    row({ year: null, yearDelta: null, rating: null, consumedAt: null, notes: null, logStatus })
+  const loggedAs = (status: string): ExistingEntry => ({ ...existing, status })
+
+  it('compares a status-only row by status, not by the values it leaves blank', () => {
+    // The log has a rating, a date and a note; the row has none of them. That
+    // is no disagreement — saving would leave all three alone.
+    const model = buildReview(
+      [steamRow('consumed')],
+      catalog(entry(1, 'Heat', 1995)),
+      logged(existing),
+      'keep',
+    )
+
+    assert.equal(model.conflicts.length, 0)
+    assert.equal(model.alreadyLoggedIds.length, 1)
+    assert.deepEqual(model.counts, { total: 1, save: 0, unchanged: 1, leftOut: 0 })
+  })
+
+  it('writes a status-only row that moves the entry along', () => {
+    // On the want-to-play list last time, played since.
+    const model = buildReview(
+      [steamRow('consumed')],
+      catalog(entry(1, 'Heat', 1995)),
+      logged(loggedAs('want_to_consume')),
+      'keep',
+    )
+
+    assert.equal(model.conflicts.length, 0)
+    assert.deepEqual(model.alreadyLoggedIds, [])
+    assert.deepEqual(model.counts, { total: 1, save: 1, unchanged: 0, leftOut: 0 })
+  })
+
+  it('never moves an entry back, or off not-interested, for an unstarted row', () => {
+    for (const status of ['consumed', 'in_progress', 'not_interested', 'want_to_consume']) {
+      const model = buildReview(
+        [steamRow('want_to_consume')],
+        catalog(entry(1, 'Heat', 1995)),
+        logged(loggedAs(status)),
+        'keep',
+      )
+      assert.deepEqual(model.counts, { total: 1, save: 0, unchanged: 1, leftOut: 0 }, status)
+    }
   })
 
   it('counts a kept row as unchanged rather than left out', () => {
@@ -480,6 +527,7 @@ describe('buildReview what the saved page reports', () => {
   it('counts a remembered answer once in the header', () => {
     const already: ExistingEntry = {
       mediaItemId: 1,
+      status: 'consumed',
       rating: null,
       disliked: null,
       consumedAt: null,

@@ -111,6 +111,7 @@ export default createController(routes.profile.imports, {
       return context.render(
         <ImportMatchingPage
           displayName={displayName}
+          noun={mediaTypeUiFor(batch.media_type).plural}
           total={batch.total_rows}
           matched={batch.matched_rows}
           failed={batch.status === 'failed'}
