@@ -64,8 +64,12 @@ export default createController(routes.profile.importGames, {
       const pending = await activeBatch(db, auth.identity.id, 'game')
       if (pending) return redirect(routes.profile.imports.show.href({ batchId: pending.id }), 303)
 
+      // A Steam failure is an outcome, not a throw, and its message is already
+      // worded for the member — the only kind an import page shows (see
+      // importError.ts). Anything that does throw from here on is the server's,
+      // not the member's, and goes to the error handler like a failed staging
+      // write on the file importers.
       const library = await fetchSteamLibrary(steamId)
-      // Steam's own wording, already written to be read.
       if (!library.ok) return fail(context, steamId, library.message)
 
       // Refreshed on the way past, since an import is already talking to Steam

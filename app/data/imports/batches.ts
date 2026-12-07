@@ -14,6 +14,7 @@ import {
   mediaItems,
   userMediaInteractions,
   type ImportBatch,
+  type ImportBatchStatus,
   type ImportRow,
 } from '../schema.ts'
 import {
@@ -388,6 +389,27 @@ export async function loadReview(
   }
 }
 
+// Runs a write to a batch's rows or settings only while the batch is still in
+// review. The first statement is a `for share` read of the batch row, in the
+// same transaction as the write: a save's `review → saving` claim has to wait
+// for it, and a decision arriving while a save is running waits on the claim's
+// lock and then finds the batch no longer in review. Either the decision lands
+// before the save reads the rows, or it lands on nothing — never in between,
+// where the save would write the log without it and the page would show it
+// applied. data-table has no subquery predicate to put this in the write's own
+// where clause, hence a locked read ahead of it.
+async function whileInReview(db: Db, batchId: string, write: (tx: Db) => Promise<unknown>): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.exec(
+      `select 1 from import_batches where id = $1 and status = 'review' for share`,
+      [batchId],
+    )
+    if (!rows || rows.length === 0) return false
+    await write(tx)
+    return true
+  })
+}
+
 async function ownedRow(db: Db, batch: ImportBatch, rowId: number): Promise<ImportRow | null> {
   const row = await db.findOne(importRows, { where: and(eq('id', rowId), eq('batch_id', batch.id)) })
   return row ?? null
@@ -399,8 +421,9 @@ async function settleRow(db: Db, batch: ImportBatch, rowId: number, state: RowSt
   const row = await ownedRow(db, batch, rowId)
   if (!row) return false
 
-  await db.update(importRows, row.id, { state, accepted_by: undefined, updated_at: Date.now() })
-  return true
+  return whileInReview(db, batch.id, (tx) =>
+    tx.update(importRows, row.id, { state, accepted_by: undefined, updated_at: Date.now() }),
+  )
 }
 
 // Undo for one answer: the row is a question again. A found "couldn't find"
@@ -412,32 +435,36 @@ export async function reopenRow(db: Db, batch: ImportBatch, rowId: number): Prom
   const reopened = { accepted_by: undefined, previous_match: null, updated_at: Date.now() }
   if (isReviewReason(row.reason)) {
     const previous = readPreviousMatch(row.previous_match)
-    await db.update(importRows, row.id, {
-      ...reopened,
-      state: 'uncertain',
-      ...(previous && {
-        media_item_id: previous.mediaItemId,
-        matched_external_id: previous.externalId ?? undefined,
-        year_delta: previous.yearDelta,
+    return whileInReview(db, batch.id, (tx) =>
+      tx.update(importRows, row.id, {
+        ...reopened,
+        state: 'uncertain',
+        ...(previous && {
+          media_item_id: previous.mediaItemId,
+          matched_external_id: previous.externalId ?? undefined,
+          year_delta: previous.yearDelta,
+        }),
       }),
-    })
-  } else if (row.reason == null) {
-    await db.update(importRows, row.id, {
+    )
+  }
+  if (row.reason != null) return false
+
+  return whileInReview(db, batch.id, (tx) =>
+    tx.update(importRows, row.id, {
       ...reopened,
       state: 'not_found',
       media_item_id: null,
       matched_external_id: undefined,
-    })
-  } else {
-    return false
-  }
-  return true
+    }),
+  )
 }
 
 export const confirmRow = (db: Db, batch: ImportBatch, rowId: number) =>
   settleRow(db, batch, rowId, 'confirmed')
 export const keepRow = (db: Db, batch: ImportBatch, rowId: number) => settleRow(db, batch, rowId, 'kept')
 export const skipRow = (db: Db, batch: ImportBatch, rowId: number) => settleRow(db, batch, rowId, 'skipped')
+
+const NOT_IN_REVIEW = 'This import is no longer open for changes.'
 
 export type RepointResult = { ok: true } | { ok: false; error: string }
 
@@ -462,7 +489,7 @@ export async function repointRow(
   if (!detail) return { ok: false, error: provider.lookupFailedError }
 
   const item = await upsertCatalogItem(db, mediaType, detail, true)
-  await pointRowAt(db, row, item)
+  if (!(await pointRowAt(db, row, item))) return { ok: false, error: NOT_IN_REVIEW }
   return { ok: true }
 }
 
@@ -472,24 +499,26 @@ export async function pointRowAt(
   db: Db,
   row: ImportRow,
   item: { id: number; external_id: string },
-): Promise<void> {
-  await db.update(importRows, row.id, {
-    previous_match: row.previous_match ?? {
-      mediaItemId: row.media_item_id ?? null,
-      externalId: row.matched_external_id ?? null,
-      yearDelta: row.year_delta ?? null,
-    },
-    // Confirmed rather than re-classified: a person picking a film off the
-    // shelf is better evidence than the year arithmetic that flagged it.
-    // The reason stays: it records which review section the row was settled
-    // in. verdictOf treats a confirmed row as settled whatever it says.
-    state: 'confirmed',
-    accepted_by: undefined,
-    year_delta: null,
-    matched_external_id: item.external_id,
-    media_item_id: item.id,
-    updated_at: Date.now(),
-  })
+): Promise<boolean> {
+  return whileInReview(db, row.batch_id, (tx) =>
+    tx.update(importRows, row.id, {
+      previous_match: row.previous_match ?? {
+        mediaItemId: row.media_item_id ?? null,
+        externalId: row.matched_external_id ?? null,
+        yearDelta: row.year_delta ?? null,
+      },
+      // Confirmed rather than re-classified: a person picking a film off the
+      // shelf is better evidence than the year arithmetic that flagged it.
+      // The reason stays: it records which review section the row was settled
+      // in. verdictOf treats a confirmed row as settled whatever it says.
+      state: 'confirmed',
+      accepted_by: undefined,
+      year_delta: null,
+      matched_external_id: item.external_id,
+      media_item_id: item.id,
+      updated_at: Date.now(),
+    }),
+  )
 }
 
 // A section's one-tap accept. Each row records which accept took it, so
@@ -499,25 +528,31 @@ export async function acceptBulk(
   batch: ImportBatch,
   kind: BulkKind,
   rowIds: number[],
-): Promise<void> {
-  if (rowIds.length === 0) return
-  await db.updateMany(
-    importRows,
-    { state: 'confirmed', accepted_by: kind, updated_at: Date.now() },
-    { where: and(eq('batch_id', batch.id), inList('id', rowIds)) },
+): Promise<boolean> {
+  if (rowIds.length === 0) return false
+  return whileInReview(db, batch.id, (tx) =>
+    tx.updateMany(
+      importRows,
+      { state: 'confirmed', accepted_by: kind, updated_at: Date.now() },
+      { where: and(eq('batch_id', batch.id), inList('id', rowIds)) },
+    ),
   )
 }
 
-export async function unacceptBulk(db: Db, batch: ImportBatch, kind: BulkKind): Promise<void> {
-  await db.updateMany(
-    importRows,
-    { state: 'uncertain', accepted_by: undefined, updated_at: Date.now() },
-    { where: and(eq('batch_id', batch.id), eq('state', 'confirmed'), eq('accepted_by', kind)) },
+export async function unacceptBulk(db: Db, batch: ImportBatch, kind: BulkKind): Promise<boolean> {
+  return whileInReview(db, batch.id, (tx) =>
+    tx.updateMany(
+      importRows,
+      { state: 'uncertain', accepted_by: undefined, updated_at: Date.now() },
+      { where: and(eq('batch_id', batch.id), eq('state', 'confirmed'), eq('accepted_by', kind)) },
+    ),
   )
 }
 
-export async function setConflictChoice(db: Db, batchId: string, choice: ConflictChoice): Promise<void> {
-  await db.update(importBatches, batchId, { conflict_choice: choice, updated_at: Date.now() })
+export async function setConflictChoice(db: Db, batchId: string, choice: ConflictChoice): Promise<boolean> {
+  return whileInReview(db, batchId, (tx) =>
+    tx.update(importBatches, batchId, { conflict_choice: choice, updated_at: Date.now() }),
+  )
 }
 
 export interface SaveResult {
@@ -529,9 +564,38 @@ export interface SaveResult {
 // The only place an import touches user_media_interactions. Everything before
 // this is staging, which is what makes every decision on the review page
 // reversible right up to the moment this runs.
-export async function saveBatch(db: Db, batch: ImportBatch): Promise<SaveResult> {
+//
+// One transaction, from claiming the batch to marking it done. The claim is a
+// conditional `review → saving` update, so of two saves racing for a batch the
+// second waits on the first's row lock and then finds it no longer in review:
+// it gets null and writes nothing. And because the log writes and `done` commit
+// together, a save that throws — or a machine lost halfway — rolls back to a
+// batch still in review, which can be saved again or discarded, rather than one
+// stuck in `saving` with half its rows in the log.
+//
+// Transactional rather than swept for staleness the way the matcher's claims
+// are: a save is a few thousand upserts at most with no catalog calls in it, so
+// it holds its locks for seconds, and a sweep would have to guess when a slow
+// save had died — and leave half a batch in the log when it guessed.
+export async function saveBatch(db: Db, batch: ImportBatch): Promise<SaveResult | null> {
+  return db.transaction(async (tx) => {
+    const claim = await tx.updateMany(
+      importBatches,
+      { status: 'saving', updated_at: Date.now() },
+      { where: and(eq('id', batch.id), eq('status', 'review')) },
+    )
+    if (claim.affectedRows === 0) return null
+
+    // Read again under the lock: the batch the caller holds was loaded before
+    // the claim, and the conflict choice may have changed since.
+    const claimed = await tx.find(importBatches, batch.id)
+    if (!claimed) return null
+    return writeBatch(tx, claimed)
+  })
+}
+
+async function writeBatch(db: Db, batch: ImportBatch): Promise<SaveResult> {
   const { rows, model } = await loadReview(db, batch)
-  await db.update(importBatches, batch.id, { status: 'saving', updated_at: Date.now() })
 
   const conflicted = new Set(model.conflicts.map(({ row }) => row.id))
   const held = new Set<number>()
@@ -610,7 +674,7 @@ export async function hasImportedLibrary(db: Db, userId: number, mediaType: Medi
 
 // One unfinished import at a time, so a second upload can't quietly orphan the
 // batch someone is halfway through reviewing.
-const UNFINISHED = ['matching', 'review']
+const UNFINISHED: ImportBatchStatus[] = ['matching', 'review']
 
 export async function activeBatch(db: Db, userId: number, mediaType: MediaType): Promise<ImportBatch | null> {
   const batch = await db.findOne(importBatches, {
@@ -623,12 +687,18 @@ export async function activeBatch(db: Db, userId: number, mediaType: MediaType):
 // all there is to lose — nothing reaches the log until saveBatch — so this never
 // touches a logged interaction. A failed batch can go too; one saving or done
 // cannot: the first is mid-write, the second is the record the import happened.
-const DISCARDABLE = [...UNFINISHED, 'failed']
+//
+// Conditional in the statement, not just checked beforehand: a discard that
+// lands while a save holds the batch waits on its lock, and must then find the
+// batch done and leave it, not delete the record of what was just written.
+const DISCARDABLE: ImportBatchStatus[] = [...UNFINISHED, 'failed']
 
 export async function discardBatch(db: Db, batch: ImportBatch): Promise<boolean> {
   if (!DISCARDABLE.includes(batch.status)) return false
-  await db.delete(importBatches, batch.id)
-  return true
+  const { affectedRows } = await db.deleteMany(importBatches, {
+    where: and(eq('id', batch.id), inList('status', DISCARDABLE)),
+  })
+  return affectedRows > 0
 }
 
 // Every import still matching or waiting for review, newest first.

@@ -193,7 +193,7 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
     assert.equal(model.notFound.length, 1)
 
     const saved = await saveBatch(db, matched!)
-    assert.equal(saved.saved, 2)
+    assert.equal(saved?.saved, 2)
     const { rows: logged } = await pool.query<{ status: string; source: string; external_id: string }>(
       `select i.status, i.source, m.external_id
          from user_media_interactions i join media_items m on m.id = i.media_item_id
@@ -249,7 +249,7 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
     assert.equal(model.conflicts.length, 0)
     assert.deepEqual(model.counts, { total: 2, save: 1, unchanged: 1, leftOut: 0 })
 
-    await saveBatch(db, batch)
+    assert.ok(await saveBatch(db, batch), 'expected the batch to be saved from review')
     const { rows } = await pool.query<{ status: string; external_id: string }>(
       `select i.status, m.external_id
          from user_media_interactions i join media_items m on m.id = i.media_item_id

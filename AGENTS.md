@@ -142,7 +142,11 @@ does nothing on its own.
     settles the whole batch at once so a nearest-year fallback can't take an
     entry an exact match already holds. `classify` and `review` hold the rules —
     confidence, conflicts, duplicates, counts — and are free of the database so
-    they can be tested directly.
+    they can be tested directly. `importError` is the one failure whose message
+    an import page shows (a file that isn't the export, a private Letterboxd
+    profile); anything else thrown is logged and the page gets a generic line —
+    the rule `GenerationError` holds for recommendation runs. A Steam failure
+    is not thrown: `steamApi` returns it as an outcome, worded the same way.
     A Steam library is staged the same way (`import-games` reads it from
     `steamApi` and calls `createBatch`), but matched by a strategy of its own,
     chosen in `matcher` by the batch's source: no year to settle on, so exact
