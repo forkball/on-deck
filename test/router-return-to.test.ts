@@ -8,7 +8,7 @@ import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './s
 
 // Every form post that redirects "back" reads where to from its hidden
 // `return_to` field, which arrives in the body and is untrusted. The rule is
-// safeReturnPath in app/ui/backLink.ts and is unit-tested there; these prove each
+// safeReturnPath in app/ui/back-link.ts and is unit-tested there; these prove each
 // handler actually goes through it, rather than redirecting to the raw field —
 // which every one of them below once did. The login form's cases are in
 // router-auth.test.ts.

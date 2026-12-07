@@ -11,7 +11,7 @@ import { notFound, parseIdParam } from '../route-params.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { INTERACTION_STATUSES, type User } from '../../data/schema.ts'
 import { routes } from '../../routes.ts'
-import { formReturnPath } from '../../ui/backLink.ts'
+import { formReturnPath } from '../../ui/back-link.ts'
 
 const updateSchema = f.object({
   status: f.field(s.enum_(INTERACTION_STATUSES)),

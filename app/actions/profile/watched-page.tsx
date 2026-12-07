@@ -8,7 +8,7 @@ import { MediaLogEditModal } from '../../ui/components/media-log-edit-modal.tsx'
 import { Pagination } from '../../ui/components/pagination.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
 import { Field } from '../../ui/shared/field.tsx'
-import { DEFAULT_MEDIA_TYPE, MEDIA_TYPE_UI, mediaTypeParam, type ActiveMediaType } from '../../mediaTypes.ts'
+import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { statusLabelsFor, statusOptionsFor } from '../../interactionStatus.ts'
 import { Button, Select } from '../../ui/shared/form-controls.tsx'
 import { SubmitOnChange } from '../../browser/submit-on-change.tsx'
@@ -30,8 +30,8 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
     // Everything that has to survive a page change. Built in one place so the
     // pagination links and the "back to here" the edit modal posts can't
     // disagree about which list you were looking at.
-    const pageHref = (p: number) =>
-      routes.profile.watched.href(null, { page: p, type: mediaTypeParam(mediaType), status })
+    // The type is always named: a URL without one opens on your first tab.
+    const pageHref = (p: number) => routes.profile.watched.href(null, { page: p, type: mediaType, status })
     const returnTo = pageHref(page)
     // Not "What I've watched" any more: this list includes what you've
     // declined, and the dropdown below says which slice you're on.
@@ -51,7 +51,7 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
           action={routes.profile.watched.href()}
           mix={css({ display: 'flex', alignItems: 'flex-end', gap: '8px', margin: '0 0 24px' })}
         >
-          {mediaType !== DEFAULT_MEDIA_TYPE && <input type="hidden" name="type" value={mediaType} />}
+          <input type="hidden" name="type" value={mediaType} />
           {/* The whole width: the button beside it is only there with JS off. */}
           <div mix={css({ flex: '1 1 auto' })}>
             <Field label="Status">

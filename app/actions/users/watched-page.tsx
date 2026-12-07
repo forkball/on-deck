@@ -7,7 +7,7 @@ import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
 import { Pagination } from '../../ui/components/pagination.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
-import { MEDIA_TYPE_UI, mediaTypeParam, type ActiveMediaType } from '../../mediaTypes.ts'
+import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 
 export interface UserWatchedPageProps {
   user: User
@@ -23,8 +23,9 @@ export function UserWatchedPage(handle: Handle<UserWatchedPageProps>) {
     const { user, movieLog, mediaType, page, totalPages, displayName } = handle.props
     const label = displayLabel(user)
     const ui = MEDIA_TYPE_UI[mediaType]
+    // The type is always named: a URL without one opens on the viewer's first tab.
     const pageHref = (p: number) =>
-      routes.users.watched.href({ userId: user.id }, { page: p, type: mediaTypeParam(mediaType) })
+      routes.users.watched.href({ userId: user.id }, { page: p, type: mediaType })
     const returnTo = pageHref(page)
     const noun = ui.tabLabel
     // See the profile copy of this page — the verb is per medium.
