@@ -24,6 +24,7 @@ import { displayLabel, searchUsers } from '../../data/users.ts'
 import { routes } from '../../routes.ts'
 import { openingMediaType, openingTab, parseMediaOrder } from '../../mediaTypes.ts'
 import { TITLES } from '../../data/profileTitles/catalog.ts'
+import { formReturnPath } from '../../ui/back-link.ts'
 import { TITLES_TAB } from '../../ui/components/credit-tiles.tsx'
 import { followListPage } from '../../ui/pages/follow-list-page.tsx'
 import { notFound, parseIdParam } from '../route-params.ts'
@@ -248,9 +249,7 @@ export default createController(routes.users, {
         checkTitleUnlocksQuietly(db, userId),
       ])
 
-      const formData = context.get(FormData)
-      const returnTo = String(formData.get('return_to') || '')
-      return redirect(returnTo || routes.users.search.href(), 303)
+      return redirect(formReturnPath(context.get(FormData)) ?? routes.users.search.href(), 303)
     },
 
     async unfollow(context) {
@@ -261,9 +260,7 @@ export default createController(routes.users, {
       const db = context.get(Database)
       await unfollowUser(db, auth.identity.id, userId)
 
-      const formData = context.get(FormData)
-      const returnTo = String(formData.get('return_to') || '')
-      return redirect(returnTo || routes.users.search.href(), 303)
+      return redirect(formReturnPath(context.get(FormData)) ?? routes.users.search.href(), 303)
     },
   },
 })
