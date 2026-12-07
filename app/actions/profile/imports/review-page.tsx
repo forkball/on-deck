@@ -944,7 +944,7 @@ function ReviewDrawer(
               cancelLabel="Keep reviewing"
             >
               The matches and answers you've made here are thrown away. Nothing has been added to your log,
-              and you can upload the file again.
+              and you can import again.
             </DiscardImport>
             {needsConfirm ? (
               // Opens the Modal below.
@@ -1129,7 +1129,7 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
             <p>
               <Link href={routes.profile.watched.href()}>See my log</Link>
               {' · '}
-              <Link href={routes.profile.import.href()}>Import another file</Link>
+              <Link href={routes.profile.import.href()}>Import something else</Link>
             </p>
 
             {/* An export is a snapshot; the feed keeps it current. Offered, not done for them. */}

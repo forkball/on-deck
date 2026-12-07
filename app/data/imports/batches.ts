@@ -35,6 +35,7 @@ import {
   type ReviewModel,
   type StagedRow,
 } from './review.ts'
+import { planEditionMerge } from './steam.ts'
 
 export interface ParsedRow {
   rowIndex: number
@@ -49,19 +50,40 @@ export interface ParsedRow {
   isbn?: string | null
 }
 
+// The first key of the advisory lock createBatch takes; the second is the member.
+// Arbitrary, only distinct from any other two-key lock the app might take.
+const CREATE_BATCH_LOCK = 7301
+
+// Answers the batch the rows went into. With `oneAtATime`, a member who already
+// has an unfinished import of this type gets that one's id back and nothing is
+// written, which is what keeps the one-at-a-time rule (activeBatch) true under a
+// double submit: a caller's own activeBatch check is only an early exit, two
+// requests can both pass it, and a Steam import spends a round trip to Steam
+// between that check and this write.
 export async function createBatch(
   db: Db,
   userId: number,
   mediaType: MediaType,
   source: string,
   rows: ParsedRow[],
+  { oneAtATime = false }: { oneAtATime?: boolean } = {},
 ): Promise<string> {
   const id = crypto.randomUUID()
   const now = Date.now()
 
   // Batch and rows in one transaction, so the worker can never claim a batch
   // whose rows aren't in yet — it would match nothing and send it to review.
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    if (oneAtATime) {
+      // Serialises this member's batch creation, so the check below and the
+      // insert after it can't interleave with another request's.
+      await tx.exec('select pg_advisory_xact_lock($1, $2)', [CREATE_BATCH_LOCK, userId])
+      const unfinished = await tx.findOne(importBatches, {
+        where: and(eq('user_id', userId), eq('media_type', mediaType), inList('status', UNFINISHED)),
+      })
+      if (unfinished) return unfinished.id
+    }
+
     await tx.create(importBatches, {
       id,
       user_id: userId,
@@ -94,9 +116,9 @@ export async function createBatch(
         })),
       )
     }
-  })
 
-  return id
+    return id
+  })
 }
 
 // Long enough that a slow catalog can't get a live batch declared dead, short
@@ -203,6 +225,40 @@ export async function setMatchedCount(db: Db, batchId: string, matched: number):
     matched_rows: matched,
     claimed_at: Date.now(),
     updated_at: Date.now(),
+  })
+}
+
+// Folds the editions of one game into a single row — the rule is
+// planEditionMerge's; this applies it. Only for a source whose rows are copies
+// of one thing rather than separate entries (Steam), and run once every row
+// has a match, since only then is it known which listings are the same game.
+// The batch's counts shrink with it, so the progress and review pages count
+// games rather than listings.
+export async function mergeEditions(db: Db, batchId: string): Promise<void> {
+  const rows = await loadRows(db, batchId)
+  const { restatus, drop } = planEditionMerge(
+    rows.map((row) => ({
+      id: row.id,
+      rowIndex: row.row_index,
+      state: row.state,
+      mediaItemId: row.media_item_id ?? null,
+      logStatus: (row.log_status ?? 'consumed') as StagedRow['logStatus'],
+    })),
+  )
+  if (drop.length === 0) return
+
+  const now = Date.now()
+  await db.transaction(async (tx) => {
+    for (const { id, logStatus } of restatus) {
+      await tx.update(importRows, id, { log_status: logStatus, updated_at: now })
+    }
+    await tx.deleteMany(importRows, { where: and(eq('batch_id', batchId), inList('id', drop)) })
+    const remaining = rows.length - drop.length
+    await tx.update(importBatches, batchId, {
+      total_rows: remaining,
+      matched_rows: remaining,
+      updated_at: now,
+    })
   })
 }
 
@@ -315,6 +371,7 @@ export async function loadReview(
       row.media_item_id,
       {
         mediaItemId: row.media_item_id,
+        status: row.status,
         rating: row.rating ?? null,
         disliked: row.disliked ?? null,
         consumedAt: row.consumed_at ?? null,
