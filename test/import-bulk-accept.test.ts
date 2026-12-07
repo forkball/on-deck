@@ -38,6 +38,8 @@ describe('unticking a bulk accept', { skip: skipWithoutDatabase }, () => {
         mediaItemId: null,
       })
     }
+    // Decisions only apply to a batch in review, which is where matching leaves it.
+    await pool.query("update import_batches set status = 'review' where id = $1", [batchId])
   })
 
   const itemIds: number[] = []
