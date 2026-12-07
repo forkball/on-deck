@@ -27,13 +27,12 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
   return () => {
     const { movieLog, mediaType, status, page, totalPages, displayName } = handle.props
     const ui = MEDIA_TYPE_UI[mediaType]
-    // Always named: a URL without a type opens on your first tab.
-    const typeQuery = `&type=${mediaType}`
-    // Everything that has to survive a page change. Kept as one string so the
+    // Everything that has to survive a page change. Built in one place so the
     // pagination links and the "back to here" the edit modal posts can't
     // disagree about which list you were looking at.
-    const filterQuery = `${typeQuery}${status ? `&status=${status}` : ''}`
-    const returnTo = `${routes.profile.watched.href()}?page=${page}${filterQuery}`
+    // The type is always named: a URL without one opens on your first tab.
+    const pageHref = (p: number) => routes.profile.watched.href(null, { page: p, type: mediaType, status })
+    const returnTo = pageHref(page)
     // Not "What I've watched" any more: this list includes what you've
     // declined, and the dropdown below says which slice you're on.
     const heading = `My ${ui.attributive} log`
@@ -101,13 +100,7 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
             )}
           />
 
-          {totalPages > 1 && (
-            <Pagination
-              page={page}
-              totalPages={totalPages}
-              pageHref={(p) => `${routes.profile.watched.href()}?page=${p}${filterQuery}`}
-            />
-          )}
+          {totalPages > 1 && <Pagination page={page} totalPages={totalPages} pageHref={pageHref} />}
         </div>
       </Page>
     )

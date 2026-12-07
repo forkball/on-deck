@@ -13,6 +13,7 @@ import {
   upsertCatalogItem,
 } from '../data/catalog/provider.ts'
 import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
+import { upsertSeriesItem } from '../data/catalog/series.ts'
 import type { Db } from '../data/db.ts'
 import {
   getMediaItemDetail,
@@ -24,13 +25,14 @@ import {
 import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import { INTERACTION_SOURCES, INTERACTION_STATUSES, type MediaItem, type User } from '../data/schema.ts'
 import type { AuthedControllerContext, MediaItemControllerContext } from '../middleware/context.ts'
+import { notFound, parseIdParam } from './route-params.ts'
 import { displayLabel } from '../data/users.ts'
 import { MEDIA_TYPE_UI, parseMediaOrder, type ActiveMediaType } from '../mediaTypes.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import { loadWatchProviders } from '../data/watchProviders.ts'
 import { guessWatchRegion, parseWatchRegion } from '../data/watchRegion.ts'
 import { MediaDetailPage } from '../ui/pages/media-detail-page.tsx'
-import { MediaSearchPage } from '../ui/pages/media-search-page.tsx'
+import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-page.tsx'
 import { RETURN_TO_PARAM, withReturnTo } from '../ui/back-link.ts'
 
 const SUGGESTION_LIMIT = 6
@@ -42,6 +44,12 @@ const logSchema = f.object({
   rating: f.field(s.defaulted(s.string(), '')),
   notes: f.field(s.defaulted(s.string(), '')),
   return_to: f.field(s.defaulted(s.string(), '')),
+})
+
+// The pasted catalog link. Left empty, it is refused below with the provider's
+// hint rather than a bare 400, since that is the mistake it most likely is.
+const rematchSchema = f.object({
+  catalog_link: f.field(s.defaulted(s.string(), '')),
 })
 
 // Written out rather than inferred. createController derives action types from
@@ -84,16 +92,35 @@ export function createMediaActions(mediaType: ActiveMediaType) {
                 hasCover: metadata.posterUrl != null,
                 logged: interactionsByItemId.has(item.id),
                 comic: metadata.tags.includes('graphic novel'),
+                year: metadata.releaseYear,
               }
             })
           : found.map((result) => ({ kind: 'single', result }))
+
+      // A series' issues with no collected edition among the results go under a
+      // row for the series itself, so the series can be logged — see
+      // data/catalog/series.ts. Its card is then an ordinary result with the
+      // issues under it, exactly as under a volume.
+      const results: SearchResult[] = await Promise.all(
+        entries.map(async (entry) =>
+          entry.kind === 'single'
+            ? entry
+            : { result: await upsertSeriesItem(db, entry.series, entry.issues), issues: entry.issues },
+        ),
+      )
+      const seriesIds = results.flatMap((entry, index) =>
+        entries[index]!.kind === 'issues' ? [entry.result.id] : [],
+      )
+      for (const [id, interaction] of await getUserInteractionsForItems(db, identity.id, seriesIds)) {
+        interactionsByItemId.set(id, interaction)
+      }
 
       return context.render(
         <MediaSearchPage
           mediaType={mediaType}
           mediaOrder={parseMediaOrder(identity.media_order)}
           query={query}
-          entries={entries}
+          results={results}
           initialVisible={SEARCH_INITIAL_VISIBLE}
           interactionsByItemId={interactionsByItemId}
           displayName={displayLabel(identity)}
@@ -141,7 +168,9 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const auth = context.get(Auth)
       const identity: User = auth.identity
 
-      const mediaItemId = Number(context.params.mediaItemId)
+      const mediaItemId = parseIdParam(context.params.mediaItemId)
+      if (mediaItemId == null) return notFound()
+
       const db: Db = context.get(Database)
       const item = await getMediaItemDetail(db, mediaItemId)
       if (!item) return new Response('Not Found', { status: 404 })
@@ -192,9 +221,13 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const auth = context.get(Auth)
       if (!auth.identity.is_admin) return new Response('Forbidden', { status: 403 })
 
-      const mediaItemId = Number(context.params.mediaItemId)
+      const mediaItemId = parseIdParam(context.params.mediaItemId)
+      if (mediaItemId == null) return notFound()
+
       const formData = context.get(FormData)
-      const link = String(formData.get('catalog_link') || '')
+      const parsed = s.parseSafe(rematchSchema, formData)
+      if (!parsed.success) return new Response('Invalid request', { status: 400 })
+      const link = parsed.value.catalog_link
       const returnTo = String(formData.get('return_to') || '') || ui.hrefs.show(mediaItemId)
       const separator = returnTo.includes('?') ? '&' : '?'
 
@@ -223,7 +256,9 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const auth = context.get(Auth)
       const identity: User = auth.identity
 
-      const mediaItemId = Number(context.params.mediaItemId)
+      const mediaItemId = parseIdParam(context.params.mediaItemId)
+      if (mediaItemId == null) return notFound()
+
       const formData = context.get(FormData)
       const parsed = s.parseSafe(logSchema, formData)
 

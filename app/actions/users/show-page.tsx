@@ -146,7 +146,9 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
       displayName,
     } = handle.props
     const label = displayLabel(user)
-    const returnTo = routes.users.show.href({ userId: String(user.id) })
+    const returnTo = routes.users.show.href({ userId: user.id })
+    // This profile, open on one tab, for a detail page to come back to.
+    const tabHref = (tab: string) => routes.users.show.href({ userId: user.id }, { tab })
 
     return (
       // Laid out like your own profile (profile/page.tsx) — heading, title,
@@ -196,8 +198,7 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
                 ACTIVE_MEDIA_TYPES.map((type) => {
                   const ui = MEDIA_TYPE_UI[type]
                   const { summary, log, total } = media![type]
-                  const watchedHref = routes.users.watched.href({ userId: String(user.id) })
-                  const seeAllHref = `${watchedHref}?type=${type}`
+                  const seeAllHref = routes.users.watched.href({ userId: user.id }, { type })
 
                   return [
                     type,
@@ -216,7 +217,7 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
                       </h2>
                       <LoggedList
                         log={log}
-                        detailHref={(id) => withReturnTo(ui.hrefs.show(id), `${returnTo}?tab=${type}`)}
+                        detailHref={(id) => withReturnTo(ui.hrefs.show(id), tabHref(type))}
                       />
                       <TasteProfileSummary
                         label={`${label}'s ${ui.attributive} taste profile`}

@@ -143,6 +143,15 @@ export type EnqueueJobResult =
   | { ok: true; jobId: string }
   | { ok: false; reason: 'active_job'; activeJobId: string | null }
 
+// Lets the worker in this process claim a job the moment it is queued, rather
+// than up to a poll interval later. Only ever a nudge: the poll still runs, so a
+// job queued on a machine whose worker is busy or stopped is picked up as before.
+let onEnqueued: () => void = () => {}
+
+export function setEnqueueListener(listener: () => void): void {
+  onEnqueued = listener
+}
+
 // The insert is the check. `on conflict do nothing` against the partial unique
 // index (see the 20260816120000 migration) is what makes one-per-user hold under
 // concurrent requests — reading first and inserting after leaves a window two
@@ -174,6 +183,7 @@ export async function enqueueJob(db: Db, userId: number, params: JobParams): Pro
     )
     return { ok: false, reason: 'active_job', activeJobId: active.rows[0]?.id ?? null }
   }
+  onEnqueued()
   return { ok: true, jobId: rows[0].id }
 }
 
