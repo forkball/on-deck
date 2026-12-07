@@ -2,7 +2,18 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
-import { createBatch, discardBatch, loadBatch, saveBatch } from '../app/data/imports/batches.ts'
+import {
+  acceptBulk,
+  createBatch,
+  discardBatch,
+  loadBatch,
+  loadRows,
+  reopenRow,
+  saveBatch,
+  setConflictChoice,
+  skipRow,
+  unacceptBulk,
+} from '../app/data/imports/batches.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // saveBatch used to mark a batch saving in one statement and write the log row
@@ -122,5 +133,72 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
     assert.equal(await saveBatch(db, batch), null)
     assert.equal(await discardBatch(db, batch), false)
     assert.equal((await loadBatch(db, batch.id, userId))?.status, 'done')
+  })
+
+  // A decision made while a save runs used to land on rows the save had already
+  // read (or was about to), so the page showed it applied and the log did not
+  // have it. Decisions now only write to a batch that is still in review.
+  describe('row decisions on a batch that is no longer in review', () => {
+    async function rowState(batchId: string, rowIndex: number): Promise<string | undefined> {
+      return (await loadRows(db, batchId)).find((row) => row.row_index === rowIndex)?.state
+    }
+
+    it('refuses every decision once the batch is saved', async () => {
+      const batch = await reviewableBatch()
+      await saveBatch(db, batch)
+      const rows = await loadRows(db, batch.id)
+      const heat = rows[0]!
+      const done = (await loadBatch(db, batch.id, userId))!
+
+      assert.equal(await skipRow(db, done, heat.id), false)
+      assert.equal(await reopenRow(db, done, heat.id), false)
+      assert.equal(await acceptBulk(db, done, 'year', [heat.id]), false)
+      assert.equal(await unacceptBulk(db, done, 'year'), false)
+      assert.equal(await setConflictChoice(db, done.id, 'take'), false)
+
+      assert.equal(await rowState(batch.id, heat.row_index), 'confirmed')
+      assert.equal((await loadBatch(db, batch.id, userId))?.conflict_choice, 'keep')
+    })
+
+    it('still applies decisions while the batch is in review', async () => {
+      const batch = await reviewableBatch()
+      const heat = (await loadRows(db, batch.id))[0]!
+
+      assert.equal(await skipRow(db, batch, heat.id), true)
+      assert.equal(await rowState(batch.id, heat.row_index), 'skipped')
+      assert.equal(await setConflictChoice(db, batch.id, 'take'), true)
+    })
+
+    it('makes a decision that arrives mid-save wait, then turns it away', async () => {
+      const batch = await reviewableBatch()
+      const heat = (await loadRows(db, batch.id))[0]!
+
+      // A save in flight: the claim is made but not yet committed.
+      const saving = await pool.connect()
+      let decision: Promise<boolean> | undefined
+      try {
+        await saving.query('begin')
+        await saving.query("update import_batches set status = 'saving' where id = $1", [batch.id])
+
+        // The batch the caller holds still says review, as one loaded a moment ago does.
+        decision = skipRow(db, batch, heat.id)
+        const early = await Promise.race([
+          decision.then(() => 'returned'),
+          new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
+        ])
+        assert.equal(early, 'waiting', 'the decision waits on the save rather than writing past it')
+
+        await saving.query("update import_batches set status = 'done' where id = $1", [batch.id])
+        await saving.query('commit')
+      } catch (error) {
+        await saving.query('rollback').catch(() => {})
+        throw error
+      } finally {
+        saving.release()
+      }
+
+      assert.equal(await decision, false)
+      assert.equal(await rowState(batch.id, heat.row_index), 'confirmed')
+    })
   })
 })

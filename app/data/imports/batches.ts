@@ -332,6 +332,27 @@ export async function loadReview(
   }
 }
 
+// Runs a write to a batch's rows or settings only while the batch is still in
+// review. The first statement is a `for share` read of the batch row, in the
+// same transaction as the write: a save's `review → saving` claim has to wait
+// for it, and a decision arriving while a save is running waits on the claim's
+// lock and then finds the batch no longer in review. Either the decision lands
+// before the save reads the rows, or it lands on nothing — never in between,
+// where the save would write the log without it and the page would show it
+// applied. data-table has no subquery predicate to put this in the write's own
+// where clause, hence a locked read ahead of it.
+async function whileInReview(db: Db, batchId: string, write: (tx: Db) => Promise<unknown>): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.exec(
+      `select 1 from import_batches where id = $1 and status = 'review' for share`,
+      [batchId],
+    )
+    if (!rows || rows.length === 0) return false
+    await write(tx)
+    return true
+  })
+}
+
 async function ownedRow(db: Db, batch: ImportBatch, rowId: number): Promise<ImportRow | null> {
   const row = await db.findOne(importRows, { where: and(eq('id', rowId), eq('batch_id', batch.id)) })
   return row ?? null
@@ -343,8 +364,9 @@ async function settleRow(db: Db, batch: ImportBatch, rowId: number, state: RowSt
   const row = await ownedRow(db, batch, rowId)
   if (!row) return false
 
-  await db.update(importRows, row.id, { state, accepted_by: undefined, updated_at: Date.now() })
-  return true
+  return whileInReview(db, batch.id, (tx) =>
+    tx.update(importRows, row.id, { state, accepted_by: undefined, updated_at: Date.now() }),
+  )
 }
 
 // Undo for one answer: the row is a question again. A found "couldn't find"
@@ -356,32 +378,36 @@ export async function reopenRow(db: Db, batch: ImportBatch, rowId: number): Prom
   const reopened = { accepted_by: undefined, previous_match: null, updated_at: Date.now() }
   if (isReviewReason(row.reason)) {
     const previous = readPreviousMatch(row.previous_match)
-    await db.update(importRows, row.id, {
-      ...reopened,
-      state: 'uncertain',
-      ...(previous && {
-        media_item_id: previous.mediaItemId,
-        matched_external_id: previous.externalId ?? undefined,
-        year_delta: previous.yearDelta,
+    return whileInReview(db, batch.id, (tx) =>
+      tx.update(importRows, row.id, {
+        ...reopened,
+        state: 'uncertain',
+        ...(previous && {
+          media_item_id: previous.mediaItemId,
+          matched_external_id: previous.externalId ?? undefined,
+          year_delta: previous.yearDelta,
+        }),
       }),
-    })
-  } else if (row.reason == null) {
-    await db.update(importRows, row.id, {
+    )
+  }
+  if (row.reason != null) return false
+
+  return whileInReview(db, batch.id, (tx) =>
+    tx.update(importRows, row.id, {
       ...reopened,
       state: 'not_found',
       media_item_id: null,
       matched_external_id: undefined,
-    })
-  } else {
-    return false
-  }
-  return true
+    }),
+  )
 }
 
 export const confirmRow = (db: Db, batch: ImportBatch, rowId: number) =>
   settleRow(db, batch, rowId, 'confirmed')
 export const keepRow = (db: Db, batch: ImportBatch, rowId: number) => settleRow(db, batch, rowId, 'kept')
 export const skipRow = (db: Db, batch: ImportBatch, rowId: number) => settleRow(db, batch, rowId, 'skipped')
+
+const NOT_IN_REVIEW = 'This import is no longer open for changes.'
 
 export type RepointResult = { ok: true } | { ok: false; error: string }
 
@@ -406,7 +432,7 @@ export async function repointRow(
   if (!detail) return { ok: false, error: provider.lookupFailedError }
 
   const item = await upsertCatalogItem(db, mediaType, detail, true)
-  await pointRowAt(db, row, item)
+  if (!(await pointRowAt(db, row, item))) return { ok: false, error: NOT_IN_REVIEW }
   return { ok: true }
 }
 
@@ -416,24 +442,26 @@ export async function pointRowAt(
   db: Db,
   row: ImportRow,
   item: { id: number; external_id: string },
-): Promise<void> {
-  await db.update(importRows, row.id, {
-    previous_match: row.previous_match ?? {
-      mediaItemId: row.media_item_id ?? null,
-      externalId: row.matched_external_id ?? null,
-      yearDelta: row.year_delta ?? null,
-    },
-    // Confirmed rather than re-classified: a person picking a film off the
-    // shelf is better evidence than the year arithmetic that flagged it.
-    // The reason stays: it records which review section the row was settled
-    // in. verdictOf treats a confirmed row as settled whatever it says.
-    state: 'confirmed',
-    accepted_by: undefined,
-    year_delta: null,
-    matched_external_id: item.external_id,
-    media_item_id: item.id,
-    updated_at: Date.now(),
-  })
+): Promise<boolean> {
+  return whileInReview(db, row.batch_id, (tx) =>
+    tx.update(importRows, row.id, {
+      previous_match: row.previous_match ?? {
+        mediaItemId: row.media_item_id ?? null,
+        externalId: row.matched_external_id ?? null,
+        yearDelta: row.year_delta ?? null,
+      },
+      // Confirmed rather than re-classified: a person picking a film off the
+      // shelf is better evidence than the year arithmetic that flagged it.
+      // The reason stays: it records which review section the row was settled
+      // in. verdictOf treats a confirmed row as settled whatever it says.
+      state: 'confirmed',
+      accepted_by: undefined,
+      year_delta: null,
+      matched_external_id: item.external_id,
+      media_item_id: item.id,
+      updated_at: Date.now(),
+    }),
+  )
 }
 
 // A section's one-tap accept. Each row records which accept took it, so
@@ -443,25 +471,31 @@ export async function acceptBulk(
   batch: ImportBatch,
   kind: BulkKind,
   rowIds: number[],
-): Promise<void> {
-  if (rowIds.length === 0) return
-  await db.updateMany(
-    importRows,
-    { state: 'confirmed', accepted_by: kind, updated_at: Date.now() },
-    { where: and(eq('batch_id', batch.id), inList('id', rowIds)) },
+): Promise<boolean> {
+  if (rowIds.length === 0) return false
+  return whileInReview(db, batch.id, (tx) =>
+    tx.updateMany(
+      importRows,
+      { state: 'confirmed', accepted_by: kind, updated_at: Date.now() },
+      { where: and(eq('batch_id', batch.id), inList('id', rowIds)) },
+    ),
   )
 }
 
-export async function unacceptBulk(db: Db, batch: ImportBatch, kind: BulkKind): Promise<void> {
-  await db.updateMany(
-    importRows,
-    { state: 'uncertain', accepted_by: undefined, updated_at: Date.now() },
-    { where: and(eq('batch_id', batch.id), eq('state', 'confirmed'), eq('accepted_by', kind)) },
+export async function unacceptBulk(db: Db, batch: ImportBatch, kind: BulkKind): Promise<boolean> {
+  return whileInReview(db, batch.id, (tx) =>
+    tx.updateMany(
+      importRows,
+      { state: 'uncertain', accepted_by: undefined, updated_at: Date.now() },
+      { where: and(eq('batch_id', batch.id), eq('state', 'confirmed'), eq('accepted_by', kind)) },
+    ),
   )
 }
 
-export async function setConflictChoice(db: Db, batchId: string, choice: ConflictChoice): Promise<void> {
-  await db.update(importBatches, batchId, { conflict_choice: choice, updated_at: Date.now() })
+export async function setConflictChoice(db: Db, batchId: string, choice: ConflictChoice): Promise<boolean> {
+  return whileInReview(db, batchId, (tx) =>
+    tx.update(importBatches, batchId, { conflict_choice: choice, updated_at: Date.now() }),
+  )
 }
 
 export interface SaveResult {
