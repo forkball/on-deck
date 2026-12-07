@@ -33,7 +33,7 @@ import { loadWatchProviders } from '../data/watchProviders.ts'
 import { guessWatchRegion, parseWatchRegion } from '../data/watchRegion.ts'
 import { MediaDetailPage } from '../ui/pages/media-detail-page.tsx'
 import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-page.tsx'
-import { RETURN_TO_PARAM, withReturnTo } from '../ui/backLink.ts'
+import { formReturnPath, RETURN_TO_PARAM, withReturnTo } from '../ui/backLink.ts'
 
 const SUGGESTION_LIMIT = 6
 
@@ -43,7 +43,6 @@ const logSchema = f.object({
   status: f.field(s.enum_(INTERACTION_STATUSES)),
   rating: f.field(s.defaulted(s.string(), '')),
   notes: f.field(s.defaulted(s.string(), '')),
-  return_to: f.field(s.defaulted(s.string(), '')),
 })
 
 // The pasted catalog link. Left empty, it is refused below with the provider's
@@ -228,7 +227,8 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const parsed = s.parseSafe(rematchSchema, formData)
       if (!parsed.success) return new Response('Invalid request', { status: 400 })
       const link = parsed.value.catalog_link
-      const returnTo = String(formData.get('return_to') || '') || ui.hrefs.show(mediaItemId)
+      // Never the raw field: it is untrusted, and this is redirected to.
+      const returnTo = formReturnPath(formData) ?? ui.hrefs.show(mediaItemId)
       const separator = returnTo.includes('?') ? '&' : '?'
 
       const db: Db = context.get(Database)
@@ -280,7 +280,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       })
       await checkTitleUnlocksQuietly(db, identity.id)
 
-      return redirect(parsed.value.return_to || ui.hrefs.search(), 303)
+      return redirect(formReturnPath(formData) ?? ui.hrefs.search(), 303)
     },
   }
 }
