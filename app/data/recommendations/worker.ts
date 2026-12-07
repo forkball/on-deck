@@ -9,6 +9,7 @@ import {
   requeueStaleJobs,
   saveCheckpoint,
   saveJobTimings,
+  setEnqueueListener,
   setPhase,
   touchJobClaim,
   type ClaimedJob,
@@ -163,6 +164,8 @@ export function startGenerationWorker(): GenerationWorker {
       // shouldn't wait on bookkeeping, and a failed write here would otherwise
       // turn a finished run into a failed one.
       await recordTimings(job, runId, timings.finish()).catch(() => {})
+      // A slot just freed: take the next queued job now, not at the next poll.
+      void wake()
     }
   }
 
@@ -182,13 +185,36 @@ export function startGenerationWorker(): GenerationWorker {
     } catch {}
   }
 
+  // One tick at a time. Each claims up to the slots free when it starts, so two
+  // overlapping would each see the same free slots and claim twice as many jobs
+  // as there are. A wake that arrives mid-tick runs once that tick is done.
+  let ticking: Promise<void> | null = null
+  let wokenWhileTicking = false
+
+  function wake(): Promise<void> {
+    if (stopped) return Promise.resolve()
+    if (ticking) {
+      wokenWhileTicking = true
+      return ticking
+    }
+    ticking = tick().finally(() => {
+      ticking = null
+      if (wokenWhileTicking) {
+        wokenWhileTicking = false
+        void wake()
+      }
+    })
+    return ticking
+  }
+
   function schedule(): void {
     timer = setTimeout(async () => {
-      await tick()
+      await wake()
       if (!stopped) schedule()
     }, IDLE_POLL_MS)
   }
 
+  setEnqueueListener(() => void wake())
   schedule()
 
   return {

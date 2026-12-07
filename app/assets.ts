@@ -4,6 +4,17 @@ const rootDir = process.cwd()
 const nodeEnv = process.env.NODE_ENV ?? 'development'
 const isDevelopment = nodeEnv === 'development'
 
+// Fly gives every deploy its own image ref, which is what fingerprinting needs:
+// a module's fingerprint covers its own source, not the fingerprints of what it
+// imports, so the whole set has to be invalidated together on each deploy.
+// Unset anywhere else (development, tests, a local `npm start`), and there the
+// assets are served unfingerprinted with `no-cache`, as before.
+//
+// Fingerprinted, the browser keeps each module for a year and stops asking about
+// it. Without it, every page load revalidated all ~38 modules of the entry's
+// graph, one round trip at a time as each import was discovered.
+const buildId = process.env.FLY_IMAGE_REF || undefined
+
 export const assetServer = createAssetServer({
   basePath: '/assets',
   rootDir,
@@ -22,4 +33,5 @@ export const assetServer = createAssetServer({
   sourceMaps: isDevelopment ? 'external' : undefined,
   minify: !isDevelopment,
   watch: false,
+  fingerprint: buildId ? { buildId } : undefined,
 })
