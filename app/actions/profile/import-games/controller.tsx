@@ -80,7 +80,10 @@ export default createController(routes.profile.importGames, {
         return fail(context, steamId, 'Your Steam library has no games in it to import.')
       }
 
-      const batchId = await createBatch(db, auth.identity.id, 'game', INTERACTION_SOURCES.steam, rows)
+      // oneAtATime: the check above can't see a second submit still waiting on Steam.
+      const batchId = await createBatch(db, auth.identity.id, 'game', INTERACTION_SOURCES.steam, rows, {
+        oneAtATime: true,
+      })
       return redirect(stagedBatchHref(batchId), 303)
     },
   },

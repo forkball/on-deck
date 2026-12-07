@@ -64,6 +64,8 @@ export interface CatalogEntry {
 
 export interface ExistingEntry extends LogValues {
   mediaItemId: number
+  // The log's own status, not_interested included — a staged row never has that one.
+  status: string
 }
 
 export interface ReviewRow {
@@ -143,6 +145,31 @@ function valuesOf(row: StagedRow): LogValues {
   return { rating: row.rating, disliked: row.disliked, consumedAt: row.consumedAt, notes: row.notes }
 }
 
+// How far along a status is, for the rows below that only carry one. Not
+// interested sits above want-to: an owned-but-unplayed game is no reason to
+// put back on the pile something the member said no to, but starting it is.
+export const STATUS_RANK: Record<string, number> = {
+  want_to_consume: 0,
+  not_interested: 0.5,
+  in_progress: 1,
+  consumed: 2,
+}
+
+// A row that says nothing but where the member is with it — every Steam row,
+// and a shelf-only Goodreads one. There are no values to disagree about, so it
+// is compared with the log by status alone: one that moves the entry along
+// ("you've played this now") is written, and anything else is already logged.
+// Through conflictFields instead, the date a played entry already has reads as
+// a disagreement with the row's blank one, so a re-import raised a card per
+// game played — and taking one would have reset that date to today.
+function onlyStatus(values: LogValues): boolean {
+  return values.rating == null && values.disliked == null && values.consumedAt == null && values.notes == null
+}
+
+function advancesStatus(incoming: StagedRow['logStatus'], logged: string): boolean {
+  return STATUS_RANK[incoming] > (STATUS_RANK[logged] ?? 0)
+}
+
 // A row is holding a decision open when it is one half of a duplicate pair. It
 // is staged but not counted as saving, because writing it would overwrite the
 // other half rather than sit alongside it.
@@ -200,7 +227,12 @@ export function buildReview(
     // it and is reported as a conflict rather than as an uncertain match.
     if (item) {
       const already = existing.get(item.id)
-      if (already) {
+      if (already && onlyStatus(valuesOf(row))) {
+        if (!saved && !advancesStatus(row.logStatus, already.status)) {
+          alreadyLoggedIds.push(row.id)
+          continue
+        }
+      } else if (already) {
         const fields = conflictFields(already, valuesOf(row))
         // No disagreement is nothing to decide, so it never reaches the page.
         if (fields.length > 0) {

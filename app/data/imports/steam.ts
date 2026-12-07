@@ -6,7 +6,7 @@
 
 import type { CandidateLike } from './classify.ts'
 import type { ParsedRow } from './batches.ts'
-import type { StagedRow } from './review.ts'
+import { STATUS_RANK, type StagedRow } from './review.ts'
 import type { SteamGame } from './steamApi.ts'
 import type { CatalogQuery } from '../catalog/query.ts'
 import { normalizeTitle } from '../titles.ts'
@@ -96,8 +96,6 @@ export interface EditionMerge {
   // The other editions, folded into the row kept.
   drop: number[]
 }
-
-const STATUS_RANK: Record<LogStatus, number> = { want_to_consume: 0, in_progress: 1, consumed: 2 }
 
 // Steam lists one game several times ("Arkham Asylum" and "… GOTY Edition"),
 // and every listing resolves to the same catalog game. For a file import two

@@ -5,9 +5,9 @@ import { hashPassword } from '../app/actions/auth/password.ts'
 import type { CatalogProvider, CatalogSearchResult } from '../app/data/catalog/provider.ts'
 import type { CatalogQuery } from '../app/data/catalog/query.ts'
 import { db, pool } from '../app/data/db.ts'
-import { loadBatch, loadReview, loadRows, saveBatch } from '../app/data/imports/batches.ts'
+import { createBatch, loadBatch, loadReview, loadRows, saveBatch } from '../app/data/imports/batches.ts'
 import { matchBatch } from '../app/data/imports/matcher.ts'
-import { importBatches, users } from '../app/data/schema.ts'
+import { INTERACTION_SOURCES, importBatches, users } from '../app/data/schema.ts'
 import { routes } from '../app/routes.ts'
 import { post, sessionCookieFrom } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
@@ -208,5 +208,75 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
       ],
     )
     assert.equal((await db.find(importBatches, batchId))?.status, 'done')
+  })
+
+  it('on a re-import, moves a game played since along and raises nothing about the rest', async () => {
+    const result = (n: string, title: string): CatalogSearchResult => ({
+      externalId: igdb(n),
+      title,
+      releaseYear: 2009,
+      tags: [],
+      posterUrl: null,
+      popularity: 1,
+      overview: null,
+      runtimeMinutes: null,
+    })
+    const provider = {
+      search: async (query: CatalogQuery) =>
+        ({
+          'Batman: Arkham Asylum': [result('aa', 'Batman: Arkham Asylum')],
+          Celeste: [result('celeste', 'Celeste')],
+        })[query.title ?? ''] ?? [],
+      getById: async () => null,
+    } as unknown as CatalogProvider
+
+    // Arkham Asylum logged as played with a finish date; Celeste played since.
+    const again = await createBatch(db, me.id, 'game', INTERACTION_SOURCES.steam, [
+      {
+        rowIndex: 1,
+        title: 'Batman: Arkham Asylum',
+        year: null,
+        rating: null,
+        consumedAt: null,
+        logStatus: 'want_to_consume',
+      },
+      { rowIndex: 2, title: 'Celeste', year: null, rating: null, consumedAt: null, logStatus: 'consumed' },
+    ])
+    await matchBatch(db, (await loadBatch(db, again, me.id))!, provider)
+
+    const batch = (await loadBatch(db, again, me.id))!
+    const { model } = await loadReview(db, batch)
+    assert.equal(model.conflicts.length, 0)
+    assert.deepEqual(model.counts, { total: 2, save: 1, unchanged: 1, leftOut: 0 })
+
+    await saveBatch(db, batch)
+    const { rows } = await pool.query<{ status: string; external_id: string }>(
+      `select i.status, m.external_id
+         from user_media_interactions i join media_items m on m.id = i.media_item_id
+        where i.user_id = $1 order by m.external_id`,
+      [me.id],
+    )
+    assert.deepEqual(
+      rows.map((row) => [row.external_id, row.status]),
+      [
+        [igdb('aa'), 'consumed'],
+        [igdb('celeste'), 'consumed'],
+      ],
+    )
+  })
+
+  it('stages one batch when two imports are submitted at once', async () => {
+    const rows = [{ rowIndex: 1, title: 'Celeste', year: null, rating: null, consumedAt: null }]
+    const [a, b] = await Promise.all([
+      createBatch(db, me.id, 'game', INTERACTION_SOURCES.steam, rows, { oneAtATime: true }),
+      createBatch(db, me.id, 'game', INTERACTION_SOURCES.steam, rows, { oneAtATime: true }),
+    ])
+
+    assert.equal(a, b)
+    const { rows: unfinished } = await pool.query(
+      `select id from import_batches where user_id = $1 and status in ('matching', 'review')`,
+      [me.id],
+    )
+    assert.equal(unfinished.length, 1)
   })
 })
