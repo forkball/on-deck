@@ -8,13 +8,14 @@ import {
   withoutSubtitle,
   titleWordsFitInside,
   sameWorkKey,
+  subtitleCuts,
+  surnameKey,
   titlesNameSameWork,
 } from '../app/data/titles.ts'
 
 // Publishers, exporters and catalogs disagree about the ampersand — a Goodreads row
 // for "Fire & Blood" against a catalog "Fire and Blood" read as a different title and
-// went to the review queue for a person to settle. Five copies of this rule knew
-// different things; see app/data/titles.ts.
+// went to the review queue for a person to settle.
 describe('normalizeTitle', () => {
   it('reads an ampersand as the word', () => {
     assert.equal(normalizeTitle('Fire & Blood'), normalizeTitle('Fire and Blood'))
@@ -60,6 +61,33 @@ describe('withoutSubtitle', () => {
   // A prefix is not a subtitle: these are different novels.
   it('does not treat a longer title as the shorter one', () => {
     assert.notEqual(withoutSubtitle('Foundation and Empire'), normalizeTitle('Foundation'))
+  })
+
+  // One separator rule for the matcher and the importers alike: spaces are what
+  // tell a break from a join, except for the em dash, which breaks either way.
+  it('cuts at a spaced dash and a closed-up em dash', () => {
+    assert.equal(withoutSubtitle('Ghost in the Shell - Stand Alone Complex'), 'ghost in the shell')
+    assert.equal(withoutSubtitle('Paris, Texas – Restored'), 'paris texas')
+    assert.equal(
+      withoutSubtitle('Zen and the Art of Motorcycle Maintenance—An Inquiry into Values'),
+      'zen and the art of motorcycle maintenance',
+    )
+  })
+
+  it('leaves a hyphenated word, a range and an unspaced colon whole', () => {
+    assert.equal(withoutSubtitle('Spider-Man'), 'spiderman')
+    assert.equal(withoutSubtitle('The Great War 1914–1918'), 'the great war 19141918')
+    assert.equal(withoutSubtitle('Re:Zero'), 'rezero')
+  })
+})
+
+describe('subtitleCuts', () => {
+  it('offers every place a subtitle could start, first first', () => {
+    assert.deepEqual(subtitleCuts('Mission: Impossible – Fallout'), [
+      { main: 'Mission', subtitle: 'Impossible – Fallout' },
+      { main: 'Mission: Impossible', subtitle: 'Fallout' },
+    ])
+    assert.deepEqual(subtitleCuts('Graceling'), [])
   })
 })
 
@@ -175,5 +203,19 @@ describe('sameWorkKey', () => {
       const byKey = sameWorkKey(a) !== '' && sameWorkKey(a) === sameWorkKey(b)
       assert.equal(byKey, titlesNameSameWork(a, b), `${a} / ${b}`)
     }
+  })
+})
+
+describe('surnameKey', () => {
+  it('ignores initials spacing and a suffix', () => {
+    assert.equal(surnameKey('J.R.R. Tolkien'), surnameKey('J. R. R. Tolkien'))
+    assert.equal(surnameKey('Harry Turtledove Jr.'), 'turtledove')
+  })
+
+  // Looser than normalizeName by design: a different first name is the same
+  // surname, which is why it is only used where the title agrees too.
+  it('reads two spellings of a first name as one person', () => {
+    assert.equal(surnameKey('Mike Mignola'), surnameKey('Michael Mignola'))
+    assert.notEqual(normalizeName('Mike Mignola'), normalizeName('Michael Mignola'))
   })
 })

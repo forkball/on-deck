@@ -83,11 +83,24 @@ does nothing on its own.
 - `app/data/` holds persistence and the services built on it, in subdirectories:
   - `app/data/` root: `db`, `schema`, `mediaItems`, `mediaMetadata`, `users`,
     `follows`, `notifications`, `mediaSummary`, `watchProviders`, `watchRegion`,
-    `titles`. `titles` is how a title is compared — one rule for the
-    recommendation matcher, the importers, IGDB's relevance ranking and the
-    backfill script, which each used to carry their own and disagree. It imports
-    nothing, deliberately: that is what lets a script use it without dragging in
-    the database pool.
+    `titles`. `titles` is how a title or a person's name is compared, for every
+    caller — the recommendation matcher, the CSV and Steam importers, IGDB's
+    relevance ranking, the book search page's editions and the backfill script.
+    It holds the comparisons (`normalizeTitle`, `sameWorkKey`, `normalizeName`,
+    `surnameKey`…) and the strippers, each named for the one thing it takes off
+    a title: a subtitle (one separator rule for everyone), bracketed asides, a
+    store's year tag, print packaging, a store's edition words, a first-volume
+    marker, publisher filler, series words. Callers compose the strippers they
+    need; `titles` knows nothing about who calls it. Where two callers ask
+    different questions it keeps two named rules rather than one that serves
+    neither — print packaging (dropped anywhere, only with the author agreeing)
+    against a game's edition words (cut to the end, only to try one more
+    search); `normalizeName` against the looser `surnameKey`. Parsing that is
+    only about grouping comics — issue numbers, runs — stays in `editions`. A
+    title rule found anywhere else belongs here. It imports nothing,
+    deliberately: that is what lets a script use it without dragging in the
+    database pool. `test/title-rules-corpus.test.ts` runs every caller over one
+    corpus, so a change to a rule shows up as a changed row.
     `watchProviders` is streaming availability, stored apart from metadata
     because it goes stale and is refetched weekly; `watchRegion` is the country
     it is shown for, guessed from Accept-Language and database-free so the

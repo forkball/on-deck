@@ -1,25 +1,21 @@
-// How a title is compared, everywhere it is compared.
+// How a title is compared, and how a person's name is, everywhere either is
+// compared: the recommendation matcher, the CSV and Steam importers, IGDB's
+// relevance ranking, the book search page's editions and the Google Books
+// backfill script.
 //
-// There were five copies of this rule: the recommendation matcher, the CSV
-// importers' classifier, the Steam importer, IGDB's relevance ranking, and the
-// Google Books backfill script. They disagreed about the ampersand. The matcher had
-// learned that "&" means the word — publishers print "The Wrath & the Dawn" and "The
-// Wrath and the Dawn" for one book — and the other four had not.
+// Two kinds of rule live here. The comparisons — normalizeTitle and what is
+// built on it — say when two spellings are one title. The strippers each take
+// one kind of thing off a title (a subtitle, a store's year tag, edition
+// packaging, series words, a first-volume marker) and are named for it. A caller
+// composes the ones its question needs; nothing here knows who is asking.
 //
-// The cost of that landed on people rather than on a metric: a Goodreads row for
-// "Fire & Blood" against a catalog "Fire and Blood" read as a different title, so
-// classifyMatch returned title_differs and the row went to the review queue for
-// someone to settle by hand. On the game path, IGDB's "Ratchet and Clank" never
-// ranked as an exact match for a search for "Ratchet & Clank".
-//
-// The spelling is the matcher's: punctuation is deleted rather than replaced with a
-// space, so "Spider-Man" is "Spiderman", "S.W.A.T." is "SWAT" and "Kushiel's Dart"
-// is "Kushiels Dart" — all pairs the catalogs genuinely print both ways. It loses the
-// opposite pair, "WALL-E" against "Wall E", which the importers' spelling caught;
-// titlesLikelyMatch's similarity check covers that one at 0.8, and a review question
-// covers it on the import path. Which of the two spellings is right in general is a
-// real question with a measurable answer, and not one to settle inside a change that
-// is otherwise about there being five of them.
+// It imports nothing, deliberately: that is what lets a script use it without
+// dragging in the database pool, and every catalog provider use it without a
+// cycle through the registry.
+
+// ---------------------------------------------------------------------------
+// Comparing a title
+
 // Accents folded to the letter underneath, not dropped: stripping anything outside
 // a-z turns "Brontë" into "bront", which matches nothing spelled "Bronte". The two
 // sides of a comparison always come from different catalogs, which disagree on this.
@@ -37,19 +33,25 @@ const STRUCK_THROUGH: [from: RegExp, to: string][] = [
   [/þ/g, 'th'],
 ]
 
+const COMBINING_MARKS = /[̀-ͯ]/g
+
 function foldAccents(text: string): string {
-  const folded = text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
+  const folded = text.normalize('NFD').replace(COMBINING_MARKS, '').toLowerCase()
   return STRUCK_THROUGH.reduce((carried, [from, to]) => carried.replace(from, to), folded)
 }
 
+// "&" means the word — publishers print "The Wrath & the Dawn" and "The Wrath and
+// the Dawn" for one book, so a Goodreads "Fire & Blood" is a catalog "Fire and
+// Blood", and IGDB's "Ratchet and Clank" is an exact match for "Ratchet & Clank".
+//
+// Punctuation is deleted rather than replaced with a space, so "Spider-Man" is
+// "Spiderman", "S.W.A.T." is "SWAT" and "Kushiel's Dart" is "Kushiels Dart" — all
+// pairs the catalogs genuinely print both ways. That loses the opposite pair,
+// "WALL-E" against "Wall E"; titlesLikelyMatch's similarity check catches that one
+// at 0.8, and a review question catches it on the import path.
 export function normalizeTitle(title: string): string {
-  const folded = foldAccents(title)
   return (
-    folded
-      .toLowerCase()
+    foldAccents(title)
       // Before the punctuation pass, or the symbol is simply dropped and "The Wrath &
       // the Dawn" stops being "The Wrath and the Dawn".
       .replace(/&/g, ' and ')
@@ -57,27 +59,6 @@ export function normalizeTitle(title: string): string {
       .replace(/\s+/g, ' ')
       .trim()
   )
-}
-
-// Where a subtitle starts, for comparing the main title alone. Stripped at the
-// separator rather than by prefix: "Foundation" is a prefix of "Foundation and
-// Empire", a different novel.
-//
-// Its own separator set, narrower than the importers' SUBTITLE_SEPARATOR in
-// classify.ts, which also splits on " - ". Reconciling the two is worth doing and is
-// not this change.
-export function withoutSubtitle(title: string): string {
-  const [main] = title.split(/\s*[:–—]\s*/)
-  return normalizeTitle(main ?? title)
-}
-
-// How a person's name is compared. Spaces go too, unlike a title: catalogs and
-// models disagree about how to space initials — "J.R.R. Tolkien" against "J. R. R.
-// Tolkien" — and a name is one token to a reader either way.
-export function normalizeName(name: string | null | undefined): string {
-  return foldAccents(name ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
 }
 
 // Whether two titles name the same work, for a caller that must not get it wrong.
@@ -120,4 +101,175 @@ export function titleWordsFitInside(shorter: string, longer: string): boolean {
   const outer = new Set(normalizeTitle(longer).split(' '))
   if (!inner || outer.size === 0) return false
   return inner.split(' ').every((word) => outer.has(word))
+}
+
+// ---------------------------------------------------------------------------
+// A subtitle
+
+// Where a subtitle starts: a colon followed by a space, an em dash spaced or not,
+// or a hyphen or en dash with a space either side.
+//
+// The spaces are what tell a break from a join. A hyphen with none is part of a
+// word ("Spider-Man"), an en dash with none is a range ("1914–1918", a store's
+// "(2016–)"), and a colon with none is part of a name ("Re:Zero"). An em dash
+// is a break however it is set, and American printing sets it closed: "Zen and
+// the Art of Motorcycle Maintenance—An Inquiry into Values".
+//
+// Cut at the separator rather than by prefix: "Foundation" is a prefix of
+// "Foundation and Empire", a different novel.
+const SUBTITLE_SEPARATOR = /\s*:\s+|\s*—\s*|\s+[-–]\s+/g
+
+// The title before its first subtitle, as written. The whole title when it has
+// none; empty when it opens with a separator.
+export function mainTitle(title: string): string {
+  return (title.split(SUBTITLE_SEPARATOR)[0] ?? '').trim()
+}
+
+// The main title, normalised, for comparing it alone.
+export function withoutSubtitle(title: string): string {
+  return normalizeTitle(mainTitle(title))
+}
+
+// Every place a title could be cut into a main title and a subtitle, first
+// separator first: "Mission: Impossible – Fallout" is "Mission" with
+// "Impossible – Fallout", and "Mission: Impossible" with "Fallout".
+export function subtitleCuts(title: string): { main: string; subtitle: string }[] {
+  return [...title.matchAll(SUBTITLE_SEPARATOR)].map((separator) => ({
+    main: title.slice(0, separator.index),
+    subtitle: title.slice(separator.index + separator[0].length),
+  }))
+}
+
+// ---------------------------------------------------------------------------
+// Bracketed asides and a store's year tag. These take a title as written and
+// give it back as written, since some callers show the result.
+
+// Every bracketed aside — "(Director's Cut)", "[Annotated]" — wherever it falls.
+export function withoutBracketedAsides(title: string): string {
+  return title.replace(/\s*[([][^)\]]*[)\]]/g, '').trim()
+}
+
+// Only the last parenthetical, and only when nothing follows it: a storefront
+// appends one to tell two listings apart — "DOOM (1993)", "… (Classic)" — where
+// a bracket earlier in the name is more likely the name's own.
+export function withoutTrailingParenthetical(title: string): string {
+  return title.replace(/\s*\([^)]*\)\s*$/, '').trim()
+}
+
+// The year a digital comics store adds to a series name — "(2024-)", "(2021)",
+// "(2019-2020)" — so "The Last Halloween (2024-) #1" names the same series as
+// the collected "The Last Halloween". Matched on the raw title, before
+// normalising drops the brackets and leaves a bare year that looks like a word.
+//
+// Captures the start year, the dash, and the end year, for a caller that reads
+// the tag rather than dropping it (editions.ts reads a comic's run from it).
+export const STORE_YEAR_TAG = /\(\s*(\d{4})\s*(?:([-–])\s*(\d{4})?\s*)?\)/g
+
+export function withoutStoreYearTag(title: string): string {
+  return title.replace(STORE_YEAR_TAG, ' ').replace(/\s+/g, ' ').trim()
+}
+
+// ---------------------------------------------------------------------------
+// Words that say how a work is sold or shelved rather than which work it is.
+// These take any title and give back a normalised one.
+
+// How a printing is packaged: "Batman Noir: The Long Halloween" is the same pages
+// in black and white, "… Deluxe Edition" and "… 30th Anniversary Edition" the
+// same book bound again, "Pen & Ink" Noir under another name. Removed wherever
+// it falls, since packaging words land mid-title as often as at the end.
+//
+// Not a rule to trust alone: "Spider-Man Noir" is not Spider-Man, which is why
+// editions.ts only drops packaging when the author agrees too. "Absolute" alone
+// is not here — Absolute Batman is a series of its own.
+const PRINT_PACKAGING =
+  /\b(?:(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|noir|absolute|special|collectors?|expanded|definitive|new)\s+edition\b|\bnoir\b|\bpen and ink\b|\b(?:hardcover|paperback)\b/g
+
+export function withoutPrintPackaging(title: string): string {
+  return normalizeTitle(normalizeTitle(title).replace(PRINT_PACKAGING, ' '))
+}
+
+// How a game is sold: "Game of the Year", "Definitive", "Remastered", "Gold".
+// Cut from the first such word to the end, which is where a store puts it —
+// "Painkiller: Gold Edition" is Painkiller — and anything after it ("Edition",
+// "Bundle") goes too.
+//
+// Not the print packaging list above, and not to be merged with it: this one
+// cuts the rest of the title and takes words ("collection", "gold", "classic")
+// that are ordinary words in a book title, which is a question a game's base
+// name can afford to get wrong — it is only ever one more search to try — and a
+// book's identity cannot.
+const STORE_EDITION =
+  /\b(game of the year|goty|definitive|complete|deluxe|ultimate|enhanced|remastered|special|anniversary|legendary|collection|gold|platinum|premium|classic|directors cut)\b.*$/
+
+export function withoutStoreEdition(title: string): string {
+  return normalizeTitle(title).replace(STORE_EDITION, '').trim()
+}
+
+// "Volume 1", "Vol. I", "Book One": a first volume is printed both with and
+// without saying so. Only the first — "Saga Volume 2" keeps its 2.
+const FIRST_VOLUME = /\b(?:volume|vol|book)\s+(?:1|i|one)\b/g
+
+export function withoutFirstVolumeMarker(title: string): string {
+  return normalizeTitle(normalizeTitle(title).replace(FIRST_VOLUME, ' '))
+}
+
+// Publisher filler that names no part of the work: "The Goldfinch: A Novel".
+const PUBLISHER_FILLER = /\ba novel\b/g
+
+export function withoutPublisherFiller(title: string): string {
+  return normalizeTitle(normalizeTitle(title).replace(PUBLISHER_FILLER, ' '))
+}
+
+// A series name without the words that get added or dropped freely around it:
+// "The Empyrean", "Empyrean series", "The Empyrean Trilogy" and "Empyrean Book 2"
+// are one series. A leading "The" goes, and any run of trailing series words or
+// numbers. Catalogs vary the same way — IGDB has both "Portal" and "The Legend of
+// Zelda" as written. Empty when nothing is left.
+const SERIES_WORDS = /(?: (?:series|trilogy|saga|cycle|duology|quartet|collection|franchise|books?|\d+))+$/
+
+export function withoutSeriesWords(name: string): string {
+  return normalizeTitle(name).replace(/^the /, '').replace(SERIES_WORDS, '').trim()
+}
+
+// ---------------------------------------------------------------------------
+// A person's name
+
+// How a person's name is compared. Spaces go too, unlike a title: catalogs and
+// models disagree about how to space initials — "J.R.R. Tolkien" against "J. R. R.
+// Tolkien" — and a name is one token to a reader either way.
+export function normalizeName(name: string | null | undefined): string {
+  return foldAccents(name ?? '').replace(/[^a-z0-9]/g, '')
+}
+
+const NAME_SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv'])
+
+// Whether a word of a name is a generational suffix ("Jr.", "III") rather than
+// the surname it follows.
+export function isNameSuffix(word: string): boolean {
+  return NAME_SUFFIX.has(normalizeTitle(word))
+}
+
+// A surname alone, for when the same person is credited under more than one
+// spelling of the rest: "Mike Mignola" on one printing and "Michael Mignola" on
+// the next. Looser than normalizeName on purpose — two different Mignolas read as
+// one — so it is only for a caller that has the title agreeing as well.
+export function surnameKey(name: string | null | undefined): string {
+  const words = normalizeTitle(name ?? '')
+    .split(' ')
+    .filter(Boolean)
+  while (words.length > 1 && isNameSuffix(words[words.length - 1]!)) words.pop()
+  return words[words.length - 1] ?? ''
+}
+
+// ---------------------------------------------------------------------------
+// A search query, not a comparison key
+
+// A title respelled for a catalog search that won't match accents or "&": the
+// letters kept as written otherwise, case included, since it is sent rather than
+// compared.
+export function withPlainLetters(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(COMBINING_MARKS, '')
+    .replace(/\s*&\s*/g, ' and ')
 }

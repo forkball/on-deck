@@ -17,7 +17,7 @@ export interface UnmatchedPick {
 
 export interface UnmatchedCandidate {
   pick: Pick
-  // The pick's own series key, or null — see seriesKey in matching.ts. Passed in
+  // The pick's own series key, or null — see pickSeriesKey in matching.ts. Passed in
   // rather than computed here, because that normalisation lives with the matcher.
   seriesKey: string | null
 }

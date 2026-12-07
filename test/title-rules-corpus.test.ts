@@ -1,21 +1,20 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import {
-  authorSurnameKey,
-  editionTitleKey,
-  parseIssue,
-  parseRun,
-  seriesIdentity,
-} from '../app/data/catalog/editions.ts'
+import { editionTitleKey, parseIssue, parseRun, seriesIdentity } from '../app/data/catalog/editions.ts'
 import { answerKey, classifyMatch, isSubtitleOnly, looserQueries } from '../app/data/imports/classify.ts'
 import { resolveBatch } from '../app/data/imports/resolve.ts'
 import { searchVariants } from '../app/data/imports/steam.ts'
-import { seriesKey, titlesLikelyMatch, titlesMatchOutright } from '../app/data/recommendations/matching.ts'
+import {
+  pickSeriesKey,
+  titlesLikelyMatch,
+  titlesMatchOutright,
+} from '../app/data/recommendations/matching.ts'
 import {
   normalizeName,
   normalizeTitle,
   sameWorkKey,
+  surnameKey,
   titleWordsFitInside,
   titlesNameSameWork,
   withoutSubtitle,
@@ -126,10 +125,16 @@ describe('titles.ts', () => {
         'Zen and the Art of Motorcycle Maintenance—An Inquiry into Values',
         'zen and the art of motorcycle maintenance',
       ],
-      ['Ghost in the Shell - Stand Alone Complex', 'ghost in the shell stand alone complex'],
+      // CHANGED: one subtitle rule now, in titles.ts. A spaced hyphen is a subtitle
+      // separator, as the importers already read it. Was 'ghost in the shell stand alone complex'.
+      ['Ghost in the Shell - Stand Alone Complex', 'ghost in the shell'],
       ['Mission: Impossible – Fallout', 'mission'],
-      ['Re:Zero', 're'],
-      ['The Great War 1914–1918', 'the great war 1914'],
+      // CHANGED: one subtitle rule now, in titles.ts. A colon needs a space after it, so "Re:Zero"
+      // is one word. Was 're'.
+      ['Re:Zero', 'rezero'],
+      // CHANGED: one subtitle rule now, in titles.ts. An unspaced en dash is a range, not a
+      // separator. Was 'the great war 1914'.
+      ['The Great War 1914–1918', 'the great war 19141918'],
       ['Spider-Man', 'spiderman'],
       ['S.W.A.T.', 'swat'],
       ['Kushiel’s Dart', 'kushiels dart'],
@@ -303,7 +308,7 @@ describe('titles.ts', () => {
     normalizeName,
   )
   table<[string], string>(
-    'authorSurnameKey',
+    'surnameKey',
     [
       ['Emily Brontë', 'bronte'],
       ['Emily Bronte', 'bronte'],
@@ -321,7 +326,7 @@ describe('titles.ts', () => {
       ['', ''],
       ['Søren Kierkegaard', 'kierkegaard'],
     ],
-    authorSurnameKey,
+    surnameKey,
   )
 })
 
@@ -343,10 +348,15 @@ describe('the recommendation matcher', () => {
         'Zen and the Art of Motorcycle Maintenance—An Inquiry into Values',
         [true, true],
       ],
-      ['Ghost in the Shell', 'Ghost in the Shell - Stand Alone Complex', [false, false]],
+      // CHANGED: one subtitle rule now, in titles.ts. Was [false, false]: a spaced hyphen was not a
+      // separator for the matcher.
+      ['Ghost in the Shell', 'Ghost in the Shell - Stand Alone Complex', [true, true]],
       ['Mission: Impossible', 'Mission: Impossible – Fallout', [false, false]],
-      ['Re', 'Re:Zero', [true, true]],
-      ['The Great War 1914', 'The Great War 1914–1918', [true, true]],
+      // CHANGED: one subtitle rule now, in titles.ts. Was [true, true]: "Re:Zero" was cut to "Re".
+      ['Re', 'Re:Zero', [false, false]],
+      // CHANGED: one subtitle rule now, in titles.ts. Was [true, true]: the matcher cut a range at
+      // its en dash. titlesLikelyMatch still takes it on similarity.
+      ['The Great War 1914', 'The Great War 1914–1918', [false, false]],
       ['Batman', 'Batman (2016–)', [false, false]],
       ['Birdman', 'Birdman: A Love Story', [true, true]],
       ['Paris, Texas', 'Paris, Texas – Restored', [true, true]],
@@ -377,9 +387,11 @@ describe('the recommendation matcher', () => {
         'Zen and the Art of Motorcycle Maintenance—An Inquiry into Values',
         true,
       ],
-      ['Ghost in the Shell', 'Ghost in the Shell - Stand Alone Complex', false],
+      // CHANGED: one subtitle rule now, in titles.ts. Was false; via titlesMatchOutright above.
+      ['Ghost in the Shell', 'Ghost in the Shell - Stand Alone Complex', true],
       ['Mission: Impossible', 'Mission: Impossible – Fallout', true],
-      ['Re', 'Re:Zero', true],
+      // CHANGED: one subtitle rule now, in titles.ts. Was true; via titlesMatchOutright above.
+      ['Re', 'Re:Zero', false],
       ['The Great War 1914', 'The Great War 1914–1918', true],
       ['Batman', 'Batman (2016–)', true],
       ['Birdman', 'Birdman: A Love Story', true],
@@ -395,7 +407,7 @@ describe('the recommendation matcher', () => {
     titlesLikelyMatch,
   )
   table<[string], string | null>(
-    'seriesKey',
+    'pickSeriesKey',
     [
       ['The Empyrean', 'empyrean'],
       ['Empyrean', 'empyrean'],
@@ -414,7 +426,7 @@ describe('the recommendation matcher', () => {
       ['   ', null],
       ['Series', 'series'],
     ],
-    (name) => seriesKey({ series_name: name } as Parameters<typeof seriesKey>[0]),
+    (name) => pickSeriesKey({ series_name: name } as Parameters<typeof pickSeriesKey>[0]),
   )
 })
 
@@ -431,10 +443,12 @@ describe('the CSV importers', () => {
         'Zen and the Art of Motorcycle Maintenance — An Inquiry',
         true,
       ],
+      // CHANGED: one subtitle rule now, in titles.ts. An em dash is a separator closed up as well as
+      // spaced; the importers only took it spaced. Was false.
       [
         'Zen and the Art of Motorcycle Maintenance',
         'Zen and the Art of Motorcycle Maintenance—An Inquiry into Values',
-        false,
+        true,
       ],
       ['Ghost in the Shell', 'Ghost in the Shell - Stand Alone Complex', true],
       ['Mission: Impossible', 'Mission: Impossible – Fallout', true],
@@ -486,9 +500,14 @@ describe('the CSV importers', () => {
           'Zen and the Art of Motorcycle Maintenance',
         ],
       ],
+      // CHANGED: one subtitle rule now, in titles.ts. The closed-up em dash now cuts a
+      // subtitle, so the main title is searched too. Was the full title alone.
       [
         'Zen and the Art of Motorcycle Maintenance—An Inquiry into Values',
-        ['Zen and the Art of Motorcycle Maintenance—An Inquiry into Values'],
+        [
+          'Zen and the Art of Motorcycle Maintenance—An Inquiry into Values',
+          'Zen and the Art of Motorcycle Maintenance',
+        ],
       ],
       [
         'Ghost in the Shell - Stand Alone Complex',
@@ -753,6 +772,10 @@ describe('the book search page (editions.ts)', () => {
   table<[string], string>(
     'editionTitleKey',
     [
+      // CHANGED: each stripping rule now gives back a normalised title, so the spaces
+      // packaging leaves behind are closed up before the next rule runs, and "a novel"
+      // is then read as filler. Was 'a novel'. No real title is known to hit this.
+      ['A Deluxe Edition Novel', ''],
       ['Fire & Blood', 'and blood fire'],
       ['Fire and Blood', 'and blood fire'],
       ['WALL-E', 'walle'],
