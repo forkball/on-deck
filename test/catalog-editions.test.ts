@@ -3,7 +3,6 @@ import { describe, it } from 'node:test'
 
 import {
   arrangeBookResults,
-  authorSurnameKey,
   collapseEditions,
   editionTitleKey,
   groupSingleIssues,
@@ -52,13 +51,6 @@ describe('which results are one book', () => {
 
   it('drops "a novel"', () => {
     assert.ok(sameBook(['The Goldfinch: A Novel', 'Donna Tartt'], ['The Goldfinch', 'Donna Tartt']))
-  })
-})
-
-describe('authorSurnameKey', () => {
-  it('ignores initials spacing and a suffix', () => {
-    assert.equal(authorSurnameKey('J.R.R. Tolkien'), authorSurnameKey('J. R. R. Tolkien'))
-    assert.equal(authorSurnameKey('Harry Turtledove Jr.'), 'turtledove')
   })
 })
 

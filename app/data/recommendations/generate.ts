@@ -24,7 +24,7 @@ import {
   matchesSeries,
   resolveFromCatalog,
   searchForPicks,
-  seriesKey,
+  pickSeriesKey,
   seriesKeysFor,
   verifyPicksAgainstOverviews,
   withOverviews,
@@ -310,7 +310,7 @@ export async function generateRecommendations(
     if (lucky) return
     if (filters.decade != null && !matchesDecade(pick.year, filters.decade, filters.decadeRelation)) return
     if (filters.series && !matchesSeries(pick, filters.series)) return
-    unmatchedCandidates.push({ pick, seriesKey: seriesKey(pick) })
+    unmatchedCandidates.push({ pick, seriesKey: pickSeriesKey(pick) })
   }
 
   for (const [i, pick] of picks.entries()) {

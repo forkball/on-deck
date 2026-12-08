@@ -15,38 +15,22 @@
 //
 // Database-free, like titles.ts, so the rules are tested directly.
 
-import { normalizeTitle, sameWorkKey } from '../titles.ts'
+import {
+  isNameSuffix,
+  normalizeTitle,
+  sameWorkKey,
+  STORE_YEAR_TAG,
+  surnameKey,
+  withoutFirstVolumeMarker,
+  withoutPrintPackaging,
+  withoutPublisherFiller,
+  withoutStoreYearTag,
+} from '../titles.ts'
 
-// A first volume is printed both with and without saying so. Only the first:
-// "Saga Volume 2" keeps its 2 and stays apart from Volume 1. Matched on the
-// normalized title, where "Vol. I" has already become "vol i".
-const FIRST_VOLUME = /\b(?:volume|vol|book)\s+(?:1|i|one)\b/g
-
-// Publisher filler that names no part of the work.
-const FILLER = /\ba novel\b/g
-
-// How a book is packaged rather than which book it is. A search for The Long
-// Halloween came back as "Batman: The Long Halloween", "Batman Noir: The Long
-// Halloween" (the same pages in black and white) and "… Deluxe Edition", three
-// cards for one book. Only ever dropped together with the author check in
-// collapseEditions, so "Spider-Man Noir" stays apart from Spider-Man: the two
-// share no writer. "Absolute" alone is not here — Absolute Batman is a series of
-// its own, by a writer who also wrote Batman. "Pen & Ink" is Noir under another
-// name — "Animal Pound Pen & Ink #1" is #1 again in black and white, and sat
-// outside the group the rest of the issues made. Matched after normalizeTitle has
-// spelled the ampersand out.
-const PACKAGING =
-  /\b(?:(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|noir|absolute|special|collectors?|expanded|definitive|new)\s+edition\b|\bnoir\b|\bpen and ink\b|\b(?:hardcover|paperback)\b/g
-
-// The year a digital comics store adds to a series name — "(2024-)", "(2021)",
-// "(2019-2020)" — so "The Last Halloween (2024-) #1" names the same series as
-// the collected "The Last Halloween". Matched on the raw title, before
-// normalising drops the brackets and leaves a bare year that looks like a word.
-//
-// Left out of the title, but not thrown away: it is also what tells one run of a
-// series from the next. "Batman (2011-2016) #1" is Snyder's and "Batman (2016-)
-// #1" King's, and the title alone makes them one series — see Run below.
-const YEAR_TAG = /\(\s*(\d{4})\s*(?:([-–])\s*(\d{4})?\s*)?\)/g
+// A store's year tag is dropped from a title, but not thrown away: it is also
+// what tells one run of a series from the next. "Batman (2011-2016) #1" is
+// Snyder's and "Batman (2016-) #1" King's, and the title alone makes them one
+// series — see Run below.
 
 // One run of a series, from its year tag: "(2016-)" is 2016 on, "(2011-2016)"
 // those years, "(2021)" that year alone.
@@ -59,7 +43,7 @@ export interface Run {
 // The last year tag in a title, which on an issue is the one just before its
 // number. Null when the store gave none.
 export function parseRun(title: string): Run | null {
-  const match = [...title.matchAll(YEAR_TAG)].at(-1)
+  const match = [...title.matchAll(STORE_YEAR_TAG)].at(-1)
   if (!match) return null
   const start = Number(match[1])
   // "(2021)" has no dash: that year alone. "(2016-)" has one and no end: open.
@@ -91,47 +75,32 @@ function runHolds(run: Run, year: number): boolean {
 // keyed on its title as before.
 export function seriesIdentity(series: string): string {
   const run = parseRun(series)
-  return seriesKey(editionTitleKey(series), run)
+  return seriesRunKey(editionTitleKey(series), run)
 }
 
-function seriesKey(titleKey: string, run: Run | null): string {
+// A series title's key with its run after it, when it has one.
+function seriesRunKey(titleKey: string, run: Run | null): string {
   return run ? `${titleKey} ${runLabel(run)}` : titleKey
 }
 
 // Whether a title names a repackaging rather than the book itself. Of two
 // editions otherwise equal, the plain one is kept — "Animal Pound #1" over
 // "Animal Pound Pen & Ink #1" — and a series is named after its plain issues.
-// A fresh RegExp each time, since PACKAGING is global and test() would carry
-// lastIndex from one call to the next.
 function isPackaged(title: string): boolean {
-  return new RegExp(PACKAGING.source).test(normalizeTitle(title))
+  return withoutPrintPackaging(title) !== normalizeTitle(title)
 }
 
-function withoutYearTag(title: string): string {
-  return title.replace(YEAR_TAG, ' ').replace(/\s+/g, ' ').trim()
-}
-
+// The title two printings of one book share: without a store's year tag, edition
+// packaging ("Noir", "Deluxe Edition"), a first-volume marker ("Vol. 1") or
+// publisher filler ("A Novel"), as a word set. Packaging is only safe to drop
+// because collapseEditions has the author agree too.
+//
 // Why not titleWordsFitInside: "Dune" fits inside "Dune Messiah", same author, a
 // different novel. Dropping only words that name no other book keeps that apart.
 export function editionTitleKey(title: string): string {
   return sameWorkKey(
-    normalizeTitle(withoutYearTag(title))
-      .replace(PACKAGING, ' ')
-      .replace(FIRST_VOLUME, ' ')
-      .replace(FILLER, ' '),
+    withoutPublisherFiller(withoutFirstVolumeMarker(withoutPrintPackaging(withoutStoreYearTag(title)))),
   )
-}
-
-const NAME_SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv'])
-
-// Surname only: the same author is "Mike Mignola" on one printing and "Michael
-// Mignola" on the next, and "J.R.R. Tolkien" against "J. R. R. Tolkien".
-export function authorSurnameKey(creator: string | null | undefined): string {
-  const words = normalizeTitle(creator ?? '')
-    .split(' ')
-    .filter(Boolean)
-  while (words.length > 1 && NAME_SUFFIX.has(words[words.length - 1]!)) words.pop()
-  return words[words.length - 1] ?? ''
 }
 
 export interface EditionFacts {
@@ -149,8 +118,10 @@ export interface EditionFacts {
   logged: boolean
 }
 
+// Surnames, not whole names: the same author is "Mike Mignola" on one printing
+// and "Michael Mignola" on the next.
 function surnamesOf(fact: EditionFacts): Set<string> {
-  return new Set(fact.creators.map(authorSurnameKey).filter(Boolean))
+  return new Set(fact.creators.map(surnameKey).filter(Boolean))
 }
 
 // One result per book, in the place of that book's best-ranked edition. The one
@@ -249,7 +220,7 @@ interface ParsedIssue {
 export function parseIssue(title: string): ParsedIssue | null {
   const match = ISSUE_SUFFIX.exec(title.trim())
   if (!match) return null
-  const series = withoutYearTag(match[1]!).replace(/[\s:,–—-]+$/, '')
+  const series = withoutStoreYearTag(match[1]!).replace(/[\s:,–—-]+$/, '')
   return series ? { series, number: Number(match[2]), run: parseRun(match[1]!) } : null
 }
 
@@ -313,15 +284,15 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
   const keys = parsed.map((issue, index) => {
     if (!issue) return ''
     const titleKey = titleKeys[index]!
-    if (issue.run) return seriesKey(titleKey, issue.run)
+    if (issue.run) return seriesRunKey(titleKey, issue.run)
     const year = facts[index]!.year
     const holding = [...(runsOf.get(titleKey)?.values() ?? [])].filter(
       (run) => year != null && runHolds(run, year),
     )
-    return seriesKey(titleKey, holding.length === 1 ? holding[0]! : null)
+    return seriesRunKey(titleKey, holding.length === 1 ? holding[0]! : null)
   })
 
-  const surnames = facts.map((fact) => new Set((fact.creators ?? []).map(authorSurnameKey).filter(Boolean)))
+  const surnames = facts.map((fact) => new Set((fact.creators ?? []).map(surnameKey).filter(Boolean)))
   const split = splitByCredits(keys, titleKeys, parsed, surnames)
 
   const members = new Map<string, number[]>()
@@ -345,12 +316,12 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
     const titleKey = editionTitleKey(title)
     const groups = groupsOf.get(titleKey) ?? []
     const run = parseRun(title)
-    if (run) return groups.find((key) => key === seriesKey(titleKey, run))
+    if (run) return groups.find((key) => key === seriesRunKey(titleKey, run))
     if (groups.length <= 1) return groups[0]
     const started = [...(runsOf.get(titleKey)?.values() ?? [])]
       .filter((r) => year != null && r.start <= year)
       .sort((a, b) => b.start - a.start)[0]
-    const key = started ? seriesKey(titleKey, started) : titleKey
+    const key = started ? seriesRunKey(titleKey, started) : titleKey
     if (groups.includes(key)) return key
     const sharing = groups.filter(
       (group) =>
@@ -482,10 +453,10 @@ function creditedName(series: string, credits: string[][]): string {
   const counts = new Map<string, { count: number; shown: string }>()
   for (const names of credits) {
     for (const name of new Set(names)) {
-      const key = authorSurnameKey(name)
+      const key = surnameKey(name)
       if (!key) continue
       const words = name.trim().split(/\s+/)
-      while (words.length > 1 && NAME_SUFFIX.has(normalizeTitle(words.at(-1)!))) words.pop()
+      while (words.length > 1 && isNameSuffix(words.at(-1)!)) words.pop()
       const held = counts.get(key)
       counts.set(key, { count: (held?.count ?? 0) + 1, shown: held?.shown ?? words.at(-1)! })
     }

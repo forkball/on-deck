@@ -1,7 +1,13 @@
 // How sure we are that a CSV row landed on the right catalog entry, and what to
 // tell someone about it. Deliberately free of the database and the catalog: the
 // rules are the part worth testing, and they only need the row and the result.
-import { normalizeTitle } from '../titles.ts'
+import {
+  mainTitle,
+  normalizeTitle,
+  subtitleCuts,
+  withoutBracketedAsides,
+  withPlainLetters,
+} from '../titles.ts'
 
 export type MatchReason = 'exact' | 'year_drift' | 'no_year' | 'title_differs'
 
@@ -12,9 +18,6 @@ export type ReviewReason = (typeof REVIEW_REASONS)[number]
 export function isReviewReason(reason: unknown): reason is ReviewReason {
   return REVIEW_REASONS.includes(reason as ReviewReason)
 }
-
-// A subtitle follows a colon or a spaced dash.
-const SUBTITLE_SEPARATOR = /\s*(?::|\s[-–—])\s+/g
 
 // pending is the state a row is written in before matching reaches it.
 // confident/uncertain/not_found are what matching leaves behind; the rest are
@@ -134,17 +137,14 @@ export function isBulkAcceptable(verdict: Verdict): boolean {
   return verdict.reason === 'year_drift' && Math.abs(verdict.yearDelta ?? 0) <= BULK_ACCEPT_MAX_DRIFT
 }
 
-// The catalog title is the row's title plus a subtitle after a colon or spaced dash.
+// The catalog title is the row's title plus a subtitle (see subtitleCuts).
 export function isSubtitleOnly(rowTitle: string, matchTitle: string): boolean {
   const wanted = normalizeTitle(rowTitle)
   if (!wanted) return false
 
-  for (const separator of matchTitle.matchAll(SUBTITLE_SEPARATOR)) {
-    const before = matchTitle.slice(0, separator.index)
-    const after = matchTitle.slice(separator.index + separator[0].length)
-    if (normalizeTitle(before) === wanted && after.trim()) return true
-  }
-  return false
+  return subtitleCuts(matchTitle).some(
+    ({ main, subtitle }) => normalizeTitle(main) === wanted && subtitle.trim() !== '',
+  )
 }
 
 // Which one-tap accept, if any, covers a row: year off by at most one, a subtitle
@@ -302,12 +302,9 @@ export function answerKey(title: string, year: number | null): string {
 export type QueryStep = 'year' | 'title' | 'simplified'
 
 export function looserQueries(title: string, year: number | null): { query: string; step: QueryStep }[] {
-  const bare = title.replace(/\s*[([][^)\]]*[)\]]/g, '').trim() || title
-  const main = bare.split(SUBTITLE_SEPARATOR)[0]!.trim() || bare
-  const plain = main
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\s*&\s*/g, ' and ')
+  const bare = withoutBracketedAsides(title) || title
+  const main = mainTitle(bare) || bare
+  const plain = withPlainLetters(main)
   const steps: { query: string; step: QueryStep }[] = [
     ...(year == null ? [] : [{ query: `${title} ${year}`, step: 'year' as const }]),
     { query: title, step: 'title' },
