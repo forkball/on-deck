@@ -30,9 +30,14 @@ async function toRouterResponse(response: Response): Promise<RouterResponse> {
 }
 
 // A session cookie (from sessionCookieFrom) makes it a signed-in request, as
-// with post below.
-export async function get(path: string, cookie?: string): Promise<RouterResponse> {
-  const headers: Record<string, string> = {}
+// with post below. `extra` adds headers, such as the `X-Remix-Target` a named
+// frame's request carries.
+export async function get(
+  path: string,
+  cookie?: string,
+  extra: Record<string, string> = {},
+): Promise<RouterResponse> {
+  const headers: Record<string, string> = { ...extra }
   if (cookie) headers.cookie = cookie
   return toRouterResponse(await router.fetch(new Request(new URL(path, ORIGIN), { headers })))
 }

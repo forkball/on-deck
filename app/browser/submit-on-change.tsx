@@ -1,12 +1,9 @@
 import { clientEntry, css, ref } from 'remix/component'
 
-import { Spinner } from './shared/spinner.tsx'
+import { LIST_SPINNER_SLOT, Spinner } from '../ui/shared/spinner.tsx'
 
 const spinnerSlot = css({
-  display: 'flex',
-  justifyContent: 'center',
-  padding: '48px 0',
-  color: 'var(--muted)',
+  ...LIST_SPINNER_SLOT,
   // `display: flex` would otherwise beat the attribute's own display: none.
   '&[hidden]': { display: 'none' },
 })

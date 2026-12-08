@@ -1,7 +1,7 @@
 import { clientEntry, css, on, ref } from 'remix/component'
 
 import { SuggestionDropdown } from './shared/suggestion-dropdown.tsx'
-import { Spinner } from './shared/spinner.tsx'
+import { Spinner } from '../ui/shared/spinner.tsx'
 import {
   createSuggestionFetcher,
   EMPTY_SUGGEST_STATE,

@@ -18,6 +18,11 @@ export interface MediaTabsProps {
   // The viewer's order for the media types (parseMediaOrder); the registry's
   // when not given.
   order?: readonly ActiveMediaType[]
+  // Given, every media tab is a link to `tabHref(type)` and only the active
+  // one's panel is rendered — see `href` on TabDefinition, and `frame` on
+  // Tabs for loading it in place.
+  tabHref?: (type: ActiveMediaType) => string
+  frame?: string
 }
 
 // The media-type reading of Tabs: the registry decides which tabs exist and
@@ -27,7 +32,15 @@ export interface MediaTabsProps {
 // MediaType, and keeps rendered ids stable.
 export function MediaTabs(handle: Handle<MediaTabsProps>) {
   return () => {
-    const { idPrefix, panels, extraTabs = [], active, order = ACTIVE_MEDIA_TYPES } = handle.props
+    const {
+      idPrefix,
+      panels,
+      extraTabs = [],
+      active,
+      order = ACTIVE_MEDIA_TYPES,
+      tabHref,
+      frame,
+    } = handle.props
 
     const tabs: TabDefinition[] = [
       ...order.map((type) => ({
@@ -37,12 +50,13 @@ export function MediaTabs(handle: Handle<MediaTabsProps>) {
         // otherwise render as a blank tab, which reads as broken rather than
         // unfinished.
         panel: panels[type] ?? <p mix={css({ color: 'var(--muted)' })}>Nothing to show here yet.</p>,
+        href: tabHref?.(type),
       })),
       ...extraTabs,
     ]
     const activeId =
       active && active in MEDIA_TYPE_UI ? MEDIA_TYPE_UI[active as ActiveMediaType].slug : active
 
-    return <Tabs idPrefix={idPrefix} tabs={tabs} active={activeId} />
+    return <Tabs idPrefix={idPrefix} tabs={tabs} active={activeId} frame={frame} />
   }
 }

@@ -12,7 +12,8 @@ import { Link } from '../shared/form-controls.tsx'
 // for tabs over content that is already all server-rendered — and unsuitable
 // for tabs over content that isn't. Where the panes genuinely differ per page,
 // they should be links that fetch it: see media-tab-links.tsx. A tab given an
-// `href` is the one exception inside a bar: see TabDefinition.
+// `href` is the exception inside a bar: see TabDefinition. Your profile gives
+// every tab one, and loads each into a frame: see `frame` below.
 //
 // Extracted from media-tabs.tsx, which now renders through this and keeps only
 // what is specific to media types. The technique is fiddly enough — the
@@ -44,6 +45,13 @@ export interface TabsProps {
   // redirects back to the page always lands on the first one. Falls back to
   // the first tab when absent or unrecognised.
   active?: string
+  // The name of a `<Frame>` holding these tabs. Given, a tab with an `href`
+  // loads into that frame rather than the whole document, starting on hover
+  // or focus, so the panel is often there by the time it is clicked. The
+  // frame has to hold the bar too, or the bar would keep marking the tab you
+  // left. The `href` is still a whole page for that tab: it is what a click
+  // does before the runtime has started, and the frame's request carries it.
+  frame?: string
 }
 
 // One line that scrolls sideways when the tabs outgrow a phone, rather than
@@ -115,7 +123,7 @@ function tabsStyle(idPrefix: string, tabs: TabDefinition[]): CSSStyle {
 
 export function Tabs(handle: Handle<TabsProps>) {
   return () => {
-    const { idPrefix, tabs, active } = handle.props
+    const { idPrefix, tabs, active, frame } = handle.props
     const ids = tabs.map((tab) => tab.id)
     // An unrecognised `active` falls back rather than leaving every radio
     // unchecked, which would render a tab bar over nothing at all.
@@ -145,21 +153,25 @@ export function Tabs(handle: Handle<TabsProps>) {
         >
           {tabs.map((tab) => {
             const end = tab.end ? css({ marginLeft: 'auto' }) : undefined
-            // `data-rmx-document` for the reason media-tab-links.tsx gives: a frame
-            // reload would leave hydrated client entries on their old props.
+            // Without a frame, `data-rmx-document` for the reason
+            // media-tab-links.tsx gives. In a frame the history entry is
+            // replaced, not pushed: the URL names the tab so a reload or a
+            // "back" from a detail page lands on it, but switching tabs isn't
+            // somewhere Back should step through.
+            const load = frame
+              ? {
+                  'data-rmx-target': frame,
+                  'data-rmx-prefetch': 'intent' as const,
+                  'data-rmx-history': 'replace' as const,
+                  'data-rmx-reset-scroll': 'manual' as const,
+                }
+              : { 'data-rmx-document': true }
             return inPlace.includes(tab) ? (
               <label key={tab.id} for={`${idPrefix}-tab-${tab.id}`} class="tap-area" mix={end}>
                 {tab.label}
               </label>
             ) : (
-              <Link
-                key={tab.id}
-                href={tab.href}
-                data-rmx-document=""
-                variant="tab"
-                tapArea
-                mix={[css(TAB_LINK), end]}
-              >
+              <Link key={tab.id} href={tab.href} {...load} variant="tab" tapArea mix={[css(TAB_LINK), end]}>
                 {tab.label}
               </Link>
             )
