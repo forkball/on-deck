@@ -47,7 +47,7 @@ import { followListPage } from '../../ui/pages/follow-list-page.tsx'
 import { PROFILE_TABS } from './edit/page.tsx'
 import { ImportPage } from './import-page.tsx'
 import { TITLES_TAB } from '../../ui/components/credit-tiles.tsx'
-import { ProfilePage } from './page.tsx'
+import { ProfilePage, ProfileTabs } from './page.tsx'
 import { loadWaitingImports } from './waiting-imports.tsx'
 import { ProfileWatchedPage } from './watched-page.tsx'
 import { formReturnPath, withSearchParams } from '../../ui/back-link.ts'
@@ -86,43 +86,62 @@ export default createController(routes.profile, {
       const mediaOrder = parseMediaOrder(auth.identity.media_order)
       const activeTab = openingTab(context.url.searchParams.get('tab'), mediaOrder, [TITLES_TAB])
 
-      // Only the log waits on the feed; everything else loads alongside it. The
-      // title check waits too, so whatever the feed just logged can earn one.
-      const [[media, [check, worn]], followingCount, followersCount, rebuildAllowance, waitingImports] =
-        await Promise.all([
-          syncLetterboxdBeforeReading(db, auth.identity).then(() =>
-            Promise.all([
-              loadMediaSummaries(db, auth.identity.id, RECENT_COUNT),
-              checkTitleUnlocksQuietly(db, auth.identity.id).then((result) =>
-                Promise.all([result, loadWornTitle(db, auth.identity.id)]),
-              ),
-            ]),
-          ),
-          countFollowing(db, auth.identity.id),
-          countFollowers(db, auth.identity.id),
-          getProfileRebuildAllowance(db, auth.identity),
-          loadWaitingImports(db, auth.identity.id),
-        ])
+      // Only what is above and below the tabs. The tabs load in their own
+      // request (tabs, below), streamed into the page once they're ready.
+      const [followingCount, followersCount, waitingImports, worn] = await Promise.all([
+        countFollowing(db, auth.identity.id),
+        countFollowers(db, auth.identity.id),
+        loadWaitingImports(db, auth.identity.id),
+        loadWornTitle(db, auth.identity.id),
+      ])
 
       return context.render(
         <ProfilePage
-          media={media}
           activeTab={activeTab}
-          mediaOrder={mediaOrder}
           bio={auth.identity.bio ?? ''}
           followingCount={followingCount}
           followersCount={followersCount}
           saved={context.url.searchParams.get('saved') === '1'}
-          settings={profileSettingsFor(auth.identity)}
-          rebuildsLeft={rebuildAllowance.unlimited ? null : rebuildAllowance.remaining}
           rebuilt={context.url.searchParams.get('rebuilt') === '1'}
           rebuildError={context.url.searchParams.get('rebuildError') ?? undefined}
           waitingImports={waitingImports}
           displayName={displayLabel(auth.identity)}
           title={composeTitle(worn.adjective, worn.noun)}
+          titleSaved={context.url.searchParams.get('titleSaved') === '1'}
+        />,
+      )
+    },
+
+    async tabs(context) {
+      const auth = context.get(Auth)
+
+      const db = context.get(Database)
+      const mediaOrder = parseMediaOrder(auth.identity.media_order)
+      const activeTab = openingTab(context.url.searchParams.get('tab'), mediaOrder, [TITLES_TAB])
+
+      // Only the log waits on the feed; everything else loads alongside it. The
+      // title check waits too, so whatever the feed just logged can earn one.
+      const [[media, [check, worn]], rebuildAllowance] = await Promise.all([
+        syncLetterboxdBeforeReading(db, auth.identity).then(() =>
+          Promise.all([
+            loadMediaSummaries(db, auth.identity.id, RECENT_COUNT),
+            checkTitleUnlocksQuietly(db, auth.identity.id).then((result) =>
+              Promise.all([result, loadWornTitle(db, auth.identity.id)]),
+            ),
+          ]),
+        ),
+        getProfileRebuildAllowance(db, auth.identity),
+      ])
+
+      return context.render(
+        <ProfileTabs
+          media={media}
+          activeTab={activeTab}
+          mediaOrder={mediaOrder}
+          settings={profileSettingsFor(auth.identity)}
+          rebuildsLeft={rebuildAllowance.unlimited ? null : rebuildAllowance.remaining}
           worn={worn}
           isAdmin={auth.identity.is_admin}
-          titleSaved={context.url.searchParams.get('titleSaved') === '1'}
           credits={(check?.progress ?? []).map(({ title, current }) => ({
             title,
             earned: check?.unlocked.has(title.key) ?? false,

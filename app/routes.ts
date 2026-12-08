@@ -46,6 +46,9 @@ export const routes = route({
   }),
   profile: route('profile', {
     index: get('/'),
+    // The profile's tabs on their own, for the frame the profile streams them
+    // into. Answers the tabs, not a page.
+    tabs: get('tabs'),
     watched: get('watched'),
     following: get('following'),
     followers: get('followers'),
