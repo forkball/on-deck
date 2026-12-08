@@ -2,6 +2,7 @@ import type { Handle, RemixNode } from 'remix/ui'
 import { css } from 'remix/ui'
 
 import { ActiveTabScroller } from '../../browser/active-tab-scroller.tsx'
+import { Link } from '../shared/form-controls.tsx'
 
 // Radio-driven CSS-only tabs: `:has()` on the wrapper reads each radio's
 // `:checked`, so the bar and the panels need no sibling-order relationship and
@@ -10,7 +11,8 @@ import { ActiveTabScroller } from '../../browser/active-tab-scroller.tsx'
 // Every panel is in the document either way, which is what makes this suitable
 // for tabs over content that is already all server-rendered — and unsuitable
 // for tabs over content that isn't. Where the panes genuinely differ per page,
-// they should be links that fetch it: see media-tab-links.tsx.
+// they should be links that fetch it: see media-tab-links.tsx. A tab given an
+// `href` is the one exception inside a bar: see TabDefinition.
 //
 // Extracted from media-tabs.tsx, which now renders through this and keeps only
 // what is specific to media types. The technique is fiddly enough — the
@@ -26,6 +28,12 @@ export interface TabDefinition {
   // At the far end of the bar rather than after the tab before it — for a tab
   // that isn't one of a set, like a profile's Titles beside its media types.
   end?: boolean
+  // Given, the tab is a link to `href` unless it is the active one, and its
+  // panel is only rendered when it is. For a panel too heavy to send on every
+  // visit for the few who open it: a profile's Titles tab is every credit,
+  // each with its own modal, and was two thirds of the page. Active, it is
+  // an ordinary tab, so the others still switch back without a fetch.
+  href?: string
 }
 
 export interface TabsProps {
@@ -60,6 +68,11 @@ export const TAB_BAR_SCROLL = {
   marginTop: '-8px',
   '& > *': { flexShrink: 0, whiteSpace: 'nowrap' },
 } satisfies CSSStyle
+
+// A tab that is a link rather than a radio's label — every one in
+// media-tab-links.tsx, and an `href` tab here — laid out like the labels
+// above. Colour and weight are in public/app.css (`a.media-tab`).
+export const TAB_LINK = { padding: '0 0 8px', borderBottom: '2px solid transparent' } satisfies CSSStyle
 
 // Base and active styles share one object: two css() calls land in two @layers
 // ordered by declaration, not specificity, so a later base beats an earlier
@@ -107,10 +120,12 @@ export function Tabs(handle: Handle<TabsProps>) {
     // An unrecognised `active` falls back rather than leaving every radio
     // unchecked, which would render a tab bar over nothing at all.
     const activeId = active && ids.includes(active) ? active : ids[0]
+    // The tabs whose panel is on the page, and so switch in CSS.
+    const inPlace = tabs.filter((tab) => !tab.href || tab.id === activeId)
 
     return (
-      <div mix={css(tabsStyle(idPrefix, tabs))}>
-        {tabs.map((tab) => (
+      <div mix={css(tabsStyle(idPrefix, inPlace))}>
+        {inPlace.map((tab) => (
           <input
             key={tab.id}
             type="radio"
@@ -128,20 +143,31 @@ export function Tabs(handle: Handle<TabsProps>) {
             marginBottom: '16px',
           })}
         >
-          {tabs.map((tab) => (
-            <label
-              key={tab.id}
-              for={`${idPrefix}-tab-${tab.id}`}
-              class="tap-area"
-              mix={tab.end ? css({ marginLeft: 'auto' }) : undefined}
-            >
-              {tab.label}
-            </label>
-          ))}
+          {tabs.map((tab) => {
+            const end = tab.end ? css({ marginLeft: 'auto' }) : undefined
+            // `rmx-document` for the reason media-tab-links.tsx gives: a frame
+            // reload would leave hydrated client entries on their old props.
+            return inPlace.includes(tab) ? (
+              <label key={tab.id} for={`${idPrefix}-tab-${tab.id}`} class="tap-area" mix={end}>
+                {tab.label}
+              </label>
+            ) : (
+              <Link
+                key={tab.id}
+                href={tab.href}
+                rmx-document=""
+                variant="tab"
+                tapArea
+                mix={[css(TAB_LINK), end]}
+              >
+                {tab.label}
+              </Link>
+            )
+          })}
           <ActiveTabScroller />
         </div>
 
-        {tabs.map((tab) => (
+        {inPlace.map((tab) => (
           <div key={tab.id} class={`panel-${tab.id}`}>
             {tab.panel}
           </div>

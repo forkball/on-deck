@@ -4,7 +4,7 @@ import { css } from 'remix/ui'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { ActiveTabScroller } from '../../browser/active-tab-scroller.tsx'
 import { Link } from '../shared/form-controls.tsx'
-import { TAB_BAR_SCROLL } from './tabs.tsx'
+import { TAB_BAR_SCROLL, TAB_LINK } from './tabs.tsx'
 
 export interface MediaTabLinksProps {
   // A media type, or 'people' on the people search the bar also leads to.
@@ -31,9 +31,7 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
   return () => {
     const { current, hrefFor, peopleHref, order = ACTIVE_MEDIA_TYPES } = handle.props
 
-    // Colour and weight are in public/app.css (`a.media-tab`), with the other
-    // link variants.
-    const tab = css({ padding: '0 0 8px', borderBottom: '2px solid transparent' })
+    const tab = css(TAB_LINK)
 
     return (
       <div

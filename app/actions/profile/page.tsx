@@ -291,6 +291,7 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
               id: TITLES_TAB,
               label: 'Titles',
               end: true,
+              href: tabHref(TITLES_TAB),
               panel: (
                 <>
                   <p mix={css({ margin: 0, color: 'var(--soft)' })}>

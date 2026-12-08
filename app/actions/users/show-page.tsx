@@ -185,6 +185,7 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
                   id: TITLES_TAB,
                   label: 'Titles',
                   end: true,
+                  href: tabHref(TITLES_TAB),
                   panel: <CreditGroups credits={credits ?? []} earnedOnly />,
                 },
               ]}
