@@ -2,7 +2,7 @@ import type { Handle } from 'remix/ui'
 import { css, on } from 'remix/ui'
 
 import type { SuggestState, Suggestion } from './suggestions.ts'
-import { Spinner } from '../../ui/shared/spinner.tsx'
+import { Spinner } from './spinner.tsx'
 import { Button } from '../../ui/shared/form-controls.tsx'
 
 // Rendered inside the two autosuggest forms (movie-search-form.tsx,

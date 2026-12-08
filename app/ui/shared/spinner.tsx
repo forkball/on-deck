@@ -20,16 +20,6 @@ const spinnerStyle = css({
   '@media (prefers-reduced-motion: reduce)': { animationDuration: '2s' },
 })
 
-// Where a list goes while it loads: the ring at list size, centred in a band
-// about as tall as the first rows. A style object rather than only the
-// component below, for SubmitOnChange, which puts its own behaviour on the slot.
-export const LIST_SPINNER_SLOT = {
-  display: 'flex',
-  justifyContent: 'center',
-  padding: '48px 0',
-  color: 'var(--muted)',
-} satisfies Parameters<typeof css>[0]
-
 // `size` for a ring standing in for a whole list rather than beside a word.
 export function Spinner(handle: Handle<{ size?: number }>) {
   return () => {
@@ -44,14 +34,4 @@ export function Spinner(handle: Handle<{ size?: number }>) {
       />
     )
   }
-}
-
-// A list's place held while it loads, server-rendered: the profile's tabs,
-// streamed in behind it. Says so for a screen reader, since the ring doesn't.
-export function ListSpinner() {
-  return () => (
-    <div role="status" aria-label="Loading" mix={css(LIST_SPINNER_SLOT)}>
-      <Spinner size={28} />
-    </div>
-  )
 }
