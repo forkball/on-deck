@@ -1,9 +1,9 @@
-import type { Handle } from 'remix/component'
+import type { Handle, RemixNode } from 'remix/component'
 import { css, Frame } from 'remix/component'
 
 import type { MediaSummaries } from '../../data/mediaSummary.ts'
 import type { TasteProfileSettings } from '../../data/recommendations/tasteProfile.ts'
-import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
+import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import type { listUserMediaLog } from '../../data/mediaItems.ts'
 import { DisclosureChevron } from '../../ui/shared/collapsible.tsx'
 import { Toast } from '../../ui/components/toast.tsx'
@@ -26,13 +26,13 @@ type MediaLog = Awaited<ReturnType<typeof listUserMediaLog>>
 export interface ProfilePageProps {
   // This same page's URL, which the tabs' frame loads — see PROFILE_TABS_FRAME.
   tabsSrc: string
+  // For the tab bar drawn over the spinner, before the tabs arrive.
+  activeTab: ActiveMediaType | typeof TITLES_TAB
+  mediaOrder: ActiveMediaType[]
   // Unset, the page is sent at once with a spinner where the tabs go, and
   // they stream in after it. Set, it waits for them: the way to the tabs
   // without JavaScript, which is what fills a streamed frame.
   waitForTabs: boolean
-  // This page with `waitForTabs` set, offered in the spinner's place when
-  // JavaScript is off.
-  waitHref: string
   followingCount: number
   followersCount: number
   bio: string
@@ -256,13 +256,27 @@ function LoggedList(
   }
 }
 
-export function ProfileTabs(handle: Handle<ProfileTabsProps>) {
+// A tab's own URL. Kept `wait`ing when the page was, so a browser without
+// JavaScript goes on getting the tabs with the page.
+function profileTabHref(tab: string, waitForTabs: boolean): string {
+  return routes.profile.index.href(null, { searchParams: waitForTabs ? { tab, [WAIT_PARAM]: 1 } : { tab } })
+}
+
+// The tab bar over one panel: the open tab's, since the others are links that
+// load theirs. Both the tabs and the spinner standing in for them render
+// through this, so the bar is on the page from the first paint and doesn't
+// move when the list arrives.
+function ProfileTabsLayout(
+  handle: Handle<{
+    activeTab: ActiveMediaType | typeof TITLES_TAB
+    mediaOrder: ActiveMediaType[]
+    waitForTabs: boolean
+    panel: RemixNode
+  }>,
+) {
   return () => {
-    const { media, activeTab, mediaOrder, settings, rebuildsLeft, credits, worn, isAdmin, waitForTabs } =
-      handle.props
-    const savedReturnTo = routes.profile.index.href(null, { searchParams: { saved: 1 } })
-    const tabHref = (tab: string) =>
-      routes.profile.index.href(null, { searchParams: waitForTabs ? { tab, [WAIT_PARAM]: 1 } : { tab } })
+    const { activeTab, mediaOrder, waitForTabs, panel } = handle.props
+    const tabHref = (tab: string) => profileTabHref(tab, waitForTabs)
 
     return (
       <MediaTabs
@@ -277,77 +291,92 @@ export function ProfileTabs(handle: Handle<ProfileTabsProps>) {
             label: 'Titles',
             end: true,
             href: tabHref(TITLES_TAB),
-            panel: (
-              <>
-                <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-                  Tap a {PART_NAMES.adjective.one.toLowerCase()} and a {PART_NAMES.noun.one.toLowerCase()}{' '}
-                  you've earned to wear them.
-                </p>
-                <CreditGroups
-                  credits={credits}
-                  picking={{
-                    ...worn,
-                    returnTo: tabHref(TITLES_TAB),
-                  }}
-                />
-                {isAdmin && (
-                  <p mix={css({ marginTop: '24px', fontSize: '13px' })}>
-                    <Link href={routes.admin.credits.href()}>
-                      How many members hold each credit (admin) →
-                    </Link>
-                  </p>
-                )}
-              </>
-            ),
+            panel: activeTab === TITLES_TAB ? panel : null,
           },
         ]}
-        panels={Object.fromEntries(
-          ACTIVE_MEDIA_TYPES.map((type) => {
-            const ui = MEDIA_TYPE_UI[type]
-            const { summary, profileUpdatedAt, log, total } = media[type]
-            const seeAllHref = routes.profile.watched.href(null, {
-              searchParams: { type },
-            })
+        panels={activeTab === TITLES_TAB ? {} : { [activeTab]: panel }}
+      />
+    )
+  }
+}
 
-            return [
-              type,
-              <>
-                {/* The heading is the way to the whole log, rather than a "See
-                      all" under it. Plain text with nothing logged: there's
-                      nothing more to see. */}
-                <h2>
-                  {total > 0 ? (
-                    <Link href={seeAllHref} variant="wrap">
-                      What I've {ui.pastParticiple} →
-                    </Link>
-                  ) : (
-                    <>What I've {ui.pastParticiple}</>
-                  )}
-                </h2>
-                <LoggedList
-                  log={log}
-                  // Carries the tab, so "back" returns to the one you left.
-                  detailHref={(id) => withReturnTo(ui.hrefs.show(id), tabHref(type))}
-                  emptyHref={ui.hrefs.search()}
-                  emptyLabel={`search for a ${ui.itemNoun}`}
-                  returnTo={savedReturnTo}
-                  mediaType={type}
-                />
-                {/* Under the log: what you've logged is what you come here for, and the
-                      profile written from it is something to check now and then. */}
-                <TasteProfileSummary
-                  label={`My ${ui.attributive} taste profile`}
-                  summary={summary}
-                  updatedAt={profileUpdatedAt}
-                  mediaType={type}
-                  settings={settings}
-                  loggedCount={total}
-                  rebuildsLeft={rebuildsLeft}
-                />
-              </>,
-            ]
-          }),
+export function ProfileTabs(handle: Handle<ProfileTabsProps>) {
+  return () => {
+    const { media, activeTab, mediaOrder, settings, rebuildsLeft, credits, worn, isAdmin, waitForTabs } =
+      handle.props
+    const savedReturnTo = routes.profile.index.href(null, { searchParams: { saved: 1 } })
+    const tabHref = (tab: string) => profileTabHref(tab, waitForTabs)
+
+    const titlesPanel = () => (
+      <>
+        <p mix={css({ margin: 0, color: 'var(--soft)' })}>
+          Tap a {PART_NAMES.adjective.one.toLowerCase()} and a {PART_NAMES.noun.one.toLowerCase()} you've
+          earned to wear them.
+        </p>
+        <CreditGroups
+          credits={credits}
+          picking={{
+            ...worn,
+            returnTo: tabHref(TITLES_TAB),
+          }}
+        />
+        {isAdmin && (
+          <p mix={css({ marginTop: '24px', fontSize: '13px' })}>
+            <Link href={routes.admin.credits.href()}>How many members hold each credit (admin) →</Link>
+          </p>
         )}
+      </>
+    )
+
+    const mediaPanel = (type: ActiveMediaType) => {
+      const ui = MEDIA_TYPE_UI[type]
+      const { summary, profileUpdatedAt, log, total } = media[type]
+      const seeAllHref = routes.profile.watched.href(null, { searchParams: { type } })
+
+      return (
+        <>
+          {/* The heading is the way to the whole log, rather than a "See
+                all" under it. Plain text with nothing logged: there's
+                nothing more to see. */}
+          <h2>
+            {total > 0 ? (
+              <Link href={seeAllHref} variant="wrap">
+                What I've {ui.pastParticiple} →
+              </Link>
+            ) : (
+              <>What I've {ui.pastParticiple}</>
+            )}
+          </h2>
+          <LoggedList
+            log={log}
+            // Carries the tab, so "back" returns to the one you left.
+            detailHref={(id) => withReturnTo(ui.hrefs.show(id), tabHref(type))}
+            emptyHref={ui.hrefs.search()}
+            emptyLabel={`search for a ${ui.itemNoun}`}
+            returnTo={savedReturnTo}
+            mediaType={type}
+          />
+          {/* Under the log: what you've logged is what you come here for, and the
+                profile written from it is something to check now and then. */}
+          <TasteProfileSummary
+            label={`My ${ui.attributive} taste profile`}
+            summary={summary}
+            updatedAt={profileUpdatedAt}
+            mediaType={type}
+            settings={settings}
+            loggedCount={total}
+            rebuildsLeft={rebuildsLeft}
+          />
+        </>
+      )
+    }
+
+    return (
+      <ProfileTabsLayout
+        activeTab={activeTab}
+        mediaOrder={mediaOrder}
+        waitForTabs={waitForTabs}
+        panel={activeTab === TITLES_TAB ? titlesPanel() : mediaPanel(activeTab)}
       />
     )
   }
@@ -358,7 +387,8 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
     const {
       tabsSrc,
       waitForTabs,
-      waitHref,
+      activeTab,
+      mediaOrder,
       bio,
       followingCount,
       followersCount,
@@ -403,11 +433,18 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
           src={tabsSrc}
           fallback={
             waitForTabs ? undefined : (
-              <ListSpinner
-                noScript={
-                  <p mix={css({ margin: 0 })}>
-                    <Link href={waitHref}>Show my lists →</Link>
-                  </p>
+              <ProfileTabsLayout
+                activeTab={activeTab}
+                mediaOrder={mediaOrder}
+                waitForTabs={false}
+                panel={
+                  <ListSpinner
+                    noScript={
+                      <p mix={css({ margin: 0 })}>
+                        <Link href={profileTabHref(activeTab, true)}>Show my lists →</Link>
+                      </p>
+                    }
+                  />
                 }
               />
             )

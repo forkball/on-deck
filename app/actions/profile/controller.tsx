@@ -133,7 +133,8 @@ export default createController(routes.profile, {
         <ProfilePage
           tabsSrc={context.url.pathname + context.url.search}
           waitForTabs={waitForTabs}
-          waitHref={routes.profile.index.href(null, { searchParams: { tab: activeTab, [WAIT_PARAM]: 1 } })}
+          activeTab={activeTab}
+          mediaOrder={mediaOrder}
           bio={auth.identity.bio ?? ''}
           followingCount={followingCount}
           followersCount={followersCount}
