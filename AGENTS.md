@@ -207,6 +207,21 @@ does nothing on its own.
 ## Build-Out Notes
 
 - Prefer putting code in the narrowest owner before introducing shared modules.
+- Duplication becomes a component or a function, not a copy. The second time
+  something would be written out — markup, a look, a lookup table, a helper —
+  extract it and have both places use it: a component if it renders, a
+  function if it computes something or returns styles (`card()`). Search for
+  it before writing it: most of what a page needs is already one of
+  `Page`, the form controls, `card()`, the `MEDIA_TYPE_UI` table or a module
+  under `app/data`. A near-copy that differs in one detail is still a copy;
+  give the shared piece an option for the difference rather than a second
+  version beside it. It goes in the narrowest owner every user can reach —
+  beside them when they are in one route area, `app/ui/components` when
+  several are, `app/ui/shared` when a client entry needs it too — in a
+  module named for what it holds, per the next point. When a change touches
+  a copy that already exists, fold it into the shared piece in the same
+  change rather than editing both. The same frame retyped thirty times and
+  three copies of one noun table are what this rule is for.
 - Avoid generic dumping-ground directories like `app/lib/`, `app/utils/` or
   `app/components/`. Name a directory for what is in it; if you can't, the
   grouping is probably wrong.
