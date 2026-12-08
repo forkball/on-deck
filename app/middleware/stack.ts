@@ -1,3 +1,5 @@
+import { constants } from 'node:zlib'
+
 import { createMiddleware } from 'remix/router'
 import { compression } from 'remix/middleware/compression'
 import { staticFiles } from 'remix/middleware/static'
@@ -12,6 +14,11 @@ import { inPlace } from './inPlace.ts'
 import { render } from './render.tsx'
 import { sessionCookie, sessionStorage } from './session.ts'
 
+// Brotli's default is its maximum, 11, which is for files compressed once at
+// build time: on a page compressed per request it cost the profile ~200ms of
+// CPU over gzip, and browsers ask for brotli first. 5 is a few percent bigger.
+const BROTLI_QUALITY = 5
+
 // The router's middleware, in the order it runs. Kept out of router.ts so
 // context.ts can derive AppContext from it: router.ts imports the controllers,
 // and the controllers import context.ts, so typing the context off router.ts
@@ -19,7 +26,19 @@ import { sessionCookie, sessionStorage } from './session.ts'
 export const appMiddleware = createMiddleware(
   // First, so it wraps everything after it: pages, and the static files —
   // UIkit's stylesheet is ~280KB raw and ~31KB compressed.
-  compression(),
+  //
+  // A page is flushed a chunk at a time, as it is rendered. Left to itself the
+  // compressor holds output until it has a block's worth, which kept a page's
+  // first chunk back until its streamed frames had arrived too: the profile
+  // sent its spinner only once there was nothing left to wait for. A page is a
+  // handful of chunks, so flushing each costs next to nothing in size.
+  compression({
+    zlib: (response) => (isHtml(response) ? { flush: constants.Z_SYNC_FLUSH } : {}),
+    brotli: (response) => ({
+      params: { [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY },
+      ...(isHtml(response) ? { flush: constants.BROTLI_OPERATION_FLUSH } : {}),
+    }),
+  }),
   staticFiles('./public', { index: false }),
   accessLog(),
   inPlace(),
@@ -31,3 +50,7 @@ export const appMiddleware = createMiddleware(
   loadDatabase(),
   loadAuth(),
 )
+
+function isHtml(response: Response): boolean {
+  return response.headers.get('Content-Type')?.startsWith('text/html') ?? false
+}
