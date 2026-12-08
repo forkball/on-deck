@@ -28,7 +28,7 @@ export function MediaOrder(handle: Handle<MediaOrderProps>) {
 
     return (
       <section mix={css({ maxWidth: '480px' })}>
-        <h2 mix={css({ marginTop: 0 })}>Media order</h2>
+        <h2>Media order</h2>
         <p mix={css({ margin: '0 0 16px', color: 'var(--soft)' })}>
           The order the Movies, TV, Books and Games tabs come in on search, recommendations and profiles. The
           first is where those pages open.

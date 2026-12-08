@@ -14,7 +14,7 @@ export function FloatingDropdown(
     // 240px panel opens off the side of the page.
     align?: 'left' | 'right'
     // A trigger that sits beside a heading rather than in a row of buttons:
-    // the same sketched border, drawn at half the width.
+    // a smaller button.
     compact?: boolean
     // Drawn in place of the label, which becomes the trigger's accessible name
     // and tooltip — for a row too narrow to spare the words.

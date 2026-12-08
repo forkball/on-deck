@@ -1,16 +1,16 @@
 /* The app's look, on top of UIkit (public/vendor/uikit).
 
-   UIkit is imported into the `uikit` cascade layer (document.tsx), ranked
-   below `rmx`, the layer every css() rule is written into. So the order, from
-   weakest to strongest, is: UIkit's defaults, then a call site's css(), then
-   this file, which is unlayered. A call site's `mix` is for layout; a look
-   that differs from a component's is a variant, stated here.
+   This file is unlayered, so it outranks both UIkit and a call site's css();
+   document.tsx sets the layer order and says why. A call site's `mix` is for
+   layout; a look that differs from a component's is a variant, stated here.
 
    form-controls.tsx maps every control onto UIkit's classes — `uk-button`,
    `uk-input`, `uk-select`, `uk-textarea`, `uk-checkbox`, `uk-radio`,
    `uk-fieldset` — and this file does two things on top: recolours those
    components from UIkit's blue to the app's accent, and draws the variants
-   UIkit has no component for (menu rows, the checkline, text-like buttons). */
+   UIkit has no component for (menu rows, the checkline, text-like buttons).
+   The recolouring is per component, so a UIkit component adopted later
+   arrives in UIkit's blue until it gets its rules here. */
 
 /* The palette. Every colour the app sets comes from here, so a page reads as
    one piece and a change is made once. The neutrals are UIkit's — white
@@ -31,6 +31,10 @@
   --paper-sunk: #f0f0f0;
   --rule-soft: #f0f0f0;
   --rule: #e5e5e5;
+  /* An unticked box's outline, as UIkit draws its checkbox. */
+  --rule-strong: #ccc;
+  /* A checkbox or radio's size: UIkit's 16px, shared by the checkline's box. */
+  --choice-control: 16px;
   --muted: #6b6b6b;
   --soft: #555;
   --text: #333;
@@ -79,13 +83,11 @@ html {
   background: var(--paper);
 }
 
-a,
-.uk-link {
+a {
   color: var(--accent);
 }
 
-a:hover,
-.uk-link:hover {
+a:hover {
   color: var(--accent-strong);
 }
 
@@ -210,8 +212,10 @@ label.choice-label:has(> input:disabled) {
   cursor: not-allowed;
 }
 
-/* The trigger of FloatingDropdown's `compact` — UIkit's small button, for one
-   that sits beside a heading rather than in a row of buttons. */
+/* The trigger of FloatingDropdown's `compact`, for one that sits beside a
+   heading rather than in a row of buttons. UIkit's `uk-button-small` at a
+   tighter padding — not that class itself, since `.uk-button`'s padding and
+   size above are unlayered and would outrank it. */
 .uk-button.compact {
   padding: 0 10px;
   line-height: 28px;
@@ -234,12 +238,11 @@ label.choice-label:has(> input:disabled) {
    floats over the page, so it carries its own paper and shadow. */
 label.modal-fab > .uk-button {
   padding: 4px 24px;
-  background-color: var(--paper);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
 }
 
-label.modal-fab > .uk-button-primary {
-  background-color: var(--accent);
+label.modal-fab > .uk-button-default {
+  background-color: var(--paper);
 }
 
 /* ToggleLabel: a <label> that opens a modal or drawer is a control, so it
@@ -273,7 +276,6 @@ label.linkish,
 span.linkish {
   padding: 0;
   cursor: pointer;
-  font-weight: normal;
   font-size: 13px;
   color: var(--muted);
   text-decoration: underline;
@@ -322,9 +324,9 @@ button.checkline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: 1px solid #ccc;
+  width: var(--choice-control);
+  height: var(--choice-control);
+  border: 1px solid var(--rule-strong);
   background-color: transparent;
 }
 
@@ -363,7 +365,7 @@ button.checkline .checkline-box.radio::after {
 }
 
 button.checkline.ticked:disabled .checkline-box {
-  border-color: #ccc;
+  border-color: var(--rule-strong);
   background-color: transparent;
 }
 
@@ -377,7 +379,6 @@ button.checkline.ticked:disabled .checkline-box::after {
    which item a press would take. */
 .menu-link {
   padding: 4px 8px;
-  font-weight: normal;
   color: var(--ink);
   text-decoration: none;
   text-align: left;
@@ -397,7 +398,6 @@ button.menu-choice {
   padding: 4px 8px;
   font-size: 14px;
   text-align: left;
-  cursor: pointer;
 }
 
 button.menu-choice:hover,
@@ -426,7 +426,6 @@ a.small-link {
 a.wrap-link,
 a.wrap-link:hover {
   color: inherit;
-  font-weight: inherit;
   text-decoration: none;
 }
 
@@ -452,7 +451,6 @@ a.brand {
    different controls. */
 a.media-tab {
   color: var(--muted);
-  font-weight: normal;
   text-decoration: none;
 }
 
@@ -470,11 +468,10 @@ a.media-tab[aria-current] {
 
 /* CheckboxOption and RadioOption (form-controls.tsx). The control and its
    text on one centred line, 8px apart, with an optional hint under the text —
-   lined up with the text, not the control. The control's size and the gap
-   are named on the option, and the hint's indent is worked out from them, so
-   it stays under the text if either changes. 16px is UIkit's size for both. */
+   lined up with the text, not the control. The hint's indent is worked out
+   from the control's size (--choice-control, in :root) and the gap named
+   here, so it stays under the text if either changes. */
 .choice {
-  --choice-control: 16px;
   --choice-gap: 8px;
 }
 

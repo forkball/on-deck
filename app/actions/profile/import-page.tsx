@@ -8,7 +8,7 @@ import { Page } from '../../ui/components/page.tsx'
 import { ButtonLink, Link } from '../../ui/shared/form-controls.tsx'
 import { PROFILE_TABS } from './edit/page.tsx'
 import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
-import { card, cardHeading } from '../../ui/shared/card.ts'
+import { card, CARD_HEADING } from '../../ui/shared/card.ts'
 
 // Whether the source behind a medium is already wired up. Two of the three
 // importers sit behind a connection, and which door to offer depends on it.
@@ -46,7 +46,7 @@ function SourceCard(
     return (
       <section mix={CARD}>
         <MediaTypeTag type={type} />
-        <h2 mix={css({ ...cardHeading(), margin: '4px 0 0' })}>{name}</h2>
+        <h2 mix={css({ ...CARD_HEADING, margin: '4px 0 0' })}>{name}</h2>
         {children}
         <div
           mix={css({

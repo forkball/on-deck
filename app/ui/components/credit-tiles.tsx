@@ -208,7 +208,7 @@ export function CreditTiles(
                 // Read by the "Closest to earning" sort, in filterStyle.
                 style={closeness.has(title.key) ? `--closeness: ${closeness.get(title.key)}` : undefined}
               >
-                <ToggleLabel for={modalId} class="credit-tile" mix={css({ display: 'block' })}>
+                <ToggleLabel for={modalId} mix={css({ display: 'block' })}>
                   <span
                     mix={[
                       tileStyle,

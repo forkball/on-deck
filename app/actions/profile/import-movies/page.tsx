@@ -37,7 +37,7 @@ export function LetterboxdImportPage(handle: Handle<LetterboxdImportPageProps>) 
         {pendingHref && (
           <div
             mix={css({
-              ...card({ padding: 'row', edge: 'var(--accent)', tint: true }),
+              ...card({ padding: 'row', tone: 'notice' }),
               marginBottom: '18px',
               fontSize: '14px',
             })}

@@ -38,7 +38,7 @@ export function WaitingImports(handle: Handle<{ imports: WaitingImport[] }>) {
         <p
           key={waiting.href}
           mix={css({
-            ...card({ padding: 'row', edge: 'var(--accent)', tint: true }),
+            ...card({ padding: 'row', tone: 'notice' }),
             margin: '0 0 16px',
             fontSize: '14px',
           })}

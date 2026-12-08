@@ -109,7 +109,7 @@ describe('form controls', () => {
           Save
         </ToggleLabel>,
       ),
-      '<label for="t" class="modal-trigger toggle-label"><span class="uk-button uk-button-primary">Save</span></label>',
+      '<label for="t" class="toggle-label"><span class="uk-button uk-button-primary">Save</span></label>',
     )
   })
 
@@ -146,7 +146,7 @@ describe('choice options and groups', () => {
     )
     assert.match(
       html,
-      /^<div class="choice"><label class="choice-label"><input [^>]*><span class="choice-text">Just me<\/span><\/label><\/div>$/,
+      /^<div class="choice"><label class="choice-label"><input [^>]*><span>Just me<\/span><\/label><\/div>$/,
     )
     for (const attribute of ['type="radio"', 'name="mode"', 'value="self"', 'checked', 'disabled']) {
       assert.ok(html.includes(attribute), `${attribute} in ${html}`)
@@ -180,7 +180,7 @@ describe('choice options and groups', () => {
     )
     assert.match(
       html,
-      /^<fieldset class="uk-fieldset choice-group"><legend class="choice-legend subsection">Taste<\/legend><div class="choice-options row">/,
+      /^<fieldset class="uk-fieldset"><legend class="choice-legend subsection">Taste<\/legend><div class="choice-options row">/,
     )
     assert.match(html, /<div class="choice-group-hint">Changes which taste is read\.<\/div><\/fieldset>$/)
     // Defaults: a section-size legend over a column.

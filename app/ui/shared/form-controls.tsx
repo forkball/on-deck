@@ -31,8 +31,8 @@ export type ButtonVariant =
   // A submit drawn as a checkbox, with `ticked` for its state. Its box is a
   // `.checkline-box` span among the children; `radio` on that span for a radio.
   | 'checkline'
-  // A full-width row in a menu or a list of results: a FloatingDropdown, the
-  // profile menu, search suggestions. Borderless, left-aligned, tinted on hover.
+  // A full-width row in a menu or a list of results: the where-to-watch
+  // country picker, search suggestions. Borderless, left-aligned, tinted on hover.
   | 'menu-choice'
   // A button in a menu of links, drawn as one of them: the profile menu's Log out,
   // which has to POST but sits under Media, People, Settings. The links take the
@@ -99,7 +99,7 @@ export function ButtonLink(handle: Handle<Props<'a'>>) {
 }
 
 export type LinkVariant =
-  // A link in running text: the accent, bold. The default; no class.
+  // A link in running text, in the accent. The default; no class.
   | 'default'
   // The default at a smaller size, for a link that sits beside a heading as
   // its secondary action.
@@ -177,10 +177,7 @@ export function ToggleLabel(handle: Handle<ToggleLabelProps>) {
     const { variant = 'plain', tapArea, icon, children, class: className, ...rest } = handle.props
     if (variant === 'button' || variant === 'primary') {
       return (
-        <label
-          {...rest}
-          class={joinClasses('modal-trigger', 'toggle-label', tapArea && 'tap-area', className)}
-        >
+        <label {...rest} class={joinClasses('toggle-label', tapArea && 'tap-area', className)}>
           <span
             class={buttonFrameClass(variant === 'primary' ? 'primary' : 'default', icon ? 'icon' : undefined)}
           >
@@ -268,7 +265,7 @@ function renderChoice(type: 'checkbox' | 'radio', props: ChoiceOptionProps): Rem
     <div class="choice" hidden={hidden}>
       <label class="choice-label">
         <input {...({ ...input, type, class: joinClasses(`uk-${type}`, className) } as Props<'input'>)} />
-        <span class="choice-text">{children}</span>
+        <span>{children}</span>
       </label>
       {hint != null && hint !== false && <div class="choice-hint">{hint}</div>}
     </div>
@@ -303,7 +300,7 @@ export function ChoiceGroup(handle: Handle<ChoiceGroupProps>) {
   return () => {
     const { legend, legendSize = 'section', layout = 'column', hint, children, mix } = handle.props
     return (
-      <fieldset class="uk-fieldset choice-group" mix={mix}>
+      <fieldset class="uk-fieldset" mix={mix}>
         <legend class={`choice-legend ${legendSize}`}>{legend}</legend>
         <div class={`choice-options ${layout}`}>{children}</div>
         {hint != null && hint !== false && <div class="choice-group-hint">{hint}</div>}

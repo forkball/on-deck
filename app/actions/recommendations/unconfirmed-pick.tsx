@@ -58,9 +58,7 @@ export function UnconfirmedPickList(handle: Handle<{ picks: UnmatchedPick[]; med
         })}
       >
         {picks.map((pick) => (
-          // Block, not list-item, so no marker is drawn — the confirmed
-          // picks' rows escape it by being flex.
-          <li key={`${pick.title}-${pick.year}`} mix={css({ display: 'block' })}>
+          <li key={`${pick.title}-${pick.year}`}>
             <UnconfirmedPick pick={pick} mediaType={mediaType} />
           </li>
         ))}

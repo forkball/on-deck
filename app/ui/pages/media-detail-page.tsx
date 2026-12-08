@@ -24,7 +24,7 @@ import { DislikedDisplay, StarRatingDisplay, StarRatingInput } from '../componen
 import { backLinkFrom, withReturnTo } from '../back-link.ts'
 import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
-import { card, cardHeading } from '../shared/card.ts'
+import { card, CARD_HEADING } from '../shared/card.ts'
 
 export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
@@ -365,7 +365,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 // Boxed like the log box and Where to watch, so the page reads
                 // as the title's details and then a few distinct panels.
                 <section mix={css(card())}>
-                  <h2 mix={css(cardHeading())}>Cast</h2>
+                  <h2 mix={css(CARD_HEADING)}>Cast</h2>
                   {/* Two aligned columns rather than "Name as Character" run
                       together: a bold name and its part at the
                       same size read as one long line. The part is the lesser

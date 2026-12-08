@@ -1,6 +1,6 @@
 import { clientEntry, css, on, ref } from 'remix/ui'
 
-import { space } from './shared/spacing.ts'
+import { space } from '../ui/shared/spacing.ts'
 import { Spinner } from './shared/spinner.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'

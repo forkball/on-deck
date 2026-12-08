@@ -4,7 +4,7 @@ import { css } from 'remix/ui'
 import { routes } from '../../../routes.ts'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, Link, TextInput } from '../../../ui/shared/form-controls.tsx'
-import { card, cardHeading } from '../../../ui/shared/card.ts'
+import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 
 // The accounts On Deck reads from, on the page where the rest of the account
 // lives. They used to sit on their own import pages — beside the uploader that
@@ -68,7 +68,7 @@ function LetterboxdBlock(handle: Handle<{ connection: LetterboxdConnection }>) {
 
     return (
       <section mix={PANEL}>
-        <h3 mix={css(cardHeading())}>Letterboxd</h3>
+        <h3 mix={css(CARD_HEADING)}>Letterboxd</h3>
 
         {error && <p mix={ERROR}>{error}</p>}
         {notice && <p mix={css({ margin: '0 0 12px', color: 'var(--soft)' })}>{notice}</p>}
@@ -207,7 +207,7 @@ function SteamBlock(handle: Handle<{ connection: SteamConnection }>) {
 
     return (
       <section mix={PANEL}>
-        <h3 mix={css(cardHeading())}>Steam</h3>
+        <h3 mix={css(CARD_HEADING)}>Steam</h3>
 
         {error && <p mix={ERROR}>{error}</p>}
 

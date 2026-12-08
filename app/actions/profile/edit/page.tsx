@@ -75,7 +75,7 @@ function TasteProfileSettingsForm(handle: Handle<{ settings: TasteProfileSetting
     // separation this used to need from the form it sat under.
     return (
       <section mix={css({ maxWidth: '480px' })}>
-        <h2 mix={css({ marginTop: 0 })}>What my taste profiles are written from</h2>
+        <h2>What my taste profiles are written from</h2>
         <p mix={css({ margin: '0 0 16px', color: 'var(--soft)' })}>
           Unlike the bio above, these do change your recommendations — they decide what gets read of your log
           when a taste profile is written.

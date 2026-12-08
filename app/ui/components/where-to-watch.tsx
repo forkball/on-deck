@@ -11,7 +11,7 @@ import {
 import { routes } from '../../routes.ts'
 import { FloatingDropdown } from './floating-dropdown.tsx'
 import { Button, Link } from '../shared/form-controls.tsx'
-import { card, cardHeading } from '../shared/card.ts'
+import { card, CARD_HEADING } from '../shared/card.ts'
 
 export interface WhereToWatchProps {
   // What the JustWatch link searches for.
@@ -56,7 +56,7 @@ export function WhereToWatch(handle: Handle<WhereToWatchProps>) {
             margin: '0 0 8px',
           })}
         >
-          <h2 mix={css({ ...cardHeading(), margin: 0 })}>Where to watch</h2>
+          <h2 mix={css({ ...CARD_HEADING, margin: 0 })}>Where to watch</h2>
           <div mix={css({ fontSize: '13px' })}>
             <FloatingDropdown triggerLabel={`${country} ▾`} align="right" compact>
               {/* One form, one submit button per country: a click is the

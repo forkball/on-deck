@@ -101,11 +101,7 @@ function UnconfirmedSection(handle: Handle<{ runs: UnconfirmedRunDetail[] }>) {
       </p>
       <ul mix={css({ listStyle: 'none', margin: 0, padding: 0 })}>
         {handle.props.runs.map((run) => (
-          // Block, not list-item, so no marker is drawn — see run-list.tsx.
-          <li
-            key={run.id}
-            mix={css({ display: 'block', padding: '8px 0', borderBottom: '1px solid var(--rule-soft)' })}
-          >
+          <li key={run.id} mix={css({ padding: '8px 0', borderBottom: '1px solid var(--rule-soft)' })}>
             <Link href={routes.recommendations.unconfirmed.href({ unconfirmedId: String(run.id) })}>
               {run.isLucky ? '🎲 Lucky pick' : `${run.picks.length} ${mediaTypeUiFor(run.mediaType).plural}`}
             </Link>
