@@ -161,7 +161,8 @@ export default createController(routes.profile, {
       await chooseTitle(db, auth.identity.id, choice)
       // Back to your profile's Titles tab, which the tap came from, with the
       // toast that says it took.
-      const back = formReturnPath(formData) ?? routes.profile.index.href(null, { tab: TITLES_TAB })
+      const back =
+        formReturnPath(formData) ?? routes.profile.index.href(null, { searchParams: { tab: TITLES_TAB } })
       return redirect(withSearchParams(back, { titleSaved: '1' }), 303)
     },
 
@@ -176,7 +177,10 @@ export default createController(routes.profile, {
         useNotes: parsed.value.use_notes,
       })
 
-      return redirect(routes.profile.edit.index.href(null, { tab: PROFILE_TABS.taste, saved: 1 }), 303)
+      return redirect(
+        routes.profile.edit.index.href(null, { searchParams: { tab: PROFILE_TABS.taste, saved: 1 } }),
+        303,
+      )
     },
 
     // Posted by the move buttons on the settings tab, each carrying the whole
@@ -190,7 +194,10 @@ export default createController(routes.profile, {
       const order = parseMediaOrder(parsed.value.media_order)
       await updateMediaOrder(context.get(Database), auth.identity.id, serializeMediaOrder(order))
 
-      return redirect(routes.profile.edit.index.href(null, { tab: PROFILE_TABS.mediaOrder }), 303)
+      return redirect(
+        routes.profile.edit.index.href(null, { searchParams: { tab: PROFILE_TABS.mediaOrder } }),
+        303,
+      )
     },
 
     // Posted from a detail page's "where to watch" list, and sends you back to
@@ -224,8 +231,10 @@ export default createController(routes.profile, {
         const noun = mediaTypeUiFor(mediaType).plural
         return redirect(
           routes.profile.index.href(null, {
-            tab: mediaType,
-            rebuildError: `You have no ${noun} logged yet, so there's nothing to write a profile from.`,
+            searchParams: {
+              tab: mediaType,
+              rebuildError: `You have no ${noun} logged yet, so there's nothing to write a profile from.`,
+            },
           }),
           303,
         )
@@ -236,8 +245,10 @@ export default createController(routes.profile, {
         const wait = allowance.resetsAt ? timeUntil(allowance.resetsAt) : 'a while'
         return redirect(
           routes.profile.index.href(null, {
-            tab: mediaType,
-            rebuildError: `You've used all ${allowance.limit} profile rebuilds for today — the next one frees up in ${wait}.`,
+            searchParams: {
+              tab: mediaType,
+              rebuildError: `You've used all ${allowance.limit} profile rebuilds for today — the next one frees up in ${wait}.`,
+            },
           }),
           303,
         )
@@ -249,7 +260,7 @@ export default createController(routes.profile, {
       await recordProfileRebuild(db, auth.identity.id)
       await regenerateTasteProfile(db, auth.identity.id, mediaType, profileSettingsFor(auth.identity))
 
-      return redirect(routes.profile.index.href(null, { tab: mediaType, rebuilt: 1 }), 303)
+      return redirect(routes.profile.index.href(null, { searchParams: { tab: mediaType, rebuilt: 1 } }), 303)
     },
 
     async watched(context) {

@@ -1,4 +1,6 @@
-import type { Handle, RemixNode } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { unsafeHTML } from 'remix/component'
+import { ImportMap } from 'remix/component/server'
 
 import { assetServer } from '../../assets.ts'
 
@@ -17,18 +19,16 @@ const ENTRY = 'app/browser/entry.ts'
 const UIKIT_HREF = '/vendor/uikit/uikit.min.css'
 const UIKIT_LAYER = `@layer uikit, rmx; @import url(${UIKIT_HREF}) layer(uikit);`
 
-// The entry's URL, and every module it imports, so the browser can fetch the
-// whole graph at once rather than discovering it an import at a time.
+// The entry's URL, every module it imports (so the browser fetches the whole
+// graph at once rather than discovering it an import at a time) and the import
+// map its bare specifiers resolve through.
 //
 // Awaited here, at startup, because a component can't await. It has to be the
 // asset server's answer, not a URL built from the route: once assets are
 // fingerprinted (see assets.ts) the plain path is a 404, so a page rendered
-// before the lookup landed would load with no scripts at all. Costs ~50ms once.
-const [entryHref, entryGraph] = await Promise.all([
-  assetServer.getHref(ENTRY),
-  assetServer.getPreloads(ENTRY),
-])
-const entryPreloads = entryGraph.filter((url) => url !== entryHref)
+// before the lookup landed would load with no scripts at all. The asset server
+// doesn't watch files (watch: false), so the answer can't go stale.
+const entry = await assetServer.getScriptEntry(ENTRY)
 
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
@@ -51,16 +51,20 @@ export function Document(handle: Handle<DocumentProps>) {
               see an @import inside a <style>, so without it the request waits
               for the parser to reach this block. */}
           <link rel="preload" as="style" href={UIKIT_HREF} />
-          <style innerHTML={UIKIT_LAYER} />
+          <style innerHTML={unsafeHTML(UIKIT_LAYER)} />
           <link rel="stylesheet" href="/app.css" />
-          {entryPreloads.map((href) => (
+          {/* Before any module script or preload: it is what their bare
+              imports resolve through. Merged with the maps of the page's
+              hydrated components, so the document has one. */}
+          <ImportMap value={entry.importMap} />
+          {entry.preloads.map((href) => (
             <link key={href} rel="modulepreload" href={href} />
           ))}
           {head}
         </head>
         <body>
           {children}
-          <script type="module" src={entryHref}></script>
+          <script type="module" src={entry.href}></script>
         </body>
       </html>
     )

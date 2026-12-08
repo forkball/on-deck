@@ -1,5 +1,5 @@
-import type { Handle, Props, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, Props, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 
 // Rendered on both sides, so it lives in app/ui/shared — the narrow slice of
 // app/ui the asset allowlist covers — rather than app/ui/components, which

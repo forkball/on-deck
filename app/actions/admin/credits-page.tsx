@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { PART_NAMES, titlesOfPart, type TitlePart } from '../../data/profileTitles/catalog.ts'
 import type { CreditTallies } from '../../data/profileTitles/unlocks.ts'

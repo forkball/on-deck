@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 // CSS-only, like the tabs and the log modal: a hidden radio per slide and
 // `:has(…:checked)` sliding the track. Deliberately not anchor-based —

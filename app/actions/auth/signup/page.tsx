@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { USERNAME_HINT, USERNAME_MAX_LENGTH } from '../../../data/users.ts'
 import { routes } from '../../../routes.ts'

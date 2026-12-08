@@ -1,4 +1,4 @@
-import { clientEntry, css, on } from 'remix/ui'
+import { clientEntry, css, on } from 'remix/component'
 
 import { FriendPicker, type FriendOption } from './friend-picker.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'

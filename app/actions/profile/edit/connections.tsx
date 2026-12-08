@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { routes } from '../../../routes.ts'
 import { Field } from '../../../ui/shared/field.tsx'
@@ -256,7 +256,7 @@ function SteamBlock(handle: Handle<{ connection: SteamConnection }>) {
               won't share the list even after you've signed in.
             </p>
             {/*
-              `rmx-document` is load-bearing. This href is same-origin, so the
+              `data-rmx-document` is load-bearing. This href is same-origin, so the
               framework intercepts the click and fetches it as a frame — but the
               route answers with a 303 to steamcommunity.com, and a fetch follows
               that redirect cross-origin, where Steam sends no CORS headers. The
@@ -264,7 +264,7 @@ function SteamBlock(handle: Handle<{ connection: SteamConnection }>) {
               is a document navigation, not a data fetch.
             */}
             <p mix={css({ marginTop: '12px' })}>
-              <Link href={routes.profile.steam.connect.href()} rmx-document="" tapArea>
+              <Link href={routes.profile.steam.connect.href()} data-rmx-document="" tapArea>
                 Sign in through Steam →
               </Link>
             </p>

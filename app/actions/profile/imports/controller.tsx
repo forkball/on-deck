@@ -68,7 +68,7 @@ export function offersFeed(batch: ImportBatch, identity: User): boolean {
 const ANCHOR = /^(row-\d+|import-save)$/
 
 function backToReview(batch: ImportBatch, error?: string, anchor?: string): Response {
-  const href = routes.profile.imports.review.href({ batchId: batch.id }, { error })
+  const href = routes.profile.imports.review.href({ batchId: batch.id }, { searchParams: { error } })
   const fragment = anchor && ANCHOR.test(anchor) ? `#${anchor}` : ''
   return redirect(`${href}${fragment}`, 303)
 }
@@ -102,7 +102,10 @@ export default createController(routes.profile.imports, {
       const { batch, displayName } = found
 
       const partial = context.url.searchParams.get('partial') === 'reviews' ? 'reviews' : null
-      const reviewHref = routes.profile.imports.review.href({ batchId: batch.id }, { partial })
+      const reviewHref = routes.profile.imports.review.href(
+        { batchId: batch.id },
+        { searchParams: { partial } },
+      )
 
       if (batch.status === 'review' || batch.status === 'done') {
         return redirect(reviewHref, 303)

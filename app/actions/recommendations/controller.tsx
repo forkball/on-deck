@@ -175,7 +175,7 @@ function finishedHref(job: GenerationJob): string | null {
   if (job.runId != null) {
     return routes.recommendations.show.href(
       { runId: String(job.runId) },
-      { prunedOldest: job.prunedOldestRun ? 1 : null },
+      { searchParams: { prunedOldest: job.prunedOldestRun ? 1 : null } },
     )
   }
   if (job.unconfirmedRunId != null) {

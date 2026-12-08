@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { clientEntry, css, ref } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { clientEntry, css, ref } from 'remix/component'
 import { Link } from '../ui/shared/form-controls.tsx'
 
 // Polls for the stage a run is actually in. Every label comes from the server

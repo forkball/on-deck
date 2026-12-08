@@ -15,7 +15,7 @@ const forgotSchema = f.object({
 
 // Where the emailed link goes.
 function resetLinkFor(token: string): string {
-  return appLink(routes.auth.reset.index.href(null, { token }))
+  return appLink(routes.auth.reset.index.href(null, { searchParams: { token } }))
 }
 
 export default createController(routes.auth.forgot, {

@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 import { card } from './card.ts'
 
 // Same reason as field.tsx for living here: app/ui/shared is the part of app/ui

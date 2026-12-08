@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css, Fragment } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css, Fragment } from 'remix/component'
 
 import { StarRatingClearer } from '../../browser/star-rating-clearer.tsx'
 import { DISLIKED_INPUT_VALUE } from '../../data/mediaItems.ts'

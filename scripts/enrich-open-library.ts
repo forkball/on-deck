@@ -23,8 +23,7 @@
 
 import { Pool, types } from 'pg'
 
-import { createDatabase } from 'remix/data-table'
-import { createPostgresDatabaseAdapter } from 'remix/data-table/postgres'
+import { createPostgresDatabase } from 'remix/data-table/postgres'
 
 import { getWorkById } from '../app/data/catalog/openLibrary.ts'
 import { upsertCatalogItem } from '../app/data/catalog/provider.ts'
@@ -40,7 +39,7 @@ const LIMIT = limitArg ? Number(limitArg.slice('--limit='.length)) : undefined
 const CONNECTION = PRODUCTION ? process.env.PRODUCTION_DATABASE_URL : process.env.DATABASE_URL
 
 const pool = new Pool({ connectionString: CONNECTION })
-const db = createDatabase(createPostgresDatabaseAdapter(pool))
+const db = createPostgresDatabase(pool)
 
 // Open Library asks anonymous callers to stay under 1 request/second and identified
 // ones under 3. openLibrary.ts sends a contact address, so this takes the 3 and leaves

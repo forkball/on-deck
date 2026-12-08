@@ -1,4 +1,4 @@
-import { clientEntry, ref } from 'remix/ui'
+import { clientEntry, ref } from 'remix/component'
 
 export type PasswordGateProps = {
   modalId: string

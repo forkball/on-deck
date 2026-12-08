@@ -1,7 +1,7 @@
 import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
 import { redirect } from 'remix/response/redirect'
-import type { Handle, RemixNode } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
 
 import { activeBatch, createBatch, type ParsedRow } from '../../data/imports/batches.ts'
 import type { MediaType } from '../../data/mediaItems.ts'

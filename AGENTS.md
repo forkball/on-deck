@@ -72,7 +72,7 @@ UI — or server code importing something out of `app/browser/` that is not a
 client entry.
 
 The `app/browser` / `app/ui` split is browser-vs-server, not "frontend vs
-something else". It is enforced by the `allow` list in `app/assets.ts`, which
+something else". It is enforced by `allowFiles` in `app/assets.ts`, which
 gates the whole transitive import graph and fails closed: a client entry that
 reaches server code answers `IMPORT_NOT_ALLOWED` rather than bundling it. Widening that
 list is what makes a directory reachable from the browser — the directory name

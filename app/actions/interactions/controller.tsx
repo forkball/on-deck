@@ -51,7 +51,10 @@ export default createController(routes.interactions, {
       }
       await checkTitleUnlocksQuietly(db, auth.identity.id)
 
-      return redirect(formReturnPath(formData) ?? routes.profile.index.href(null, { saved: 1 }), 303)
+      return redirect(
+        formReturnPath(formData) ?? routes.profile.index.href(null, { searchParams: { saved: 1 } }),
+        303,
+      )
     },
 
     async destroy(context) {
@@ -70,7 +73,7 @@ export default createController(routes.interactions, {
         return new Response('Not Found', { status: 404 })
       }
 
-      return redirect(returnTo ?? routes.profile.index.href(null, { saved: 1 }), 303)
+      return redirect(returnTo ?? routes.profile.index.href(null, { searchParams: { saved: 1 } }), 303)
     },
   },
 })

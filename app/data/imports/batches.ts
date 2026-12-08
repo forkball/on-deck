@@ -155,10 +155,6 @@ export async function touchClaim(db: Db, batchId: string): Promise<void> {
 }
 
 // node-postgres sends a bare array as a Postgres array, which jsonb rejects.
-function toJsonb(value: unknown): string | null {
-  return value == null ? null : JSON.stringify(value)
-}
-
 export async function recordMatch(
   db: Db,
   rowId: number,
@@ -172,7 +168,9 @@ export async function recordMatch(
   },
 ): Promise<void> {
   await db.update(importRows, rowId, {
-    alternates: toJsonb(result.alternates),
+    // As the value, not stringified: the table API serializes json columns
+    // itself, and a string would be stored as a JSON string.
+    alternates: result.alternates ?? null,
     state: result.state,
     reason: result.reason ?? undefined,
     year_delta: result.yearDelta,

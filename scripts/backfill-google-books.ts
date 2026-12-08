@@ -47,8 +47,7 @@
 
 import { Pool, types } from 'pg'
 
-import { createDatabase } from 'remix/data-table'
-import { createPostgresDatabaseAdapter } from 'remix/data-table/postgres'
+import { createPostgresDatabase } from 'remix/data-table/postgres'
 
 import { rematchMediaItem } from '../app/data/mediaItems.ts'
 import {
@@ -112,7 +111,7 @@ const PRODUCTION = process.argv.includes('--production')
 const CONNECTION = PRODUCTION ? process.env.PRODUCTION_DATABASE_URL : process.env.DATABASE_URL
 
 const pool = new Pool({ connectionString: CONNECTION })
-const db = createDatabase(createPostgresDatabaseAdapter(pool))
+const db = createPostgresDatabase(pool)
 
 // Google Books' quota is 100 requests/minute/user — measured live, a plain
 // run at concurrency 5 with no throttle blew through it and lost ~95 of 299

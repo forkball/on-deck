@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 
 import type { listUserMediaLog } from '../../data/mediaItems.ts'
 import type { User } from '../../data/schema.ts'
@@ -25,7 +25,7 @@ export function UserWatchedPage(handle: Handle<UserWatchedPageProps>) {
     const ui = MEDIA_TYPE_UI[mediaType]
     // The type is always named: a URL without one opens on the viewer's first tab.
     const pageHref = (p: number) =>
-      routes.users.watched.href({ userId: user.id }, { page: p, type: mediaType })
+      routes.users.watched.href({ userId: user.id }, { searchParams: { page: p, type: mediaType } })
     const returnTo = pageHref(page)
     const noun = ui.tabLabel
     // See the profile copy of this page — the verb is per medium.

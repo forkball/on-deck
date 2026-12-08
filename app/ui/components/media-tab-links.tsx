@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { ActiveTabScroller } from '../../browser/active-tab-scroller.tsx'
@@ -24,7 +24,7 @@ export interface MediaTabLinksProps {
 // both its panels are server-rendered together. Search content genuinely
 // differs per type, so these are links that fetch the other type's page.
 //
-// `rmx-document` is load-bearing: without it the framework does a client-side
+// `data-rmx-document` is load-bearing: without it the framework does a client-side
 // frame reload, swapping the DOM but leaving hydrated client entries holding
 // their original props, so the TV search page would fire /movies/suggest.
 export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
@@ -48,7 +48,7 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
           <Link
             key={type}
             href={hrefFor(type)}
-            rmx-document=""
+            data-rmx-document=""
             variant="tab"
             tapArea
             aria-current={current === type ? 'page' : undefined}
@@ -60,7 +60,7 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
         {peopleHref && (
           <Link
             href={peopleHref}
-            rmx-document=""
+            data-rmx-document=""
             variant="tab"
             tapArea
             aria-current={current === 'people' ? 'page' : undefined}

@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 
 import type { ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
@@ -26,7 +26,9 @@ export interface ImportHubProps {
   waitingImports: WaitingImport[]
 }
 
-const CONNECTIONS_HREF = routes.profile.edit.index.href(null, { tab: PROFILE_TABS.connections })
+const CONNECTIONS_HREF = routes.profile.edit.index.href(null, {
+  searchParams: { tab: PROFILE_TABS.connections },
+})
 
 const CARD = css({ ...card(), marginBottom: '16px' })
 

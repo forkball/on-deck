@@ -1,4 +1,4 @@
-import type { Handle, Props, RemixNode } from 'remix/ui'
+import type { Handle, Props, RemixNode } from 'remix/component'
 
 // The app's form controls. Every button, text input, select, textarea, checkbox
 // and radio a person can see renders through one of these — checkboxes and
@@ -7,7 +7,7 @@ import type { Handle, Props, RemixNode } from 'remix/ui'
 // test/form-controls.test.ts fails on a raw control anywhere else.
 //
 // Rendered on both sides — the generate and search forms are client entries —
-// so this lives in app/ui/shared and imports nothing but remix/ui.
+// so this lives in app/ui/shared and imports nothing but remix/component.
 //
 // The look is UIkit's (public/vendor/uikit), through the `uk-` classes the
 // variants below map to, with the app's own colours and the variants UIkit has

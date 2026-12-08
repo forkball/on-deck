@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import type { MediaSummaries } from '../../data/mediaSummary.ts'
 import type { TasteProfileSettings } from '../../data/recommendations/tasteProfile.ts'
@@ -252,8 +252,8 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
       titleSaved,
       isAdmin,
     } = handle.props
-    const savedReturnTo = routes.profile.index.href(null, { saved: 1 })
-    const tabHref = (tab: string) => routes.profile.index.href(null, { tab })
+    const savedReturnTo = routes.profile.index.href(null, { searchParams: { saved: 1 } })
+    const tabHref = (tab: string) => routes.profile.index.href(null, { searchParams: { tab } })
 
     return (
       <Page title="My profile" heading={displayName} displayName={displayName}>
@@ -320,7 +320,7 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
             ACTIVE_MEDIA_TYPES.map((type) => {
               const ui = MEDIA_TYPE_UI[type]
               const { summary, profileUpdatedAt, log, total } = media[type]
-              const seeAllHref = routes.profile.watched.href(null, { type })
+              const seeAllHref = routes.profile.watched.href(null, { searchParams: { type } })
 
               return [
                 type,

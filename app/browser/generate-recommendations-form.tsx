@@ -1,4 +1,4 @@
-import { clientEntry, css, on } from 'remix/ui'
+import { clientEntry, css, on } from 'remix/component'
 
 import { Field } from '../ui/shared/field.tsx'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'

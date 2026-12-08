@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { GenerateRecommendationsForm } from '../../browser/generate-recommendations-form.tsx'
 import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
@@ -204,7 +204,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
         <MediaTabLinks
           current={mediaType}
           order={mediaOrder}
-          hrefFor={(type) => routes.recommendations.index.href(null, { mediaType: type })}
+          hrefFor={(type) => routes.recommendations.index.href(null, { searchParams: { mediaType: type } })}
         />
 
         {duplicate && <DuplicateNotice duplicate={duplicate} />}

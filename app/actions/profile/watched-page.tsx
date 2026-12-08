@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import type { InteractionStatus, listUserMediaLog } from '../../data/mediaItems.ts'
 import { routes } from '../../routes.ts'
@@ -31,7 +31,8 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
     // pagination links and the "back to here" the edit modal posts can't
     // disagree about which list you were looking at.
     // The type is always named: a URL without one opens on your first tab.
-    const pageHref = (p: number) => routes.profile.watched.href(null, { page: p, type: mediaType, status })
+    const pageHref = (p: number) =>
+      routes.profile.watched.href(null, { searchParams: { page: p, type: mediaType, status } })
     const returnTo = pageHref(page)
     // Not "What I've watched" any more: this list includes what you've
     // declined, and the dropdown below says which slice you're on.

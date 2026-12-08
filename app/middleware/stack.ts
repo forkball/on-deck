@@ -2,17 +2,18 @@ import { constants } from 'node:zlib'
 
 import { createMiddleware } from 'remix/router'
 import { compression } from 'remix/middleware/compression'
+import { render } from 'remix/middleware/render'
 import { staticFiles } from 'remix/middleware/static'
 import { formData } from 'remix/middleware/form-data'
 import { methodOverride } from 'remix/middleware/method-override'
 import { session } from 'remix/middleware/session'
 
+import { assetServer } from '../assets.ts'
 import { loadDatabase } from '../data/db.ts'
 import { accessLog } from './accessLog.ts'
 import { loadAuth } from './auth.ts'
 import { inPlace } from './inPlace.ts'
-import { render } from './render.tsx'
-import { sessionCookie, sessionStorage } from './session.ts'
+import { sessionCookie, sessionStorage, upgradeLegacySessionCookie } from './session.ts'
 
 // Brotli's default is its maximum, 11, which is for files compressed once at
 // build time: on a page compressed per request it cost the profile ~200ms of
@@ -42,10 +43,12 @@ export const appMiddleware = createMiddleware(
   staticFiles('./public', { index: false }),
   accessLog(),
   inPlace(),
-  render(),
+  // Frames, and the script URLs and import map entries of hydrated components.
+  render({ assets: assetServer }),
   // Default max file size (2 MiB) is too small for some ratings.csv exports.
   formData({ maxFileSize: 25 * 1024 * 1024 }),
   methodOverride(),
+  upgradeLegacySessionCookie(),
   session(sessionCookie, sessionStorage),
   loadDatabase(),
   loadAuth(),

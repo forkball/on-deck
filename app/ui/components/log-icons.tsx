@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 
 // The log control's two states — a plus for a work not yet logged, a pencil for
 // one that is — on every page that offers one, drawn at the notification bell's

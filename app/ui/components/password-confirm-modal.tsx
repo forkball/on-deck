@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { PasswordGate } from '../../browser/password-gate.tsx'
 import { Field } from '../shared/field.tsx'

@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 // Text colour, not the accent: the accent is what links are on this site, and
 // a title in it read as something to click.

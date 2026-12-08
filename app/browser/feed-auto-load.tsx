@@ -1,4 +1,4 @@
-import { clientEntry, css, ref } from 'remix/ui'
+import { clientEntry, css, ref } from 'remix/component'
 
 export type FeedAutoLoadProps = {
   // Where to ask for the next page.
