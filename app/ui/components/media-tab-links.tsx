@@ -31,8 +31,8 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
   return () => {
     const { current, hrefFor, peopleHref, order = ACTIVE_MEDIA_TYPES } = handle.props
 
-    // Colour and weight are in public/app.css (`a.media-tab`): `.doodle a` is
-    // unlayered, so a css() colour here is dropped.
+    // Colour and weight are in public/app.css (`a.media-tab`), with the other
+    // link variants.
     const tab = css({ padding: '0 0 8px', borderBottom: '2px solid transparent' })
 
     return (

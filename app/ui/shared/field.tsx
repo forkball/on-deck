@@ -5,19 +5,10 @@ import { css } from 'remix/ui'
 // app/ui the asset allowlist covers — rather than app/ui/components, which
 // reaches routes and the media-type registry and so can't be bundled.
 
-// Stacks the label above its control and makes the control span the field.
-//
-// `width: 100%` on the label is load-bearing and not interchangeable with
-// display. DoodleCSS sets `.doodle label { display: inline-block }` outside
-// any @layer, and unlayered declarations beat layered ones regardless of
-// specificity — so `display: flex` here is silently discarded and the label
-// stays inline-block, i.e. shrink-to-fit, leaving a child's `width: 100%` to
-// resolve against that shrunken box. Doodle sets no *width* on labels, so
-// setting it explicitly is the one instruction that survives.
-//
-// Stacking then falls out without flex: the label text is inline, the
-// control is block, and a block element always starts on its own line.
+// Stacks the label above its control and makes the control span the field:
+// a block label, its text a block line, and UIkit's controls full width.
 export const fieldStyle = css({
+  display: 'block',
   width: '100%',
   // Targeted by class rather than `& > span`, which would also catch the
   // hint and fight its own margin.
@@ -65,9 +56,7 @@ export function Field(handle: Handle<FieldProps>) {
     const { label, children, hint, error, labelHidden, mix } = handle.props
 
     return (
-      // `field` is for app.css, which zeroes the vertical padding DoodleCSS
-      // gives every <label> — see the note there.
-      <label class="field" mix={[fieldStyle, mix]}>
+      <label mix={[fieldStyle, mix]}>
         <span class={labelHidden ? 'visually-hidden' : 'field-label'} mix={labelTextStyle}>
           {label}
         </span>

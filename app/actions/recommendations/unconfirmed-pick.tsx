@@ -57,8 +57,8 @@ export function UnconfirmedPickList(handle: Handle<{ picks: UnmatchedPick[]; med
         })}
       >
         {picks.map((pick) => (
-          // Block, not list-item: Doodle puts its "* " marker on every li, and only a
-          // list-item draws one — the confirmed picks' rows escape it by being flex.
+          // Block, not list-item, so no marker is drawn — the confirmed
+          // picks' rows escape it by being flex.
           <li key={`${pick.title}-${pick.year}`} mix={css({ display: 'block' })}>
             <UnconfirmedPick pick={pick} mediaType={mediaType} />
           </li>

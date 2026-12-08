@@ -34,7 +34,7 @@ export interface HomePageProps {
 const HEADING = css({ margin: '0 0 12px', fontSize: '18px' })
 
 // The page's two ways in, styled as buttons the way the lucky-pick and sign-in
-// links are: DoodleCSS's border does the drawing. Each grows to fill its row,
+// links are: UIkit's button does the drawing. Each grows to fill its row,
 // so side by side they split the width and stacked on a phone they match.
 const CTA_BUTTON = css({
   flex: '1 1 auto',

@@ -74,9 +74,8 @@ export function WhereToWatch(handle: Handle<WhereToWatchProps>) {
               >
                 <input type="hidden" name="return_to" value={returnTo} />
                 {WATCH_REGION_OPTIONS.map((option) => (
-                  // Styled as a row in app.css (`button.menu-choice`), not here:
-                  // Doodle's button rules are unlayered and a css() mix can't
-                  // outrank them. The current country is bold via aria-current.
+                  // Styled as a row in app.css (`button.menu-choice`), the
+                  // variant's one look. The current country is bold via aria-current.
                   <Button
                     type="submit"
                     name="region"

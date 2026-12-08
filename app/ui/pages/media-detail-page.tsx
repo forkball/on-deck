@@ -374,7 +374,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 >
                   <h2 mix={css({ fontSize: '16px', margin: '0 0 8px' })}>Cast</h2>
                   {/* Two aligned columns rather than "Name as Character" run
-                      together: in Short Stack, a bold name and its part at the
+                      together: a bold name and its part at the
                       same size read as one long line. The part is the lesser
                       half, so it is smaller and lighter. */}
                   <dl

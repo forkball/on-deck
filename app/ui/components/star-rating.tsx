@@ -73,9 +73,8 @@ export function DislikedDisplay() {
 
 const STEPS = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5]
 
-// The opt-out, styled as a chip. Its radio is hidden outright rather than left at
-// DoodleCSS's `opacity: 0`, so the label carries the state rather than an
-// invisible control beside it.
+// The opt-out, styled as a chip. Its radio is hidden outright, so the label
+// carries the state rather than an invisible control beside it.
 const CHOICE_GROUP = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -87,10 +86,10 @@ const CHOICE_GROUP = {
     opacity: 0,
     pointerEvents: 'none',
   },
-  // Padding lives in `.doodle label.rating-choice` in app.css, not here: these
-  // css() rules are layered and DoodleCSS is not, so its `label { padding }` wins
-  // at any specificity and padding set here is silently dropped.
+  // Generous at the ends because the 999px radius curves back over them: the
+  // text otherwise begins while the border is still closing.
   '& label': {
+    padding: '0 26px',
     display: 'inline-block',
     borderRadius: '999px',
     border: '1px solid var(--rule)',
@@ -98,7 +97,7 @@ const CHOICE_GROUP = {
     cursor: 'pointer',
     // Off the same constant as the stars it sits beside, so the two can't drift.
     // `box-sizing: border-box` makes this the outer height, and line-height less
-    // the 1px borders centres the text — padding would lose to DoodleCSS here.
+    // the 1px borders centres the text, so the padding above is inline only.
     height: `${STAR_SIZE}px`,
     lineHeight: `${STAR_SIZE - 2}px`,
     whiteSpace: 'nowrap',
@@ -126,8 +125,7 @@ const CHOICE_GROUP = {
 // it isn't. Unrated has no control at all — it is simply no star selected, which
 // is where clicking the current selection lands you (StarRatingClearer).
 //
-// The label carries the styling because DoodleCSS computes the radios themselves
-// to `opacity: 0`, so a bare one renders as nothing.
+// The label carries the styling; the radios themselves are hidden (`& input`).
 export function StarRatingInput(
   handle: Handle<{ name: string; defaultValue: number | null; idPrefix?: string; disliked?: boolean | null }>,
 ) {

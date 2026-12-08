@@ -269,7 +269,7 @@ export const ImportPicker = clientEntry<ImportPickerProps>(import.meta.url, func
                     variant="plain"
                     mix={[
                       // No frame, padding or background is the plain variant, in
-                      // app.css: a css() rule can't outrank Doodle's button rules.
+                      // app.css.
                       css({ display: 'flex', flexDirection: 'column', gap: '6px', position: 'relative' }),
                       on('click', () => void choose(candidate)),
                     ]}

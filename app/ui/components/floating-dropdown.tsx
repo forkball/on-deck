@@ -29,8 +29,7 @@ export function FloatingDropdown(
       // once it has saved (browser/shared/submit-in-place.ts).
       <details mix={css({ position: 'relative', display: 'inline-block' })} data-close-on-submit>
         <summary
-          // `icon` and `compact` are sized in app.css: `.doodle-border` is
-          // unlayered, so a css() mix can't set its border width.
+          // `icon` and `compact` are sized in app.css, beside the button look.
           class={buttonFrameClass('default', icon ? 'icon' : compact ? 'compact' : undefined)}
           aria-label={icon ? triggerLabel : undefined}
           title={icon ? triggerLabel : undefined}

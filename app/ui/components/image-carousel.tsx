@@ -44,9 +44,7 @@ const navStyle = css({
 
 // Hidden but focusable, so arrow keys move through slides as in any radio group.
 //
-// Hidden via opacity and pointer-events rather than size: DoodleCSS gives
-// `.doodle input[type=radio]` a border-image from outside any @layer (12px a
-// side, via app.css), so the element is really ~24px however small this says it is — an invisible
+// Hidden via opacity and pointer-events, so it can't sit as an invisible
 // click target over the image that would quietly change slides.
 const radioStyle = css({
   position: 'absolute',
@@ -69,8 +67,6 @@ const slideStyle = css({
   aspectRatio: '16 / 9',
   objectFit: 'cover',
   background: 'var(--rule-soft)',
-  // No border-radius — DoodleCSS styles `.doodle img` unlayered, so it would be
-  // dead code. Slides keep the same hand-drawn frame as every other image.
 })
 
 const dotsStyle = css({
@@ -80,9 +76,8 @@ const dotsStyle = css({
   marginTop: '8px',
 })
 
-// No `display` — DoodleCSS forces `.doodle label` to inline-block unlayered, so
-// it would be silently discarded.
 const dotStyle = css({
+  display: 'inline-block',
   width: '10px',
   height: '10px',
   borderRadius: '999px',

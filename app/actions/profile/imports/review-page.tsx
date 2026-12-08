@@ -554,7 +554,7 @@ function AnsweredList(
               const { row } = entry
               const dropped = row.state === 'skipped'
               return (
-                // A block, so DoodleCSS's "* " list marker doesn't show.
+                // A block, so no list marker shows.
                 <li key={row.id} mix={css({ display: 'block', borderBottom: '1px solid var(--rule-soft)' })}>
                   <details data-close-on-submit>
                     <summary

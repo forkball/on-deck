@@ -57,8 +57,7 @@ export function SuggestionDropdown(
               variant="menu-choice"
               mix={[
                 // Layout only: the row itself — no frame, left-aligned, the hover
-                // tint — is menu-choice in app.css, since Doodle's button rules are
-                // unlayered and a css() rule here can't set any of it.
+                // tint — is the menu-choice variant, in app.css.
                 css({ display: 'flex', alignItems: 'center', gap: '8px', width: '100%' }),
                 on('click', () => onSelect(suggestion)),
               ]}

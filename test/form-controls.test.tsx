@@ -23,7 +23,7 @@ describe('form controls', () => {
   it('maps a button variant to the class app.css draws it with', async () => {
     assert.equal(
       await renderToString(<Button>Go</Button>),
-      '<button type="button" class="secondary">Go</button>',
+      '<button type="button" class="uk-button uk-button-default">Go</button>',
     )
     assert.equal(
       await renderToString(<Button variant="link">Undo</Button>),
@@ -56,7 +56,7 @@ describe('form controls', () => {
     assert.match(html, /^<button /)
     for (const attribute of [
       'type="submit"',
-      'class="danger"',
+      'class="uk-button uk-button-danger"',
       'name="choice"',
       'value="keep"',
       'disabled',
@@ -68,10 +68,10 @@ describe('form controls', () => {
   it('frames a link, or any other element, as a button', async () => {
     assert.equal(
       await renderToString(<ButtonLink href="/x">Log in</ButtonLink>),
-      '<a href="/x" class="doodle-border">Log in</a>',
+      '<a href="/x" class="uk-button uk-button-default">Log in</a>',
     )
-    assert.equal(buttonFrameClass('primary'), 'doodle-border primary')
-    assert.equal(buttonFrameClass('default', 'compact'), 'doodle-border compact')
+    assert.equal(buttonFrameClass('primary'), 'uk-button uk-button-primary')
+    assert.equal(buttonFrameClass('default', 'compact'), 'uk-button uk-button-default compact')
   })
 
   it('maps a link variant to its class, and opens an external one in a new tab', async () => {
@@ -109,7 +109,7 @@ describe('form controls', () => {
           Save
         </ToggleLabel>,
       ),
-      '<label for="t" class="modal-trigger toggle-label"><span class="doodle-border primary">Save</span></label>',
+      '<label for="t" class="modal-trigger toggle-label"><span class="uk-button uk-button-primary">Save</span></label>',
     )
   })
 
@@ -132,7 +132,7 @@ describe('form controls', () => {
           <option value="">Any</option>
         </Select>,
       ),
-      /^<select name="s"><option value="">Any<\/option><\/select>$/,
+      /^<select name="s" class="uk-select"><option value="">Any<\/option><\/select>$/,
     )
   })
 })
@@ -180,7 +180,7 @@ describe('choice options and groups', () => {
     )
     assert.match(
       html,
-      /^<fieldset class="choice-group"><legend class="choice-legend subsection">Taste<\/legend><div class="choice-options row">/,
+      /^<fieldset class="uk-fieldset choice-group"><legend class="choice-legend subsection">Taste<\/legend><div class="choice-options row">/,
     )
     assert.match(html, /<div class="choice-group-hint">Changes which taste is read\.<\/div><\/fieldset>$/)
     // Defaults: a section-size legend over a column.

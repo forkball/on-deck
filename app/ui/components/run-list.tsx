@@ -42,9 +42,7 @@ export function RunListItem(handle: Handle<RunListItemProps>) {
     return (
       <li
         mix={css({
-          // Flex either way, and not only for the layout: DoodleCSS puts a "* "
-          // marker on `.doodle ul li` at a specificity nothing here can beat,
-          // and a list item that isn't display: list-item has nowhere to put one.
+          // Flex either way, which also drops the list item's marker.
           display: 'flex',
           border: '1px solid var(--rule)',
           borderRadius: '8px',

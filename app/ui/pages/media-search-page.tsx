@@ -163,8 +163,7 @@ function issuesLabel(issues: MediaItem[], ctx: ResultContext) {
 // The issues themselves, closed until asked for, under the same label whether
 // they hang off a collected edition or stand as their own entry. Each is the
 // ordinary card, log control and all. .issue-list in app.css sets the toggle
-// apart from the card's own copy, where Doodle's unlayered summary rules would
-// beat a css() one.
+// apart from the card's own copy.
 function IssueList(handle: Handle<{ issues: MediaItem[]; ctx: ResultContext }>) {
   return () => {
     const { issues, ctx } = handle.props

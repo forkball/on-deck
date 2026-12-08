@@ -189,7 +189,7 @@ export function CreditTiles(
 
     return (
       <section class="credit-section">
-        <h2>
+        <h2 mix={css({ margin: '28px 0 12px' })}>
           {heading}{' '}
           <span mix={css({ fontSize: '14px', fontWeight: 400, color: 'var(--muted)' })}>
             {earnedOnly ? credits.length : `${earnedCount} of ${credits.length} earned`}
@@ -209,7 +209,7 @@ export function CreditTiles(
                 // Read by the "Closest to earning" sort, in filterStyle.
                 style={closeness.has(title.key) ? `--closeness: ${closeness.get(title.key)}` : undefined}
               >
-                <ToggleLabel for={modalId} class="credit-tile">
+                <ToggleLabel for={modalId} class="credit-tile" mix={css({ display: 'block' })}>
                   <span
                     mix={[
                       tileStyle,
@@ -295,8 +295,7 @@ const STATUSES = [
 // rule in another call could lose to it.
 function filterStyle(groups: string[]): CSSStyle {
   const style: Record<string, unknown> = {
-    // Not a list-item: DoodleCSS gives every <li> a "* " marker, unlayered,
-    // which beside a tile reads as a stray asterisk.
+    // Not a list-item, so no marker beside a tile.
     '& li.credit': { display: 'block' },
     '& .no-match': { display: 'none' },
   }

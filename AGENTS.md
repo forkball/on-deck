@@ -236,17 +236,26 @@ does nothing on its own.
   only as `CheckboxOption`/`RadioOption` — the control with its label and an
   optional `hint` under it — inside a `ChoiceGroup` (`<fieldset>` + `<legend>`)
   when several answer one question; there is no bare `Checkbox` to lay a label
-  beside by hand. Their look is in `public/app.css`, because DoodleCSS is unlayered and
-  a `css()` rule can't beat it. `test/form-controls.test.tsx` fails on a raw
+  beside by hand. They render UIkit's classes (`uk-button`, `uk-input`, …), and
+  the app's colours and the variants UIkit has none for are in `public/app.css`.
+  `test/form-controls.test.tsx` fails on a raw
   `<button>`, `<input>`, `<select>`, `<textarea>`, `<a>` or `<label>` anywhere
   else; hidden inputs, the invisible toggles CSS reads (tabs, modal, carousel)
   and the components that own a `<label>` of their own are listed there
   with the reason. A call site's `mix` is for layout; a different look is a new
-  variant — a `css()` look rule loses to Doodle's unlayered one and does nothing.
+  variant — app.css is unlayered, so it beats a call site's `css()` look rule.
+- UIkit (`public/vendor/uikit`, CSS only, no JS) is imported into the `uikit`
+  cascade layer in `document.tsx`, ranked below `rmx`, the layer `css()` writes
+  into: weakest to strongest, it is UIkit, then `css()`, then `app.css`. So a
+  call site's margin beats UIkit's heading and paragraph margins. Avoid UIkit
+  classes that use `!important` (`uk-link-reset`, the `uk-margin-*` and
+  `uk-text-*` utilities): an important declaration in a lower layer beats
+  every later one. To upgrade UIkit, replace `uikit.min.css` from the npm
+  package's `dist/css`.
 - Colours come from the custom properties at the top of `public/app.css`
   (`var(--muted)`, `var(--rule)`, `var(--accent)`…), not hex literals at call
-  sites. That is how ~50 copies of `#888`, which fails contrast on the cream
-  paper, had accumulated. A media type's colour is `MEDIA_TYPE_UI[type].hue`, for marking a card or
+  sites. That is how ~50 copies of `#888`, which fails contrast on the paper,
+  had accumulated. A media type's colour is `MEDIA_TYPE_UI[type].hue`, for marking a card or
   the `MediaTypeTag`; tabs stay one colour. The four are a shared placeholder
   in `app.css` until real ones are chosen.
 - Tests live in `test/`, usually one file per module under test
