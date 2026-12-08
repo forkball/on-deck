@@ -19,12 +19,20 @@ import { withReturnTo } from '../../ui/back-link.ts'
 import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { ListSpinner } from '../../ui/shared/spinner.tsx'
 
 type MediaLog = Awaited<ReturnType<typeof listUserMediaLog>>
 
 export interface ProfilePageProps {
   // This same page's URL, which the tabs' frame loads — see PROFILE_TABS_FRAME.
   tabsSrc: string
+  // Unset, the page is sent at once with a spinner where the tabs go, and
+  // they stream in after it. Set, it waits for them: the way to the tabs
+  // without JavaScript, which is what fills a streamed frame.
+  waitForTabs: boolean
+  // This page with `waitForTabs` set, offered in the spinner's place when
+  // JavaScript is off.
+  waitHref: string
   followingCount: number
   followersCount: number
   bio: string
@@ -46,6 +54,10 @@ export interface ProfilePageProps {
 // when it is hovered. See `frame` on Tabs.
 export const PROFILE_TABS_FRAME = 'profile-tabs'
 
+// Asks the profile to send its tabs with the page rather than after it, for a
+// browser without JavaScript. See `waitForTabs` on ProfilePage.
+export const WAIT_PARAM = 'wait'
+
 export interface ProfileTabsProps {
   // Keyed by media type rather than a prop per type — see loadMediaSummaries.
   media: MediaSummaries
@@ -63,6 +75,9 @@ export interface ProfileTabsProps {
   // Admins get a link from the Titles tab to how the credits are spread
   // across everyone.
   isAdmin: boolean
+  // Kept on the tab links, so a browser without JavaScript that asked to
+  // wait for the tabs goes on getting them with the page.
+  waitForTabs: boolean
 }
 
 // What the settings amount to, in the words someone would use for their own
@@ -243,11 +258,11 @@ function LoggedList(
 
 export function ProfileTabs(handle: Handle<ProfileTabsProps>) {
   return () => {
-    const { media, activeTab, mediaOrder, settings, rebuildsLeft, credits, worn, isAdmin } = handle.props
-    const savedReturnTo = routes.profile.index.href(null, {
-      searchParams: { saved: 1 },
-    })
-    const tabHref = (tab: string) => routes.profile.index.href(null, { searchParams: { tab } })
+    const { media, activeTab, mediaOrder, settings, rebuildsLeft, credits, worn, isAdmin, waitForTabs } =
+      handle.props
+    const savedReturnTo = routes.profile.index.href(null, { searchParams: { saved: 1 } })
+    const tabHref = (tab: string) =>
+      routes.profile.index.href(null, { searchParams: waitForTabs ? { tab, [WAIT_PARAM]: 1 } : { tab } })
 
     return (
       <MediaTabs
@@ -342,6 +357,8 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
   return () => {
     const {
       tabsSrc,
+      waitForTabs,
+      waitHref,
       bio,
       followingCount,
       followersCount,
@@ -381,7 +398,21 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
               editing it lives under Settings in the nav. */}
         {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
 
-        <Frame name={PROFILE_TABS_FRAME} src={tabsSrc} />
+        <Frame
+          name={PROFILE_TABS_FRAME}
+          src={tabsSrc}
+          fallback={
+            waitForTabs ? undefined : (
+              <ListSpinner
+                noScript={
+                  <p mix={css({ margin: 0 })}>
+                    <Link href={waitHref}>Show my lists →</Link>
+                  </p>
+                }
+              />
+            )
+          }
+        />
 
         {/* Below the log rather than up by the counts: it's a one-off, and the
             top of the page is for what you come back to. */}

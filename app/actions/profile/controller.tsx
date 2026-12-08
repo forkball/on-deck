@@ -47,7 +47,7 @@ import { followListPage } from '../../ui/pages/follow-list-page.tsx'
 import { PROFILE_TABS } from './edit/page.tsx'
 import { ImportPage } from './import-page.tsx'
 import { TITLES_TAB } from '../../ui/components/credit-tiles.tsx'
-import { PROFILE_TABS_FRAME, ProfilePage, ProfileTabs } from './page.tsx'
+import { PROFILE_TABS_FRAME, ProfilePage, ProfileTabs, WAIT_PARAM } from './page.tsx'
 import { loadWaitingImports } from './waiting-imports.tsx'
 import { ProfileWatchedPage } from './watched-page.tsx'
 import { formReturnPath, withSearchParams } from '../../ui/back-link.ts'
@@ -85,6 +85,7 @@ export default createController(routes.profile, {
       const db = context.get(Database)
       const mediaOrder = parseMediaOrder(auth.identity.media_order)
       const activeTab = openingTab(context.url.searchParams.get('tab'), mediaOrder, [TITLES_TAB])
+      const waitForTabs = context.url.searchParams.get(WAIT_PARAM) === '1'
 
       // The tabs, for the frame the page below puts them in: just the tab
       // the URL names, so the rest wait to be hovered or clicked. The page
@@ -107,6 +108,7 @@ export default createController(routes.profile, {
             rebuildsLeft={rebuildAllowance.unlimited ? null : rebuildAllowance.remaining}
             worn={worn}
             isAdmin={auth.identity.is_admin}
+            waitForTabs={waitForTabs}
             credits={(check?.progress ?? []).map(({ title, current }) => ({
               title,
               earned: check?.unlocked.has(title.key) ?? false,
@@ -130,6 +132,8 @@ export default createController(routes.profile, {
       return context.render(
         <ProfilePage
           tabsSrc={context.url.pathname + context.url.search}
+          waitForTabs={waitForTabs}
+          waitHref={routes.profile.index.href(null, { searchParams: { tab: activeTab, [WAIT_PARAM]: 1 } })}
           bio={auth.identity.bio ?? ''}
           followingCount={followingCount}
           followersCount={followersCount}

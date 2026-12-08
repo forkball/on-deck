@@ -9,8 +9,9 @@ import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // Your profile's tabs load one at a time: the page holds a frame of the tab
 // its URL names, and the other tabs are links that load theirs into it. What
-// keeps that working without JavaScript is that the page renders the frame's
-// content itself, so these check both answers the one URL gives.
+// The page is sent with a spinner in the frame's place and the tabs stream in
+// after it, in the same response; these check what the one URL answers to the
+// page, to the frame, and to a browser that can't fill a frame.
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
 describe('profile tabs', { skip: skipWithoutDatabase, concurrency: true }, () => {
@@ -41,6 +42,18 @@ describe('profile tabs', { skip: skipWithoutDatabase, concurrency: true }, () =>
       response.body,
       new RegExp(`href="/profile\\?tab=movie"[^>]*data-rmx-target="${PROFILE_TABS_FRAME}"`),
     )
+  })
+
+  // Without JavaScript the spinner would never give way, so it offers the
+  // page that waits for the tabs, and that page keeps waiting tab to tab.
+  it('offers a page that waits for the tabs, for a browser without JavaScript', async () => {
+    const page = await get('/profile?tab=book', cookie)
+    assert.match(page.body, /role="status"/)
+    assert.match(page.body, /<noscript>.*href="\/profile\?tab=book&amp;wait=1"/s)
+
+    const waited = await get('/profile?tab=book&wait=1', cookie)
+    assert.doesNotMatch(waited.body, /role="status"/)
+    assert.match(waited.body, /href="\/profile\?tab=movie&amp;wait=1"/)
   })
 
   it('answers the frame with the tabs alone', async () => {
