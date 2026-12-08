@@ -74,10 +74,10 @@ function LuckyPickCta() {
       <p mix={css({ margin: '6px 0 0', color: 'var(--soft)' })}>
         One thing to watch, read or play — no filters, nothing to decide.
       </p>
-      {/* rmx-document forces a full document load — see media-tab-links.tsx. */}
+      {/* data-rmx-document forces a full document load — see media-tab-links.tsx. */}
       <ButtonLink
         href={luckyRecommendationsHref()}
-        rmx-document=""
+        data-rmx-document=""
         mix={css({ display: 'inline-block', marginTop: '12px' })}
       >
         🎲 Draw today's pick

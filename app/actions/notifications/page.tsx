@@ -105,7 +105,7 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
                   })}
                 >
                   {/*
-                      `rmx-document` is load-bearing: the `read` route only ever
+                      `data-rmx-document` is load-bearing: the `read` route only ever
                       redirects (to the follower's profile or the run), it never
                       renders a notifications-shaped page itself. Without this,
                       the framework does a client-side frame reload and has
@@ -115,7 +115,7 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
                   <div mix={css({ minWidth: 0 })}>
                     <Link
                       href={routes.notifications.read.href({ notificationId: String(notification.id) })}
-                      rmx-document=""
+                      data-rmx-document=""
                     >
                       {describe(notification)} — {date}
                     </Link>

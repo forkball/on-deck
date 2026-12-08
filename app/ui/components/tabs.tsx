@@ -145,7 +145,7 @@ export function Tabs(handle: Handle<TabsProps>) {
         >
           {tabs.map((tab) => {
             const end = tab.end ? css({ marginLeft: 'auto' }) : undefined
-            // `rmx-document` for the reason media-tab-links.tsx gives: a frame
+            // `data-rmx-document` for the reason media-tab-links.tsx gives: a frame
             // reload would leave hydrated client entries on their old props.
             return inPlace.includes(tab) ? (
               <label key={tab.id} for={`${idPrefix}-tab-${tab.id}`} class="tap-area" mix={end}>
@@ -155,7 +155,7 @@ export function Tabs(handle: Handle<TabsProps>) {
               <Link
                 key={tab.id}
                 href={tab.href}
-                rmx-document=""
+                data-rmx-document=""
                 variant="tab"
                 tapArea
                 mix={[css(TAB_LINK), end]}
