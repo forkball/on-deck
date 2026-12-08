@@ -34,8 +34,10 @@ describe('profile tabs', { skip: skipWithoutDatabase, concurrency: true }, () =>
     const response = await get('/profile?tab=book', cookie)
     assert.equal(response.status, 200)
     assert.match(response.body, /<html/)
+    // Twice: the spinner's panel under the tab bar, then the list streamed in
+    // to replace it. No other tab's.
     assert.deepEqual(
-      [...response.body.matchAll(/class="panel-(\w+)"/g)].map((match) => match[1]),
+      [...new Set([...response.body.matchAll(/class="panel-(\w+)"/g)].map((match) => match[1]))],
       ['books'],
     )
     assert.match(
