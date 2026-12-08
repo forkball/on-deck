@@ -1,8 +1,9 @@
 import { clientEntry, css, on, ref } from 'remix/ui'
 
-import { space } from './shared/spacing.ts'
+import { space } from '../ui/shared/spacing.ts'
 import { Spinner } from './shared/spinner.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'
+import { card } from '../ui/shared/card.ts'
 
 export type LetterboxdImportFormProps = {
   uploadHref: string
@@ -22,15 +23,15 @@ function FileUploadIcon() {
         height: '40px',
       })}
     >
-      <svg viewBox="0 0 24 24" width="40" height="40" mix={css({ display: 'block' })}>
+      <svg viewBox="0 0 24 24" width="40" height="40" mix={css({ display: 'block', color: 'var(--rule)' })}>
         <path
           d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"
           fill="none"
-          stroke="#bbb"
+          stroke="currentColor"
           stroke-width="1.5"
           stroke-linejoin="round"
         />
-        <path d="M13 2v7h7" fill="none" stroke="#bbb" stroke-width="1.5" stroke-linejoin="round" />
+        <path d="M13 2v7h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
       </svg>
       <span
         mix={css({
@@ -46,11 +47,11 @@ function FileUploadIcon() {
           backgroundColor: 'var(--ink)',
         })}
       >
-        <svg viewBox="0 0 24 24" width="11" height="11">
+        <svg viewBox="0 0 24 24" width="11" height="11" mix={css({ color: 'var(--paper)' })}>
           <path
             d="M12 19V5M5 12l7-7 7 7"
             fill="none"
-            stroke="#fff"
+            stroke="currentColor"
             stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -63,15 +64,20 @@ function FileUploadIcon() {
 
 function SmallFileIcon() {
   return () => (
-    <svg viewBox="0 0 24 24" width="20" height="20" mix={css({ display: 'block', flex: '0 0 auto' })}>
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      mix={css({ display: 'block', flex: '0 0 auto', color: 'var(--text)' })}
+    >
       <path
         d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"
         fill="none"
-        stroke="#3c3c3c"
+        stroke="currentColor"
         stroke-width="1.6"
         stroke-linejoin="round"
       />
-      <path d="M13 2v7h7" fill="none" stroke="#3c3c3c" stroke-width="1.6" stroke-linejoin="round" />
+      <path d="M13 2v7h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
     </svg>
   )
 }
@@ -142,7 +148,7 @@ export const LetterboxdImportForm = clientEntry<LetterboxdImportFormProps>(
                 padding: `${space[12]} ${space[4]}`,
                 border: `2px dashed ${dragActive ? 'var(--ink)' : 'var(--rule)'}`,
                 borderRadius: '8px',
-                backgroundColor: dragActive ? '#f0ece4' : 'transparent',
+                backgroundColor: dragActive ? 'var(--paper-sunk)' : 'transparent',
                 cursor: submitting ? 'default' : 'pointer',
                 textAlign: 'center',
               }),
@@ -215,9 +221,7 @@ export const LetterboxdImportForm = clientEntry<LetterboxdImportFormProps>(
                 display: 'flex',
                 alignItems: 'center',
                 gap: space[2],
-                border: '1px solid var(--rule)',
-                borderRadius: '8px',
-                padding: `${space[2]} ${space[3]}`,
+                ...card({ padding: 'tight' }),
               })}
             >
               <SmallFileIcon />

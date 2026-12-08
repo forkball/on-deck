@@ -1,6 +1,7 @@
 import type { Handle } from 'remix/ui'
 import { css } from 'remix/ui'
 import { Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 // A link after the message, where there is somewhere to go about it — the run
 // already in progress, when that is why this one was refused.
@@ -15,15 +16,7 @@ export function ErrorNotice(handle: Handle<{ error: string; link?: ErrorLink }>)
   return () => {
     const { error, link } = handle.props
     return (
-      <p
-        mix={css({
-          margin: '0 0 16px',
-          padding: '12px 16px',
-          border: '1px solid var(--danger)',
-          borderRadius: '8px',
-          color: 'var(--danger)',
-        })}
-      >
+      <p mix={css({ ...card({ padding: 'row', tone: 'danger' }), margin: '0 0 16px' })}>
         {error}
         {link && (
           <>

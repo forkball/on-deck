@@ -7,8 +7,9 @@ import type { LuckyState } from '../data/recommendations/lucky.ts'
 import { luckyRecommendationsHref, routes } from '../routes.ts'
 import { Page } from '../ui/components/page.tsx'
 import { ButtonLink, Link } from '../ui/shared/form-controls.tsx'
-import { LUCKY_CARD_BOX, LUCKY_PICK_LABEL, LuckyPickCard } from './lucky-pick-card.tsx'
+import { LUCKY_PICK_LABEL, LuckyPickCard } from './lucky-pick-card.tsx'
 import { FEED_LIST_ID, FeedList } from './activity-feed.tsx'
+import { card } from '../ui/shared/card.ts'
 
 export interface HomeDashboard {
   displayName: string
@@ -34,7 +35,7 @@ export interface HomePageProps {
 const HEADING = css({ margin: '0 0 12px', fontSize: '18px' })
 
 // The page's two ways in, styled as buttons the way the lucky-pick and sign-in
-// links are: DoodleCSS's border does the drawing. Each grows to fill its row,
+// links are: UIkit's button does the drawing. Each grows to fill its row,
 // so side by side they split the width and stacked on a phone they match.
 const CTA_BUTTON = css({
   flex: '1 1 auto',
@@ -62,9 +63,11 @@ function Empty(handle: Handle<{ children?: RemixNode }>) {
 // Opens the dedicated lucky-pick page rather than drawing on the spot — a
 // click here can't say who the pick is for, and that page still can.
 // Styled as a button the way the sign-in link is.
+// The same card() as the pick it stands in for, so the empty state doesn't
+// visibly step out of the filled one.
 function LuckyPickCta() {
   return () => (
-    <div mix={css({ ...LUCKY_CARD_BOX, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' })}>
+    <div mix={css({ ...card(), display: 'flex', flexDirection: 'column', alignItems: 'flex-start' })}>
       <p mix={css({ margin: 0 })}>
         <strong>Nothing drawn yet today.</strong>
       </p>

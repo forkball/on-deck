@@ -12,6 +12,7 @@ import {
   Select,
   TextInput,
 } from '../ui/shared/form-controls.tsx'
+import { card } from '../ui/shared/card.ts'
 
 export type { FriendOption }
 
@@ -199,9 +200,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               flexDirection: 'column',
               gap: '20px',
               width: '100%',
-              border: '1px solid var(--rule)',
-              borderRadius: '8px',
-              padding: '20px',
+              ...card({ padding: 'roomy' }),
             }),
             on('submit', () => {
               submitting = true

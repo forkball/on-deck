@@ -22,7 +22,7 @@ export type PageWidth = keyof typeof MAIN_STYLES
 export interface PageProps {
   children?: RemixNode
   // The page's <h1>. Left out by a page that places its heading inside its own
-  // layout (a poster beside the title); `.doodle main h1` in app.css still puts
+  // layout (a poster beside the title); `main h1` in app.css still puts
   // it at the same height as everyone else's.
   heading?: string
   // The browser tab's title, before the app name is appended. Defaults to the

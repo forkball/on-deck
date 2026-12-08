@@ -1,6 +1,7 @@
 // 4px spacing scale — keep every padding/gap value on this grid for a
-// consistent rhythm instead of one-off px numbers. Lives here rather than
-// app/ui because the browser bundle is limited to app/browser/**.
+// consistent rhythm instead of one-off px numbers. card() pads on it too. In
+// app/ui/shared because both sides use it: card() renders on the server, and
+// client entries import it directly.
 export const space = {
   1: '4px',
   2: '8px',

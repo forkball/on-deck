@@ -1,15 +1,11 @@
 import type { Handle, RemixNode } from 'remix/ui'
 import { css } from 'remix/ui'
+import { card } from './card.ts'
 
 // Same reason as field.tsx for living here: app/ui/shared is the part of app/ui
 // that client entries are allowed to import.
 
-const boxedBodyStyle = css({
-  border: '1px solid var(--rule)',
-  borderRadius: '8px',
-  padding: '16px',
-  marginTop: '12px',
-})
+const boxedBodyStyle = css({ ...card(), marginTop: '12px' })
 
 export interface CollapsibleProps {
   summary: RemixNode

@@ -7,20 +7,12 @@ import { mediaTypeUiFor } from '../mediaTypes.ts'
 import { routes } from '../routes.ts'
 import { withReturnTo } from '../ui/back-link.ts'
 import { Link } from '../ui/shared/form-controls.tsx'
+import { card } from '../ui/shared/card.ts'
 
 // What the day's pick is called, wherever it is named. Exported because the
 // home page heads its own column with it (see showLabel) and two copies of the
 // words would drift.
 export const LUCKY_PICK_LABEL = "Today's lucky pick"
-
-// The box the pick sits in, exported because the home page renders a call to
-// action in the same slot when nothing has been drawn — the two have to be the
-// same box, or the empty state visibly steps out of the filled one.
-export const LUCKY_CARD_BOX = {
-  border: '1px solid var(--rule)',
-  borderRadius: '8px',
-  padding: '16px',
-} as const
 
 // The day's pick as the landing page shows it. Lives beside home-page, its
 // only user.
@@ -45,7 +37,7 @@ export function LuckyPickCard(handle: Handle<LuckyPickCardProps>) {
     const pickHref = withReturnTo(routes.recommendations.show.href({ runId: String(pick.runId) }), returnTo)
 
     return (
-      <div mix={css({ ...LUCKY_CARD_BOX, display: 'flex', gap: '14px' })}>
+      <div mix={css({ ...card(), display: 'flex', gap: '14px' })}>
         {posterUrl ? (
           <Link variant="wrap" href={pickHref} mix={css({ flex: '0 0 auto' })}>
             <img

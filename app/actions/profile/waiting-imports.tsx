@@ -6,6 +6,7 @@ import { activeBatches } from '../../data/imports/batches.ts'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 export interface WaitingImport {
   href: string
@@ -37,11 +38,7 @@ export function WaitingImports(handle: Handle<{ imports: WaitingImport[] }>) {
         <p
           key={waiting.href}
           mix={css({
-            border: '1px solid var(--rule)',
-            borderLeft: '4px solid var(--accent)',
-            borderRadius: '8px',
-            background: 'var(--paper-tint)',
-            padding: '10px 14px',
+            ...card({ padding: 'row', tone: 'notice' }),
             margin: '0 0 16px',
             fontSize: '14px',
           })}

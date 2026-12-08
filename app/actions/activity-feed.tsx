@@ -71,7 +71,7 @@ function groupSummary(items: FeedItem[]): { who: string; what: string; when: str
 }
 
 const GROUP_STYLE = css({
-  // Flex for the same reason RunListItem is: it keeps DoodleCSS's list marker off.
+  // Flex for the same reason RunListItem is: it keeps the list marker off.
   display: 'flex',
   flexDirection: 'column',
   // Title at the left edge, the way the rows under it are; the date sits at

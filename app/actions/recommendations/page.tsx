@@ -20,6 +20,7 @@ import { RunList } from '../../ui/components/run-list.tsx'
 import type { UnconfirmedRunDetail } from '../../data/recommendations/unconfirmed.ts'
 import { MEDIA_TYPE_UI, mediaTypeUiFor, type ActiveMediaType } from '../../mediaTypes.ts'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 export interface RecommendationsPageProps {
   runs: RecommendationRunSummary[]
@@ -100,11 +101,7 @@ function UnconfirmedSection(handle: Handle<{ runs: UnconfirmedRunDetail[] }>) {
       </p>
       <ul mix={css({ listStyle: 'none', margin: 0, padding: 0 })}>
         {handle.props.runs.map((run) => (
-          // Block, not list-item, so Doodle's "* " marker isn't drawn — see run-list.tsx.
-          <li
-            key={run.id}
-            mix={css({ display: 'block', padding: '8px 0', borderBottom: '1px solid var(--rule-soft)' })}
-          >
+          <li key={run.id} mix={css({ padding: '8px 0', borderBottom: '1px solid var(--rule-soft)' })}>
             <Link href={routes.recommendations.unconfirmed.href({ unconfirmedId: String(run.id) })}>
               {run.isLucky ? '🎲 Lucky pick' : `${run.picks.length} ${mediaTypeUiFor(run.mediaType).plural}`}
             </Link>
@@ -129,9 +126,7 @@ function DuplicateNotice(handle: Handle<{ duplicate: NonNullable<Recommendations
     return (
       <div
         mix={css({
-          border: '1px solid var(--rule)',
-          borderRadius: '8px',
-          padding: '16px',
+          ...card(),
           marginBottom: '24px',
         })}
       >

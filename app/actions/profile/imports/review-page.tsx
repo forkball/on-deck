@@ -38,6 +38,7 @@ import {
   type ButtonVariant,
 } from '../../../ui/shared/form-controls.tsx'
 import { DiscardImport } from './discard-import.tsx'
+import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 
 export interface ImportReviewPageProps {
   displayName: string
@@ -112,11 +113,7 @@ function Flag(handle: Handle<{ title: string; count: number; children?: RemixNod
     return (
       <section
         mix={css({
-          border: '1px solid var(--rule)',
-          borderLeft: `4px solid var(--accent)`,
-          borderRadius: '8px',
-          background: 'var(--paper-tint)',
-          padding: '16px 18px',
+          ...card({ tone: 'notice' }),
           marginBottom: '18px',
         })}
       >
@@ -138,10 +135,7 @@ function Card(handle: Handle<{ children?: RemixNode; attention?: boolean; id?: s
         id={id}
         mix={css({
           scrollMarginTop: '12px',
-          border: `1px solid ${attention ? '#e3c9a3' : 'var(--rule)'}`,
-          borderRadius: '8px',
-          background: attention ? '#fdf6ec' : '#fffcf8',
-          padding: '11px 13px',
+          ...card({ padding: 'tight', tone: attention ? 'attention' : 'plain' }),
           marginBottom: '8px',
         })}
       >
@@ -235,7 +229,7 @@ function ConflictCard(handle: Handle<{ batchId: string; entry: ConflictEntry; pa
     const { batchId, entry, pastParticiple } = handle.props
     const highlight = (field: 'rating' | 'watched' | 'notes') =>
       entry.fields.includes(field)
-        ? css({ background: '#f2e4cb', borderRadius: '3px', padding: '0 3px' })
+        ? css({ background: 'var(--attention-mark)', borderRadius: '3px', padding: '0 3px' })
         : css({})
 
     const line = (label: string, values: LogValues) => (
@@ -554,8 +548,7 @@ function AnsweredList(
               const { row } = entry
               const dropped = row.state === 'skipped'
               return (
-                // A block, so DoodleCSS's "* " list marker doesn't show.
-                <li key={row.id} mix={css({ display: 'block', borderBottom: '1px solid var(--rule-soft)' })}>
+                <li key={row.id} mix={css({ borderBottom: '1px solid var(--rule-soft)' })}>
                   <details data-close-on-submit>
                     <summary
                       mix={css({
@@ -1134,15 +1127,8 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
 
             {/* An export is a snapshot; the feed keeps it current. Offered, not done for them. */}
             {offerFeed && (
-              <section
-                mix={css({
-                  border: '1px solid var(--rule)',
-                  borderRadius: '8px',
-                  padding: '16px 18px',
-                  marginTop: '24px',
-                })}
-              >
-                <h2 mix={css({ marginTop: 0, fontSize: '15px' })}>Keep it up to date?</h2>
+              <section mix={css({ ...card(), marginTop: '24px' })}>
+                <h2 mix={css(CARD_HEADING)}>Keep it up to date?</h2>
                 <p mix={css({ fontSize: '13px', color: 'var(--soft)', marginTop: 0 })}>
                   This file is a snapshot. Connect your diary and what you log on Letterboxd from here on
                   follows on its own.
@@ -1181,11 +1167,8 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
                 <p
                   mix={css({
                     fontSize: '13px',
-                    color: '#8a5a1e',
-                    background: '#fdf3e3',
-                    border: '1px solid #f0dcbb',
-                    borderRadius: '4px',
-                    padding: '10px 12px',
+                    ...card({ padding: 'tight', tone: 'attention' }),
+                    color: 'var(--attention-ink)',
                     margin: '0 0 16px',
                   })}
                 >

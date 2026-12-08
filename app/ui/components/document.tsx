@@ -1,5 +1,4 @@
 import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
 
 import { assetServer } from '../../assets.ts'
 
@@ -14,6 +13,9 @@ export interface DocumentProps {
 const APP_NAME = readAppDisplayName('On%20Deck')
 
 const ENTRY = 'app/browser/entry.ts'
+
+const UIKIT_HREF = '/vendor/uikit/uikit.min.css'
+const UIKIT_LAYER = `@layer uikit, rmx; @import url(${UIKIT_HREF}) layer(uikit);`
 
 // The entry's URL, and every module it imports, so the browser can fetch the
 // whole graph at once rather than discovering it an import at a time.
@@ -39,17 +41,24 @@ export function Document(handle: Handle<DocumentProps>) {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
           <title>{title ? `${title} | ${APP_NAME}` : APP_NAME}</title>
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
-          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Short+Stack&display=swap" />
-          <link rel="stylesheet" href="/vendor/doodle/doodle.css" />
+          {/* UIkit goes in a cascade layer ranked below `rmx`, the layer every
+              css() rule is written into, so a call site's layout beats UIkit's
+              element defaults (its heading and paragraph margins, list padding)
+              rather than losing to them at any specificity. app.css stays
+              unlayered, above both. A layer ranks by where it is first named,
+              which is why this comes before any stylesheet or streamed rule. */}
+          {/* The preload starts the fetch at once: the preload scanner doesn't
+              see an @import inside a <style>, so without it the request waits
+              for the parser to reach this block. */}
+          <link rel="preload" as="style" href={UIKIT_HREF} />
+          <style innerHTML={UIKIT_LAYER} />
           <link rel="stylesheet" href="/app.css" />
           {entryPreloads.map((href) => (
             <link key={href} rel="modulepreload" href={href} />
           ))}
           {head}
         </head>
-        <body class="doodle" mix={css({ margin: 0, fontFamily: "'Short Stack', cursive" })}>
+        <body>
           {children}
           <script type="module" src={entryHref}></script>
         </body>

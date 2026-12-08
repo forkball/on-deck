@@ -2,6 +2,7 @@ import { clientEntry, css, on } from 'remix/ui'
 
 import { FriendPicker, type FriendOption } from './friend-picker.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'
+import { card } from '../ui/shared/card.ts'
 
 // Tells the shared `lucky` action which page a submission came from, so a
 // failure re-renders that page rather than the general recommendations one.
@@ -49,9 +50,7 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
             flexDirection: 'column',
             gap: '20px',
             width: '100%',
-            border: '1px solid var(--rule)',
-            borderRadius: '8px',
-            padding: '20px',
+            ...card({ padding: 'roomy' }),
           }),
           on('submit', () => {
             submitting = true

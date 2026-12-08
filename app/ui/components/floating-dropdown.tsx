@@ -14,7 +14,7 @@ export function FloatingDropdown(
     // 240px panel opens off the side of the page.
     align?: 'left' | 'right'
     // A trigger that sits beside a heading rather than in a row of buttons:
-    // the same sketched border, drawn at half the width.
+    // a smaller button.
     compact?: boolean
     // Drawn in place of the label, which becomes the trigger's accessible name
     // and tooltip — for a row too narrow to spare the words.
@@ -29,8 +29,7 @@ export function FloatingDropdown(
       // once it has saved (browser/shared/submit-in-place.ts).
       <details mix={css({ position: 'relative', display: 'inline-block' })} data-close-on-submit>
         <summary
-          // `icon` and `compact` are sized in app.css: `.doodle-border` is
-          // unlayered, so a css() mix can't set its border width.
+          // `icon` and `compact` are sized in app.css, beside the button look.
           class={buttonFrameClass('default', icon ? 'icon' : compact ? 'compact' : undefined)}
           aria-label={icon ? triggerLabel : undefined}
           title={icon ? triggerLabel : undefined}

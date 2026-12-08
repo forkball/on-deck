@@ -9,21 +9,20 @@ import type { Handle, Props, RemixNode } from 'remix/ui'
 // Rendered on both sides — the generate and search forms are client entries —
 // so this lives in app/ui/shared and imports nothing but remix/ui.
 //
-// The look itself is in public/app.css, not here: DoodleCSS styles these
-// elements from outside any @layer, and a css() rule is layered, so it would
-// lose to Doodle at any specificity. What these components own is which of
+// The look is UIkit's (public/vendor/uikit), through the `uk-` classes the
+// variants below map to, with the app's own colours and the variants UIkit has
+// no component for in public/app.css. What these components own is which of
 // those rules applies — the variant names, and the classes they map to.
 //
 // Each forwards every native attribute it is given, `mix` included, so a call
 // site's layout styles and event handlers reach the element unchanged.
 
 export type ButtonVariant =
-  // The hand-drawn frame. The default; `secondary` is what app.css turns
-  // blue on hover, so a new variant never picks that up by accident.
+  // UIkit's outlined button. The default.
   | 'default'
-  // Dark frame at rest: the one action a form exists for.
+  // Filled with the accent: the one action a form exists for.
   | 'primary'
-  // Destructive (delete log). Red text in the default frame.
+  // Destructive (delete log). UIkit's red button.
   | 'danger'
   // Reads as an underlined sentence rather than a control.
   | 'link'
@@ -32,8 +31,8 @@ export type ButtonVariant =
   // A submit drawn as a checkbox, with `ticked` for its state. Its box is a
   // `.checkline-box` span among the children; `radio` on that span for a radio.
   | 'checkline'
-  // A full-width row in a menu or a list of results: a FloatingDropdown, the
-  // profile menu, search suggestions. Borderless, left-aligned, tinted on hover.
+  // A full-width row in a menu or a list of results: the where-to-watch
+  // country picker, search suggestions. Borderless, left-aligned, tinted on hover.
   | 'menu-choice'
   // A button in a menu of links, drawn as one of them: the profile menu's Log out,
   // which has to POST but sits under Media, People, Settings. The links take the
@@ -44,9 +43,9 @@ export type ButtonVariant =
   | 'plain'
 
 const VARIANT_CLASS: Record<ButtonVariant, string | undefined> = {
-  default: 'secondary',
-  primary: 'primary',
-  danger: 'danger',
+  default: 'uk-button uk-button-default',
+  primary: 'uk-button uk-button-primary',
+  danger: 'uk-button uk-button-danger',
   link: 'linkish',
   bare: 'bare',
   checkline: 'checkline',
@@ -84,11 +83,11 @@ export function Button(handle: Handle<ButtonProps>) {
 
 // The button frame for an element that has to be something other than a
 // <button> — a modal trigger is a <span> inside its <label>, a dropdown's
-// trigger is a <summary>. ButtonLink below is the <a> case. `.doodle-border`
-// is what app.css draws the frame on for those, and keeps every rule a real
-// button gets, hover and focus included.
+// trigger is a <summary>. ButtonLink below is the <a> case. UIkit's button
+// classes style any element, so these get every rule a real button gets,
+// hover and focus included.
 export function buttonFrameClass(variant: 'default' | 'primary' = 'default', extra?: string): string {
-  return joinClasses('doodle-border', variant === 'primary' && 'primary', extra)!
+  return joinClasses(VARIANT_CLASS[variant], extra)!
 }
 
 // A link that looks like a button: navigation, styled as an action.
@@ -100,7 +99,7 @@ export function ButtonLink(handle: Handle<Props<'a'>>) {
 }
 
 export type LinkVariant =
-  // A link in running text: the accent, bold. The default; no class.
+  // A link in running text, in the accent. The default; no class.
   | 'default'
   // The default at a smaller size, for a link that sits beside a heading as
   // its secondary action.
@@ -138,11 +137,9 @@ type LinkProps = Props<'a'> & {
   tapArea?: boolean
 }
 
-// Every link in the app. Their look lives in public/app.css, for the reason
-// the buttons' does: DoodleCSS's `.doodle a { color; font-weight: bold }` is
-// unlayered, so a css() colour or weight at the call site is dropped without a
-// word — which is how links ended up carrying `fontWeight: 700` that did
-// nothing. A call site's `mix` is for layout.
+// Every link in the app. Their look lives in public/app.css, which is
+// unlayered and so outranks a css() colour or weight at the call site: a
+// call site's `mix` is for layout.
 export function Link(handle: Handle<LinkProps>) {
   return () => {
     const { variant = 'default', external, tapArea, class: className, ...rest } = handle.props
@@ -160,8 +157,8 @@ type ToggleLabelProps = Props<'label'> & {
   // The id of the invisible checkbox this opens or closes.
   for: string
   // `link`: the small underlined sentence, like Button's `link`. `button` and
-  // `primary`: drawn as that button, on a span, since DoodleCSS pads a <label>
-  // and the frame has to sit on the element without the padding. `plain`: no
+  // `primary`: drawn as that button, on a span inside the label, so the label
+  // stays a bare click target around it. `plain`: no
   // look of its own, for a toggle whose content is the look (the review drawer).
   variant?: 'link' | 'button' | 'primary' | 'plain'
   // The invisible touch target app.css draws around small controls on a phone.
@@ -180,10 +177,7 @@ export function ToggleLabel(handle: Handle<ToggleLabelProps>) {
     const { variant = 'plain', tapArea, icon, children, class: className, ...rest } = handle.props
     if (variant === 'button' || variant === 'primary') {
       return (
-        <label
-          {...rest}
-          class={joinClasses('modal-trigger', 'toggle-label', tapArea && 'tap-area', className)}
-        >
+        <label {...rest} class={joinClasses('toggle-label', tapArea && 'tap-area', className)}>
           <span
             class={buttonFrameClass(variant === 'primary' ? 'primary' : 'default', icon ? 'icon' : undefined)}
           >
@@ -215,8 +209,12 @@ type TextInputProps = InputAttributes & {
 
 export function TextInput(handle: Handle<TextInputProps>) {
   return () => {
-    const { type, ...rest } = handle.props
-    return <input {...({ ...rest, type: type ?? 'text' } as Props<'input'>)} />
+    const { type, class: className, ...rest } = handle.props
+    return (
+      <input
+        {...({ ...rest, type: type ?? 'text', class: joinClasses('uk-input', className) } as Props<'input'>)}
+      />
+    )
   }
 }
 
@@ -226,11 +224,17 @@ export function TextInput(handle: Handle<TextInputProps>) {
 // prop here, since half the selects build their options from a table and the
 // other half write them out.
 export function Select(handle: Handle<Props<'select'>>) {
-  return () => <select {...handle.props} />
+  return () => {
+    const { class: className, ...rest } = handle.props
+    return <select {...rest} class={joinClasses('uk-select', className)} />
+  }
 }
 
 export function Textarea(handle: Handle<Props<'textarea'>>) {
-  return () => <textarea {...handle.props} />
+  return () => {
+    const { class: className, ...rest } = handle.props
+    return <textarea {...rest} class={joinClasses('uk-textarea', className)} />
+  }
 }
 
 // A checkbox or radio with its label, and optionally a line under it. There is
@@ -244,8 +248,7 @@ export function Textarea(handle: Handle<Props<'textarea'>>) {
 // readable when the option is disabled and the label fades — it is often the
 // line saying why. Every other attribute reaches the <input>, `mix` included.
 //
-// The layout is in app.css (`.choice`): DoodleCSS sets `.doodle label {
-// display: inline-block; padding }` unlayered, which no css() rule can beat.
+// The layout is in app.css (`.choice`), beside the rest of the controls' look.
 // `hidden` goes on the wrapper, which nothing sets a display on, so the
 // browser's own [hidden] rule holds: the friend picker hides an option a
 // search filters out without unmounting it, keeping its ticked state.
@@ -257,12 +260,12 @@ type ChoiceOptionProps = InputAttributes & {
 // The markup both share, called rather than rendered: one component per option,
 // which the friend picker re-renders a whole list of on every keystroke.
 function renderChoice(type: 'checkbox' | 'radio', props: ChoiceOptionProps): RemixNode {
-  const { children, hint, hidden, ...input } = props
+  const { children, hint, hidden, class: className, ...input } = props
   return (
     <div class="choice" hidden={hidden}>
       <label class="choice-label">
-        <input {...({ ...input, type } as Props<'input'>)} />
-        <span class="choice-text">{children}</span>
+        <input {...({ ...input, type, class: joinClasses(`uk-${type}`, className) } as Props<'input'>)} />
+        <span>{children}</span>
       </label>
       {hint != null && hint !== false && <div class="choice-hint">{hint}</div>}
     </div>
@@ -297,7 +300,7 @@ export function ChoiceGroup(handle: Handle<ChoiceGroupProps>) {
   return () => {
     const { legend, legendSize = 'section', layout = 'column', hint, children, mix } = handle.props
     return (
-      <fieldset class="choice-group" mix={mix}>
+      <fieldset class="uk-fieldset" mix={mix}>
         <legend class={`choice-legend ${legendSize}`}>{legend}</legend>
         <div class={`choice-options ${layout}`}>{children}</div>
         {hint != null && hint !== false && <div class="choice-group-hint">{hint}</div>}

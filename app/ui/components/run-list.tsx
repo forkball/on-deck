@@ -6,6 +6,7 @@ import type { RecommendationRunSummary } from '../../data/recommendations/runs.t
 import { routes } from '../../routes.ts'
 import { withReturnTo } from '../back-link.ts'
 import { Link } from '../shared/form-controls.tsx'
+import { card } from '../shared/card.ts'
 
 // 'list' is a full-width row, everything on one line, the way the
 // recommendations index has always shown a run. 'feed' is the home page's
@@ -42,19 +43,15 @@ export function RunListItem(handle: Handle<RunListItemProps>) {
     return (
       <li
         mix={css({
-          // Flex either way, and not only for the layout: DoodleCSS puts a "* "
-          // marker on `.doodle ul li` at a specificity nothing here can beat,
-          // and a list item that isn't display: list-item has nowhere to put one.
+          // Flex either way, which also drops the list item's marker.
           display: 'flex',
-          border: '1px solid var(--rule)',
-          borderRadius: '8px',
+          ...card({ padding: feed ? 'tight' : 'row' }),
           ...(feed
-            ? { flexDirection: 'column', padding: '10px 12px' }
+            ? { flexDirection: 'column' }
             : {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 gap: '12px',
-                padding: '12px 16px',
               }),
         })}
       >

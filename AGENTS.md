@@ -220,6 +220,21 @@ does nothing on its own.
 ## Build-Out Notes
 
 - Prefer putting code in the narrowest owner before introducing shared modules.
+- Duplication becomes a component or a function, not a copy. The second time
+  something would be written out — markup, a look, a lookup table, a helper —
+  extract it and have both places use it: a component if it renders, a
+  function if it computes something or returns styles (`card()`). Search for
+  it before writing it: most of what a page needs is already one of
+  `Page`, the form controls, `card()`, the `MEDIA_TYPE_UI` table or a module
+  under `app/data`. A near-copy that differs in one detail is still a copy;
+  give the shared piece an option for the difference rather than a second
+  version beside it. It goes in the narrowest owner every user can reach —
+  beside them when they are in one route area, `app/ui/components` when
+  several are, `app/ui/shared` when a client entry needs it too — in a
+  module named for what it holds, per the next point. When a change touches
+  a copy that already exists, fold it into the shared piece in the same
+  change rather than editing both. The same frame retyped thirty times and
+  three copies of one noun table are what this rule is for.
 - Avoid generic dumping-ground directories like `app/lib/`, `app/utils/` or
   `app/components/`. Name a directory for what is in it; if you can't, the
   grouping is probably wrong.
@@ -249,17 +264,36 @@ does nothing on its own.
   only as `CheckboxOption`/`RadioOption` — the control with its label and an
   optional `hint` under it — inside a `ChoiceGroup` (`<fieldset>` + `<legend>`)
   when several answer one question; there is no bare `Checkbox` to lay a label
-  beside by hand. Their look is in `public/app.css`, because DoodleCSS is unlayered and
-  a `css()` rule can't beat it. `test/form-controls.test.tsx` fails on a raw
+  beside by hand. They render UIkit's classes (`uk-button`, `uk-input`, …), and
+  the app's colours and the variants UIkit has none for are in `public/app.css`.
+  `test/form-controls.test.tsx` fails on a raw
   `<button>`, `<input>`, `<select>`, `<textarea>`, `<a>` or `<label>` anywhere
   else; hidden inputs, the invisible toggles CSS reads (tabs, modal, carousel)
   and the components that own a `<label>` of their own are listed there
   with the reason. A call site's `mix` is for layout; a different look is a new
-  variant — a `css()` look rule loses to Doodle's unlayered one and does nothing.
+  variant — app.css is unlayered, so it beats a call site's `css()` look rule.
+- UIkit (`public/vendor/uikit`, CSS only, no JS) is imported into the `uikit`
+  cascade layer in `document.tsx`, ranked below `rmx`, the layer `css()` writes
+  into: weakest to strongest, it is UIkit, then `css()`, then `app.css`. So a
+  call site's margin beats UIkit's heading and paragraph margins. Avoid UIkit
+  classes that use `!important` (`uk-link-reset`, the `uk-margin-*` and
+  `uk-text-*` utilities): an important declaration in a lower layer beats
+  every later one. To upgrade UIkit, replace `uikit.min.css` from the npm
+  package's `dist/css`.
+- Every boxed surface — a panel, a row in a list, a notice — takes its frame
+  from `card()` in `app/ui/shared/card.ts`, spread into the call site's own
+  `css()` beside its layout: `css({ ...card({ padding: 'row' }), display:
+  'flex' })`. Padding is steps of the spacing scale (`panel`, `row`, `tight`,
+  `roomy`; `space` in `app/ui/shared/spacing.ts`), `tone` is what the card is
+  saying (`notice`, `attention`, `danger`) and `edge` is a left stripe in a
+  media type's hue. A heading inside a card is `CARD_HEADING`; a page's
+  section headings are plain `<h2>`s at UIkit's size. The same border
+  and corner had been retyped some thirty times, each with its own padding.
+  Chips, pills and poster placeholders are not cards.
 - Colours come from the custom properties at the top of `public/app.css`
   (`var(--muted)`, `var(--rule)`, `var(--accent)`…), not hex literals at call
-  sites. That is how ~50 copies of `#888`, which fails contrast on the cream
-  paper, had accumulated. A media type's colour is `MEDIA_TYPE_UI[type].hue`, for marking a card or
+  sites. That is how ~50 copies of `#888`, which fails contrast on the paper,
+  had accumulated. A media type's colour is `MEDIA_TYPE_UI[type].hue`, for marking a card or
   the `MediaTypeTag`; tabs stay one colour. The four are a shared placeholder
   in `app.css` until real ones are chosen.
 - Tests live in `test/`, usually one file per module under test

@@ -10,11 +10,16 @@ const BELL_SIZE = 20
 
 function BellIcon() {
   return () => (
-    <svg viewBox="0 0 24 24" width={BELL_SIZE} height={BELL_SIZE} mix={css({ display: 'block' })}>
+    <svg
+      viewBox="0 0 24 24"
+      width={BELL_SIZE}
+      height={BELL_SIZE}
+      mix={css({ display: 'block', color: 'var(--text)' })}
+    >
       <path
         d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"
         fill="none"
-        stroke="#3c3c3c"
+        stroke="currentColor"
         stroke-width="1.6"
         stroke-linecap="round"
         stroke-linejoin="round"
@@ -22,7 +27,7 @@ function BellIcon() {
       <path
         d="M13.73 21a2 2 0 0 1-3.46 0"
         fill="none"
-        stroke="#3c3c3c"
+        stroke="currentColor"
         stroke-width="1.6"
         stroke-linecap="round"
         stroke-linejoin="round"
@@ -99,7 +104,7 @@ export const NotificationBell = clientEntry<NotificationBellProps>(
                 padding: '1px 4px',
                 borderRadius: '999px',
                 backgroundColor: 'var(--danger)',
-                color: '#fff',
+                color: 'var(--paper)',
                 fontSize: '10px',
                 fontWeight: 700,
                 lineHeight: '13px',

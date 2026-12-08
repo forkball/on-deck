@@ -15,16 +15,12 @@ import { StatusSelect } from './status-select.tsx'
 import { Field } from '../shared/field.tsx'
 import { Button, Link } from '../shared/form-controls.tsx'
 import { withReturnTo } from '../back-link.ts'
+import { card } from '../shared/card.ts'
 
 // The frame every card in a result list shares, marked down its left edge in the
 // media type's colour.
 function cardFrame(hue: string) {
-  return css({
-    border: '1px solid var(--rule)',
-    borderLeft: `4px solid ${hue}`,
-    borderRadius: '8px',
-    padding: '16px',
-  })
+  return css(card({ edge: hue }))
 }
 
 const COVER_WIDTH = '60px'

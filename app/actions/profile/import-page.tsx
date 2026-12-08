@@ -8,6 +8,7 @@ import { Page } from '../../ui/components/page.tsx'
 import { ButtonLink, Link } from '../../ui/shared/form-controls.tsx'
 import { PROFILE_TABS } from './edit/page.tsx'
 import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
+import { card, CARD_HEADING } from '../../ui/shared/card.ts'
 
 // Whether the source behind a medium is already wired up. Two of the three
 // importers sit behind a connection, and which door to offer depends on it.
@@ -27,12 +28,7 @@ export interface ImportHubProps {
 
 const CONNECTIONS_HREF = routes.profile.edit.index.href(null, { tab: PROFILE_TABS.connections })
 
-const CARD = css({
-  border: '1px solid var(--rule)',
-  borderRadius: '8px',
-  padding: '16px 18px',
-  marginBottom: '16px',
-})
+const CARD = css({ ...card(), marginBottom: '16px' })
 
 const NOTE = css({ margin: '8px 0 0', fontSize: '13px', color: 'var(--soft)' })
 
@@ -50,7 +46,7 @@ function SourceCard(
     return (
       <section mix={CARD}>
         <MediaTypeTag type={type} />
-        <h2 mix={css({ margin: '4px 0 0', fontSize: '17px' })}>{name}</h2>
+        <h2 mix={css({ ...CARD_HEADING, margin: '4px 0 0' })}>{name}</h2>
         {children}
         <div
           mix={css({

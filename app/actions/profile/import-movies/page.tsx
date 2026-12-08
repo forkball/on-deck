@@ -5,6 +5,7 @@ import { routes } from '../../../routes.ts'
 import { LetterboxdImportForm } from '../../../browser/letterboxd-import-form.tsx'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
+import { card } from '../../../ui/shared/card.ts'
 
 export interface LetterboxdImportPageProps {
   displayName: string
@@ -36,11 +37,7 @@ export function LetterboxdImportPage(handle: Handle<LetterboxdImportPageProps>) 
         {pendingHref && (
           <div
             mix={css({
-              border: '1px solid var(--rule)',
-              borderLeft: '4px solid var(--accent)',
-              borderRadius: '8px',
-              background: 'var(--paper-tint)',
-              padding: '12px 14px',
+              ...card({ padding: 'row', tone: 'notice' }),
               marginBottom: '18px',
               fontSize: '14px',
             })}

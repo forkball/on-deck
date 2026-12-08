@@ -41,8 +41,6 @@ export function Toast(handle: Handle<{ message: string; variant?: ToastVariant }
             maxWidth: '480px',
             padding: '10px 16px',
             borderRadius: '8px',
-            // Matches the page rather than sitting on it as a white card —
-            // see doodle.css, which paints the body #FDF7F1.
             backgroundColor: 'var(--paper)',
             border: `1px solid ${isError ? 'var(--danger)' : 'var(--success)'}`,
             color: isError ? 'var(--danger)' : 'var(--success)',

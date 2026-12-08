@@ -4,6 +4,7 @@ import { css } from 'remix/ui'
 import { ImportProgress } from '../../../browser/import-progress.tsx'
 import { Page } from '../../../ui/components/page.tsx'
 import { DiscardImport } from './discard-import.tsx'
+import { card } from '../../../ui/shared/card.ts'
 
 export interface ImportMatchingPageProps {
   displayName: string
@@ -54,7 +55,11 @@ export function ImportMatchingPage(handle: Handle<ImportMatchingPageProps>) {
             >
               <div
                 id="import-progress-bar"
-                mix={css({ height: '100%', background: '#cfe3d0', borderRight: '1px solid #9dbfa1' })}
+                mix={css({
+                  height: '100%',
+                  background: 'var(--success-fill)',
+                  borderRight: '1px solid var(--success-rule)',
+                })}
                 style={`width: ${percent}%`}
               />
             </div>
@@ -67,9 +72,7 @@ export function ImportMatchingPage(handle: Handle<ImportMatchingPageProps>) {
 
             <div
               mix={css({
-                border: '1px solid var(--rule)',
-                borderRadius: '8px',
-                padding: '10px 14px',
+                ...card({ padding: 'row' }),
                 fontSize: '14px',
                 color: 'var(--soft)',
               })}

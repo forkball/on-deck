@@ -1,4 +1,5 @@
 import { createMiddleware } from 'remix/router'
+import { compression } from 'remix/middleware/compression'
 import { staticFiles } from 'remix/middleware/static'
 import { formData } from 'remix/middleware/form-data'
 import { methodOverride } from 'remix/middleware/method-override'
@@ -16,6 +17,9 @@ import { sessionCookie, sessionStorage } from './session.ts'
 // and the controllers import context.ts, so typing the context off router.ts
 // would be a cycle.
 export const appMiddleware = createMiddleware(
+  // First, so it wraps everything after it: pages, and the static files —
+  // UIkit's stylesheet is ~280KB raw and ~31KB compressed.
+  compression(),
   staticFiles('./public', { index: false }),
   accessLog(),
   inPlace(),

@@ -10,6 +10,7 @@ import { routes } from '../../routes.ts'
 import { PlatformList } from './platform-list.tsx'
 import { DislikedDisplay, StarRatingDisplay } from './star-rating.tsx'
 import { Link } from '../shared/form-controls.tsx'
+import { card } from '../shared/card.ts'
 
 export interface WatchedListItemProps {
   interaction: UserMediaInteraction
@@ -44,10 +45,10 @@ export function WatchedListItem(handle: Handle<WatchedListItemProps>) {
         mix={css({
           display: 'flex',
           gap: '12px',
-          border: '1px solid var(--rule)',
-          borderLeft: `4px solid ${item ? mediaTypeUiFor(item.type as MediaType).hue : 'var(--rule)'}`,
-          borderRadius: '8px',
-          padding: '12px 16px',
+          ...card({
+            padding: 'row',
+            edge: item ? mediaTypeUiFor(item.type as MediaType).hue : 'var(--rule)',
+          }),
         })}
       >
         {posterUrl ? (

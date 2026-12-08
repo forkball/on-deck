@@ -33,9 +33,6 @@ function clampStyle(id: string, maxLines: number): CSSStyle {
       overflow: 'hidden',
       margin: 0,
     },
-    // On wrapper <span>s, not the <label>s: DoodleCSS sets `.doodle label`
-    // display unlayered, so `display: none` on a label is ignored and both
-    // toggles render at once.
     '& .toggle': { display: 'block', marginTop: '6px' },
     '& .less': { display: 'none' },
   }
