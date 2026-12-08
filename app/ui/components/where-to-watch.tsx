@@ -11,6 +11,7 @@ import {
 import { routes } from '../../routes.ts'
 import { FloatingDropdown } from './floating-dropdown.tsx'
 import { Button, Link } from '../shared/form-controls.tsx'
+import { card, cardHeading } from '../shared/card.ts'
 
 export interface WhereToWatchProps {
   // What the JustWatch link searches for.
@@ -42,13 +43,7 @@ export function WhereToWatch(handle: Handle<WhereToWatchProps>) {
     return (
       // Boxed like the log box on the same page: a panel of its own, since it is
       // about where to get the title rather than about the title.
-      <section
-        mix={css({
-          border: '1px solid var(--rule)',
-          borderRadius: '8px',
-          padding: '12px 16px 16px',
-        })}
-      >
+      <section mix={css(card())}>
         {/* The country sits with the heading it qualifies, and is changed
             from there — rather than as a line of its own between the logos
             and the link, where it read as a third thing to click. */}
@@ -61,7 +56,7 @@ export function WhereToWatch(handle: Handle<WhereToWatchProps>) {
             margin: '0 0 8px',
           })}
         >
-          <h2 mix={css({ fontSize: '16px', margin: 0 })}>Where to watch</h2>
+          <h2 mix={css({ ...cardHeading(), margin: 0 })}>Where to watch</h2>
           <div mix={css({ fontSize: '13px' })}>
             <FloatingDropdown triggerLabel={`${country} ▾`} align="right" compact>
               {/* One form, one submit button per country: a click is the

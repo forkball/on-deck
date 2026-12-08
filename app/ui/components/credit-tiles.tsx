@@ -11,6 +11,7 @@ import { routes } from '../../routes.ts'
 import { Modal } from './modal.tsx'
 import { Field } from '../shared/field.tsx'
 import { Button, ChoiceGroup, RadioOption, Select, ToggleLabel } from '../shared/form-controls.tsx'
+import { card } from '../shared/card.ts'
 
 export interface Credit {
   title: TitleDefinition
@@ -44,9 +45,7 @@ const listStyle = css({
 })
 
 const tileStyle = css({
-  border: '1px solid var(--rule)',
-  borderRadius: '8px',
-  padding: '10px 12px',
+  ...card({ padding: 'tight' }),
   display: 'flex',
   flexDirection: 'column',
   gap: '6px',

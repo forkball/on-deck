@@ -6,6 +6,7 @@ import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { ModelProvided } from './model-provided.tsx'
 import type { UnmatchedPick } from '../../data/recommendations/unmatched.ts'
 import { Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 const REASON_NOTE =
   'Written by the model from the taste profile this run was built on. The catalog has no entry we could match, so nothing has checked it.'
@@ -24,7 +25,7 @@ export function UnconfirmedPick(handle: Handle<{ pick: UnmatchedPick; mediaType:
     const ui = mediaTypeUiFor(mediaType)
 
     return (
-      <div mix={css({ border: '1px solid var(--rule)', borderRadius: '8px', padding: '16px' })}>
+      <div mix={css(card())}>
         <span mix={css({ fontWeight: 700 })}>{pick.title}</span>
         {pick.year ? ` (${pick.year})` : ''}
         {pick.creator && <span mix={css({ color: 'var(--soft)' })}> — {pick.creator}</span>}

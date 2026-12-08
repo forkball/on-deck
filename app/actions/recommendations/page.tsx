@@ -20,6 +20,7 @@ import { RunList } from '../../ui/components/run-list.tsx'
 import type { UnconfirmedRunDetail } from '../../data/recommendations/unconfirmed.ts'
 import { MEDIA_TYPE_UI, mediaTypeUiFor, type ActiveMediaType } from '../../mediaTypes.ts'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 export interface RecommendationsPageProps {
   runs: RecommendationRunSummary[]
@@ -129,9 +130,7 @@ function DuplicateNotice(handle: Handle<{ duplicate: NonNullable<Recommendations
     return (
       <div
         mix={css({
-          border: '1px solid var(--rule)',
-          borderRadius: '8px',
-          padding: '16px',
+          ...card(),
           marginBottom: '24px',
         })}
       >

@@ -17,6 +17,7 @@ import { MediaTabs } from '../../ui/components/media-tabs.tsx'
 import { WatchedListItem } from '../../ui/components/watched-list-item.tsx'
 import { withReturnTo } from '../../ui/back-link.ts'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 type MediaLog = Awaited<ReturnType<typeof listUserMediaLog>>
 
@@ -53,14 +54,7 @@ function TasteProfileSummary(handle: Handle<{ label: string; summary: string }>)
           <h2 mix={css({ margin: 0 })}>{label}</h2>
           <DisclosureChevron />
         </summary>
-        <div
-          mix={css({
-            border: '1px solid var(--rule)',
-            borderRadius: '8px',
-            padding: '16px',
-            marginTop: '12px',
-          })}
-        >
+        <div mix={css({ ...card(), marginTop: '12px' })}>
           {summary ? (
             <p mix={css({ margin: 0 })}>{summary}</p>
           ) : (

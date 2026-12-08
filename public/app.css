@@ -40,6 +40,21 @@
   --marquee-soft: #f3d27a;
   --danger: #b91c1c;
   --success: #15803d;
+  /* Fills behind a "done" state: an unread notification's wash, the import
+     progress bar and the line at its leading edge. */
+  --success-tint: #f1f7f3;
+  --success-fill: #cfe3d0;
+  --success-rule: #9dbfa1;
+  /* "Look at this one": an import row that needs an answer, the fields two
+     logs disagree on, a warning about what a file holds. Amber, kept apart
+     from --danger, which means something went wrong. --attention-ink is the
+     text colour on --attention-tint (5.5:1). */
+  --attention-rule: #e3c9a3;
+  --attention-tint: #fdf6ec;
+  --attention-mark: #f2e4cb;
+  --attention-ink: #8a5a1e;
+  /* A filled rating star. A fill only, never text. */
+  --star: #f5b301;
   /* Media-type colours are not chosen yet. Each type has its own token, so
      cards and the type tag are already marked by type and get their colour
      here in one place; until then all four share this neutral placeholder.

@@ -7,6 +7,7 @@ import { routes } from '../../routes.ts'
 import { ExpandableText } from '../../ui/components/expandable-text.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { Link } from '../../ui/shared/form-controls.tsx'
+import { card } from '../../ui/shared/card.ts'
 
 export interface NotificationsPageProps {
   notifications: NotificationSummary[]
@@ -99,10 +100,8 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
                     // credit list opens out underneath it.
                     alignItems: 'flex-start',
                     gap: '12px',
-                    border: '1px solid var(--rule)',
-                    borderRadius: '8px',
-                    padding: '12px 16px',
-                    backgroundColor: notification.read ? 'transparent' : 'rgba(21, 128, 61, 0.06)',
+                    ...card({ padding: 'row' }),
+                    backgroundColor: notification.read ? 'transparent' : 'var(--success-tint)',
                   })}
                 >
                   {/*

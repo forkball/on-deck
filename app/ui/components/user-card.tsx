@@ -7,6 +7,7 @@ import { displayLabel } from '../../data/users.ts'
 import { routes } from '../../routes.ts'
 import { Button, Link } from '../shared/form-controls.tsx'
 import { UserTitle } from './user-title.tsx'
+import { card } from '../shared/card.ts'
 
 // Framed like a media search result (media-item-card.tsx) — the same padding,
 // the coloured left edge and the action pinned to the top — so People reads as
@@ -16,10 +17,7 @@ const cardStyle = css({
   justifyContent: 'space-between',
   alignItems: 'flex-start',
   gap: '12px',
-  border: '1px solid var(--rule)',
-  borderLeft: '4px solid var(--accent)',
-  borderRadius: '8px',
-  padding: '16px',
+  ...card({ edge: 'var(--accent)' }),
 })
 
 // One person in a list of people: People search and the four follow lists.

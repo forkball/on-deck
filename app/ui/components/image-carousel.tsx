@@ -97,7 +97,7 @@ const arrowStyle = css({
   textAlign: 'center',
   borderRadius: '999px',
   border: '1px solid var(--text)',
-  background: 'rgba(253, 247, 241, 0.9)',
+  background: 'color-mix(in srgb, var(--paper) 90%, transparent)',
   cursor: 'pointer',
   userSelect: 'none',
   pointerEvents: 'auto',

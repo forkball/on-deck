@@ -252,6 +252,15 @@ does nothing on its own.
   `uk-text-*` utilities): an important declaration in a lower layer beats
   every later one. To upgrade UIkit, replace `uikit.min.css` from the npm
   package's `dist/css`.
+- Every boxed surface — a panel, a row in a list, a notice — takes its frame
+  from `card()` in `app/ui/shared/card.ts`, spread into the call site's own
+  `css()` beside its layout: `css({ ...card({ padding: 'row' }), display:
+  'flex' })`. Padding is a small scale (`panel`, `row`, `tight`, `roomy`), a
+  left stripe is `edge` (a media type's hue, or the accent on a notice) and
+  `tint` is a notice's paper. A heading inside a card is `cardHeading()`; a
+  page's section headings are plain `<h2>`s at UIkit's size. The same border
+  and corner had been retyped some thirty times, each with its own padding.
+  Chips, pills and poster placeholders are not cards.
 - Colours come from the custom properties at the top of `public/app.css`
   (`var(--muted)`, `var(--rule)`, `var(--accent)`…), not hex literals at call
   sites. That is how ~50 copies of `#888`, which fails contrast on the paper,

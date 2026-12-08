@@ -12,14 +12,19 @@ export function StarIcon(handle: Handle<{ variant: 'outline' | 'filled'; size?: 
     const d =
       'M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279L12 19.771l-7.416 3.642 1.48-8.279L.001 9.306l8.332-1.151z'
     return (
-      <svg viewBox="0 0 24 24" width={size} height={size} mix={css({ display: 'block' })}>
-        <path
-          d={d}
-          fill={variant === 'filled' ? '#f5b301' : 'none'}
-          stroke="#3c3c3c"
-          stroke-width="1.4"
-          stroke-linejoin="round"
-        />
+      // Colours through CSS, since a var() in a presentation attribute is not
+      // read: the fill is the palette's --star, the outline the text colour.
+      <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        mix={css({
+          display: 'block',
+          color: 'var(--text)',
+          fill: variant === 'filled' ? 'var(--star)' : 'none',
+        })}
+      >
+        <path d={d} stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
       </svg>
     )
   }
