@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { ImportProgress } from '../../../browser/import-progress.tsx'
 import { Page } from '../../../ui/components/page.tsx'

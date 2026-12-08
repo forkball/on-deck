@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import type { LuckyState } from '../../data/recommendations/lucky.ts'
 import { routes } from '../../routes.ts'
@@ -50,7 +50,9 @@ export function LuckyPickPage(handle: Handle<LuckyPickPageProps>) {
         <MediaTabLinks
           current={mediaType}
           order={mediaOrder}
-          hrefFor={(type) => routes.recommendations.luckyPage.href(null, { mediaType: type })}
+          hrefFor={(type) =>
+            routes.recommendations.luckyPage.href(null, { searchParams: { mediaType: type } })
+          }
         />
 
         {error && <ErrorNotice error={error} link={errorLink} />}

@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 // The ring shown beside "Searching…"/"Importing…" while a request is in
 // flight. Decorative: the text next to it says what is happening.

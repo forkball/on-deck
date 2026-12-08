@@ -56,7 +56,7 @@ export default createController(routes.notifications, {
 
       // Each kind opens the thing it's about.
       if (notification.type === 'title') {
-        return redirect(routes.profile.index.href(null, { tab: TITLES_TAB }), 303)
+        return redirect(routes.profile.index.href(null, { searchParams: { tab: TITLES_TAB } }), 303)
       }
       if (notification.type === 'follow') {
         return redirect(

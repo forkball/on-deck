@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { DisclosureChevron } from '../../ui/shared/collapsible.tsx'
 
@@ -142,7 +142,7 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
     const label = displayLabel(user)
     const returnTo = routes.users.show.href({ userId: user.id })
     // This profile, open on one tab, for a detail page to come back to.
-    const tabHref = (tab: string) => routes.users.show.href({ userId: user.id }, { tab })
+    const tabHref = (tab: string) => routes.users.show.href({ userId: user.id }, { searchParams: { tab } })
 
     return (
       // Laid out like your own profile (profile/page.tsx) — heading, title,
@@ -193,7 +193,10 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
                 ACTIVE_MEDIA_TYPES.map((type) => {
                   const ui = MEDIA_TYPE_UI[type]
                   const { summary, log, total } = media![type]
-                  const seeAllHref = routes.users.watched.href({ userId: user.id }, { type })
+                  const seeAllHref = routes.users.watched.href(
+                    { userId: user.id },
+                    { searchParams: { type } },
+                  )
 
                   return [
                     type,

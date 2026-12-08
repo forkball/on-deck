@@ -1,4 +1,4 @@
-import { clientEntry, css, ref } from 'remix/ui'
+import { clientEntry, css, ref } from 'remix/component'
 
 export type LazyListProps = {
   // id of the server-rendered list whose children get revealed.

@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 
 import { FeedAutoLoad } from '../browser/feed-auto-load.tsx'
 import type { FeedCursor, FeedItem } from '../data/feed.ts'

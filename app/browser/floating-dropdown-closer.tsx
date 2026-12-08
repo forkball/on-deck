@@ -1,4 +1,4 @@
-import { clientEntry, ref } from 'remix/ui'
+import { clientEntry, ref } from 'remix/component'
 
 // A leaf sentinel, not a wrapper: FloatingDropdown's children are
 // server-rendered forms (StatusSelect, StarRatingInput, ...) that a

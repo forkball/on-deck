@@ -1,4 +1,4 @@
-import { clientEntry, css, ref } from 'remix/ui'
+import { clientEntry, css, ref } from 'remix/component'
 import { Link } from '../ui/shared/form-controls.tsx'
 
 export type NotificationBellProps = {

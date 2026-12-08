@@ -24,8 +24,7 @@
 
 import { Pool, types } from 'pg'
 
-import { createDatabase } from 'remix/data-table'
-import { createPostgresDatabaseAdapter } from 'remix/data-table/postgres'
+import { createPostgresDatabase } from 'remix/data-table/postgres'
 
 import { BOOK_GENRES, getBookById } from '../app/data/catalog/googleBooks.ts'
 import { runBounded } from '../app/data/imports/csv.ts'
@@ -40,7 +39,7 @@ const limitArg = process.argv.find((arg) => arg.startsWith('--limit='))
 const LIMIT = limitArg ? Number(limitArg.slice('--limit='.length)) : undefined
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const db = createDatabase(createPostgresDatabaseAdapter(pool))
+const db = createPostgresDatabase(pool)
 
 // Google Books' quota is 100 requests/minute/user, and this walks every book row
 // in one go. Same sliding window as backfill-google-books.ts, which measured a

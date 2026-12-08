@@ -1,4 +1,4 @@
-import { clientEntry, ref } from 'remix/ui'
+import { clientEntry, ref } from 'remix/component'
 
 // Brings the active tab into view in a tab bar that scrolls sideways
 // (TAB_BAR_SCROLL in ui/components/tabs.tsx). Without it a page opened on a

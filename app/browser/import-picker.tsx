@@ -1,4 +1,4 @@
-import { clientEntry, css, on, ref } from 'remix/ui'
+import { clientEntry, css, on, ref } from 'remix/component'
 
 import { count } from '../ui/shared/count.ts'
 import { postInPlace } from './shared/submit-in-place.ts'

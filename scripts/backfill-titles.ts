@@ -24,8 +24,7 @@
 
 import { Pool, types } from 'pg'
 
-import { createDatabase } from 'remix/data-table'
-import { createPostgresDatabaseAdapter } from 'remix/data-table/postgres'
+import { createPostgresDatabase } from 'remix/data-table/postgres'
 
 import { earnedTitleKeys, titleByKey } from '../app/data/profileTitles/catalog.ts'
 import {
@@ -46,7 +45,7 @@ const ONLY_USER = userArg ? userArg.slice('--user='.length) : undefined
 const CONNECTION = PRODUCTION ? process.env.PRODUCTION_DATABASE_URL : process.env.DATABASE_URL
 
 const pool = new Pool({ connectionString: CONNECTION })
-const db = createDatabase(createPostgresDatabaseAdapter(pool))
+const db = createPostgresDatabase(pool)
 
 function words(keys: string[]): string {
   return keys.map((key) => titleByKey(key)?.word ?? key).join(', ')

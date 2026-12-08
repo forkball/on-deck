@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { renderToString } from 'remix/ui/server'
+import { renderToString } from 'remix/component/server'
 
 import { MediaOrder } from '../app/actions/profile/edit/media-order.tsx'
 

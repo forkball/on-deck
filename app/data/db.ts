@@ -1,7 +1,7 @@
 import { Pool, types } from 'pg'
 
-import { createDatabase, Database } from 'remix/data-table'
-import { createPostgresDatabaseAdapter } from 'remix/data-table/postgres'
+import { Database } from 'remix/data-table'
+import { createPostgresDatabase } from 'remix/data-table/postgres'
 import type { Middleware } from 'remix/router'
 
 // pg returns int8 as strings (they can exceed MAX_SAFE_INTEGER). Ours only hold
@@ -21,7 +21,7 @@ types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
 // default; raw SQL is the deliberate exception.
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 20 })
 
-export const db = createDatabase(createPostgresDatabaseAdapter(pool))
+export const db = createPostgresDatabase(pool)
 export type Db = typeof db
 
 export function loadDatabase(): Middleware<{ key: typeof Database; value: Db }> {

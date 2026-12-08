@@ -5,6 +5,7 @@ import { hashPassword } from '../app/actions/auth/password.ts'
 import { pool } from '../app/data/db.ts'
 import { get, ORIGIN, post, postMultipart, sessionCookieFrom } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { legacySessionCookie } from './support/session.ts'
 
 // The login route at the HTTP boundary, which is where its interesting failures
 // are: what a malformed body does, what a wrong password does, and where a
@@ -74,6 +75,13 @@ describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => 
 
   // Emails are stored lowercased, so the email arm lowercases what was typed.
   // Display names are stored as written and matched as written.
+  // A cookie from before the Remix 3.4 upgrade, which changed the cookie's
+  // form: still signed in, rather than every member logged out by the deploy.
+  it('keeps a session cookie from before the upgrade signed in', async () => {
+    const response = await get('/profile', await legacySessionCookie({ userId: userIds[0]!, version: 0 }))
+    assert.equal(response.status, 200)
+  })
+
   it('matches an email typed with capitals, and a display name as written', async () => {
     const byEmail = await post('/auth/login', { identifier: email.toUpperCase(), password: PASSWORD })
     assert.equal(byEmail.status, 303)

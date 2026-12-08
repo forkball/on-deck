@@ -1,4 +1,4 @@
-import { clientEntry, css, on, ref } from 'remix/ui'
+import { clientEntry, css, on, ref } from 'remix/component'
 
 import { SuggestionDropdown } from './shared/suggestion-dropdown.tsx'
 import { Spinner } from './shared/spinner.tsx'

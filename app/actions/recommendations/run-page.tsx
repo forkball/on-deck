@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import type { GenerationParams, RecommendationRunDetail } from '../../data/recommendations/runs.ts'
 import { FILTER_LABELS, joinWithAnd } from '../../data/recommendations/generate.ts'

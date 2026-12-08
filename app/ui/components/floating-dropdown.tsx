@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 
 import { FloatingDropdownCloser } from '../../browser/floating-dropdown-closer.tsx'
 import { buttonFrameClass } from '../shared/form-controls.tsx'

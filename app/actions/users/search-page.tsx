@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import { PROFILE_HREF_PLACEHOLDER, UserSearchForm } from '../../browser/user-search-form.tsx'
 import type { User } from '../../data/schema.ts'
@@ -21,7 +21,7 @@ export interface UserSearchPageProps {
 export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
   return () => {
     const { query, mediaOrder, results, followingByUserId, displayName } = handle.props
-    const returnTo = routes.users.search.href(null, { q: query || null })
+    const returnTo = routes.users.search.href(null, { searchParams: { q: query || null } })
 
     return (
       // Wide, like the media searches, so the shared tab bar sits the same.

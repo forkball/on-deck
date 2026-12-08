@@ -1,5 +1,5 @@
-import type { Handle, RemixNode } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
 
 import { Modal } from '../../../ui/components/modal.tsx'
 import { Button, ToggleLabel } from '../../../ui/shared/form-controls.tsx'

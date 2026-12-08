@@ -54,7 +54,10 @@ const requireLetterboxdSync: Middleware = async (context, next) => {
 type BackParams = { letterboxdError?: string; letterboxdConnected?: 1; letterboxdNotice?: string }
 
 function back(params: BackParams = {}): Response {
-  return redirect(routes.profile.edit.index.href(null, { tab: PROFILE_TABS.connections, ...params }), 303)
+  return redirect(
+    routes.profile.edit.index.href(null, { searchParams: { tab: PROFILE_TABS.connections, ...params } }),
+    303,
+  )
 }
 
 const connectSchema = f.object({ username: f.field(s.defaulted(s.string(), '')) })

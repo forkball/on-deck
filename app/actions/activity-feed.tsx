@@ -1,5 +1,5 @@
-import type { Handle } from 'remix/ui'
-import { css } from 'remix/ui'
+import type { Handle } from 'remix/component'
+import { css } from 'remix/component'
 
 import type { FeedItem } from '../data/feed.ts'
 import { COLLAPSE_THRESHOLD, groupFeed } from '../data/feedGroups.ts'

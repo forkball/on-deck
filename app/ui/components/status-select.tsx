@@ -1,4 +1,4 @@
-import type { Handle } from 'remix/ui'
+import type { Handle } from 'remix/component'
 
 import { DEFAULT_MEDIA_TYPE, type ActiveMediaType } from '../../mediaTypes.ts'
 import { statusOptionsFor } from '../../interactionStatus.ts'

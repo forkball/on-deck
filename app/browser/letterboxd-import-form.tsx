@@ -1,4 +1,4 @@
-import { clientEntry, css, on, ref } from 'remix/ui'
+import { clientEntry, css, on, ref } from 'remix/component'
 
 import { space } from '../ui/shared/spacing.ts'
 import { Spinner } from './shared/spinner.tsx'

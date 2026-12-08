@@ -45,8 +45,9 @@ export async function createTitleNotification(db: Db, userId: number, titleKeys:
     user_id: userId,
     actor_user_id: userId,
     type: 'title',
-    // Stringified: pg sends a bare array as a Postgres array, which jsonb refuses.
-    unlocked_titles: JSON.stringify(titleKeys),
+    // As the value, not stringified: the table API serializes json columns
+    // itself, and a string would be stored as a JSON string.
+    unlocked_titles: titleKeys,
     created_at: Date.now(),
   })
 }

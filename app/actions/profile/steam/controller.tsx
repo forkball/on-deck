@@ -12,7 +12,7 @@ import { externalOrigin } from './request-origin.ts'
 
 // Every outcome lands back on the Connections tab, with what happened.
 function connectionsHref(outcome: { steamError?: 1 | 'taken'; steamConnected?: 1 } = {}): string {
-  return routes.profile.edit.index.href(null, { tab: PROFILE_TABS.connections, ...outcome })
+  return routes.profile.edit.index.href(null, { searchParams: { tab: PROFILE_TABS.connections, ...outcome } })
 }
 
 // Not an app login — this only records which Steam account to read a library

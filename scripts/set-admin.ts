@@ -18,8 +18,7 @@
 
 import { Pool, types } from 'pg'
 
-import { createDatabase } from 'remix/data-table'
-import { createPostgresDatabaseAdapter } from 'remix/data-table/postgres'
+import { createPostgresDatabase } from 'remix/data-table/postgres'
 
 import { users } from '../app/data/schema.ts'
 import { displayLabel, findUserByEmail, findUserByUsername } from '../app/data/users.ts'
@@ -36,7 +35,7 @@ if (!identifier) {
 }
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const db = createDatabase(createPostgresDatabaseAdapter(pool))
+const db = createPostgresDatabase(pool)
 
 try {
   // Emails are stored lowercased (see users.ts), so a typed-in address only

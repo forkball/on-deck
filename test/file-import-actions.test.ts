@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 
 import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
-import type { Handle, RemixNode } from 'remix/ui'
+import type { Handle, RemixNode } from 'remix/component'
 
 import {
   createFileImportActions,
