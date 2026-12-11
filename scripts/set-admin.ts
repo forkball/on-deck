@@ -2,10 +2,11 @@
 // role, not something users hand each other, so it has no UI and no route —
 // this script is the only way to set it.
 //
-// Two effects today: exemption from the daily recommendation cap (see
-// app/data/recommendations/dailyLimit.ts), and access to the Letterboxd feed
-// sync before LETTERBOXD_FEED_SYNC opens it to everyone (see
-// letterboxdSyncAvailableTo in app/data/imports/letterboxdFeed.ts).
+// What it gives: exemption from the daily recommendation cap (see
+// app/data/recommendations/dailyLimit.ts), rematching a catalog entry, and the
+// pages under /admin — feature flags among them. It opens no feature by itself:
+// that is a flag's job, so a new admin who should see a flagged feature is
+// switched on for it at /admin/flags like anyone else.
 //
 //   node --env-file-if-exists=.env --import remix/node-tsx scripts/set-admin.ts someone@example.com
 //   node --env-file-if-exists=.env --import remix/node-tsx scripts/set-admin.ts someone --revoke

@@ -4,22 +4,12 @@ import { css } from 'remix/component'
 import { PART_NAMES, titlesOfPart, type TitlePart } from '../../data/profileTitles/catalog.ts'
 import type { CreditTallies } from '../../data/profileTitles/unlocks.ts'
 import { Page } from '../../ui/components/page.tsx'
+import { adminRowNoteStyle, adminTableStyle } from './admin-table.ts'
 
 export interface AdminCreditsPageProps {
   tallies: CreditTallies
   displayName: string
 }
-
-const tableStyle = css({
-  width: '100%',
-  borderCollapse: 'collapse',
-  fontSize: '14px',
-  '& th, & td': { padding: '8px 6px', borderBottom: '1px solid var(--rule)', textAlign: 'left' },
-  '& th': { fontSize: '12px', fontWeight: 400, color: 'var(--muted)' },
-  '& .count': { textAlign: 'right', whiteSpace: 'nowrap' },
-})
-
-const requirementStyle = css({ display: 'block', fontSize: '12px', color: 'var(--muted)' })
 
 function percent(count: number, of: number): string {
   return of === 0 ? '0%' : `${Math.round((count / of) * 100)}%`
@@ -34,7 +24,7 @@ function CreditTable(handle: Handle<{ part: TitlePart; tallies: CreditTallies }>
     return (
       <>
         <h2>{PART_NAMES[part].many}</h2>
-        <table mix={tableStyle}>
+        <table mix={adminTableStyle}>
           <thead>
             <tr>
               <th>Credit</th>
@@ -49,7 +39,7 @@ function CreditTable(handle: Handle<{ part: TitlePart; tallies: CreditTallies }>
                 <tr key={title.key}>
                   <td>
                     <strong>{title.word}</strong>
-                    <span mix={requirementStyle}>{title.requirement}</span>
+                    <span mix={adminRowNoteStyle}>{title.requirement}</span>
                   </td>
                   <td class="count">
                     {held}{' '}

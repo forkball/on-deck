@@ -3,8 +3,6 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 import {
-  isLetterboxdSyncEnabled,
-  letterboxdSyncAvailableTo,
   letterboxdFeedUrl,
   normalizeLetterboxdUsername,
   parseLetterboxdFeed,
@@ -115,76 +113,5 @@ describe('normalizeLetterboxdUsername', () => {
 
   it('builds the feed url from the member name', () => {
     assert.equal(letterboxdFeedUrl('davidehrlich'), 'https://letterboxd.com/davidehrlich/rss/')
-  })
-})
-
-const original = process.env.LETTERBOXD_FEED_SYNC
-
-function withFlag<T>(value: string | undefined, read: () => T): T {
-  if (value === undefined) delete process.env.LETTERBOXD_FEED_SYNC
-  else process.env.LETTERBOXD_FEED_SYNC = value
-  try {
-    return read()
-  } finally {
-    if (original === undefined) delete process.env.LETTERBOXD_FEED_SYNC
-    else process.env.LETTERBOXD_FEED_SYNC = original
-  }
-}
-
-// The only switch the RSS feature has, and it covers removals as well as
-// writes — so "off when nothing is set" is also what keeps a forgotten
-// variable from deleting anyone's rows.
-describe('isLetterboxdSyncEnabled', () => {
-  function flagged(value: string | undefined): boolean {
-    return withFlag(value, isLetterboxdSyncEnabled)
-  }
-
-  it('is off when nothing is set, so a forgotten variable ships nothing', () => {
-    assert.equal(flagged(undefined), false)
-    assert.equal(flagged(''), false)
-  })
-
-  it('is on for the values someone switching it on would write', () => {
-    for (const value of ['1', 'true', 'TRUE', ' true ']) {
-      assert.equal(flagged(value), true, value)
-    }
-  })
-
-  it('stays off for values that read as "no"', () => {
-    // The trap this avoids: treating any non-empty string as on would make
-    // LETTERBOXD_FEED_SYNC=0 enable the feature.
-    for (const value of ['0', 'false', 'no', 'off']) {
-      assert.equal(flagged(value), false, value)
-    }
-  })
-})
-
-describe('letterboxdSyncAvailableTo', () => {
-  const member = { is_admin: false }
-  const admin = { is_admin: true }
-
-  it('is closed to an ordinary member while the flag is unset', () => {
-    assert.equal(
-      withFlag(undefined, () => letterboxdSyncAvailableTo(member)),
-      false,
-    )
-  })
-
-  it('is open to an admin even then, which is what makes a production beta possible', () => {
-    assert.equal(
-      withFlag(undefined, () => letterboxdSyncAvailableTo(admin)),
-      true,
-    )
-  })
-
-  it('is open to everyone once the flag is set', () => {
-    assert.equal(
-      withFlag('1', () => letterboxdSyncAvailableTo(member)),
-      true,
-    )
-    assert.equal(
-      withFlag('1', () => letterboxdSyncAvailableTo(admin)),
-      true,
-    )
   })
 })

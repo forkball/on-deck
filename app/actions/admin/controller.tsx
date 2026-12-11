@@ -8,14 +8,13 @@ import { displayLabel } from '../../data/users.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { routes } from '../../routes.ts'
 import { AdminCreditsPage } from './credits-page.tsx'
+import { requireAdmin } from './require-admin.ts'
 
 export default createController(routes.admin, {
-  middleware: [requireAuth<User>()],
+  middleware: [requireAuth<User>(), requireAdmin],
   actions: {
     async credits(context) {
       const auth = context.get(Auth)
-      if (!auth.identity.is_admin) return new Response('Forbidden', { status: 403 })
-
       return context.render(
         <AdminCreditsPage
           tallies={await loadCreditTallies(context.get(Database))}

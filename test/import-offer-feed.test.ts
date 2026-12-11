@@ -6,13 +6,15 @@ import type { ImportBatch, User } from '../app/data/schema.ts'
 
 // The two halves of Letterboxd support are independent — an export is history,
 // the feed is what comes next — and a member has to choose both. This is the
-// moment to ask for the second, and the rule for when asking makes sense.
+// moment to ask for the second, and the rule for when asking makes sense. The
+// feature flag is asked by the caller, after this says yes — this is only the
+// rule about the batch and the member.
 function batch(over: Partial<ImportBatch> = {}): ImportBatch {
   return { status: 'done', source: 'letterboxd', media_type: 'movie', ...over } as ImportBatch
 }
 
 function member(over: Partial<User> = {}): User {
-  return { letterboxd_username: null, is_admin: true, ...over } as User
+  return { letterboxd_username: null, ...over } as User
 }
 
 describe('offering the feed after an import', () => {
@@ -41,20 +43,5 @@ describe('offering the feed after an import', () => {
   // Both halves of the pair have to hold: the right source and the right type.
   it('does not offer for a film import from somewhere else', () => {
     assert.equal(offersFeed(batch({ source: 'imdb' }), member()), false)
-  })
-
-  // The gate covers the whole feature, offers included — asking someone to
-  // connect something they cannot use would be worse than silence.
-  it('stays quiet while the feed sync is gated off', () => {
-    const original = process.env.LETTERBOXD_FEED_SYNC
-    delete process.env.LETTERBOXD_FEED_SYNC
-    try {
-      assert.equal(offersFeed(batch(), member({ is_admin: false })), false)
-      // An admin has it either way, which is what the beta runs on.
-      assert.equal(offersFeed(batch(), member({ is_admin: true })), true)
-    } finally {
-      if (original === undefined) delete process.env.LETTERBOXD_FEED_SYNC
-      else process.env.LETTERBOXD_FEED_SYNC = original
-    }
   })
 })

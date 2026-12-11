@@ -2,15 +2,11 @@ import * as s from 'remix/data-schema'
 import * as f from 'remix/data-schema/form-data'
 import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
-import { createController, type Middleware } from 'remix/router'
+import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
 import { memberFacingMessage } from '../../../data/imports/importError.ts'
-import {
-  fetchLetterboxdFeed,
-  letterboxdSyncAvailableTo,
-  normalizeLetterboxdUsername,
-} from '../../../data/imports/letterboxdFeed.ts'
+import { fetchLetterboxdFeed, normalizeLetterboxdUsername } from '../../../data/imports/letterboxdFeed.ts'
 import {
   syncLetterboxdInBackground,
   syncLetterboxdNow,
@@ -18,32 +14,13 @@ import {
 } from '../../../data/imports/letterboxdSync.ts'
 import { users, type User } from '../../../data/schema.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
+import { requireFeature } from '../../../middleware/requireFeature.ts'
 import { routes } from '../../../routes.ts'
 import { logger } from '../../../log.ts'
 import { count } from '../../../ui/shared/count.ts'
 import { PROFILE_TABS } from '../edit/page.tsx'
 
 const log = logger('letterboxd')
-
-// Hiding the form isn't enough: these routes stay mapped, so a POST would
-// still connect an account the gate is meant to have closed. 404 rather than
-// 403, because a gated feature shouldn't advertise that it exists.
-//
-// Ordered after requireAuth in the list below, not before. loadAuth() populates
-// Auth for every request, so either order sees it — but anonymous requests
-// resolve to a state with no identity, and this gate would answer 404 to
-// someone who simply isn't signed in yet. Behind requireAuth they get the login
-// redirect instead, and only a signed-in member is ever judged on admin.
-const requireLetterboxdSync: Middleware = async (context, next) => {
-  // Typed loosely because a standalone middleware carries none of the identity
-  // type requireAuth gives the actions, and read defensively so a gate that
-  // cannot identify the caller closes rather than throws.
-  const auth = context.get(Auth) as { identity?: User } | undefined
-
-  return auth?.identity && letterboxdSyncAvailableTo(auth.identity)
-    ? next()
-    : new Response('Not Found', { status: 404 })
-}
 
 // Back to the connections pane of the settings page. These actions have no
 // page of their own, so their outcome has to land on the one that offered the
@@ -98,7 +75,7 @@ export function describeSync(result: LetterboxdSyncResult): string {
 // Not a linked account — the feed this names is public, so nothing here proves
 // the member typing it is the member it belongs to. The page says as much.
 export default createController(routes.profile.letterboxd, {
-  middleware: [requireAuth<User>(), requireLetterboxdSync],
+  middleware: [requireAuth<User>(), requireFeature('letterboxd_feed_sync')],
   actions: {
     async connect(context) {
       const auth = context.get(Auth)

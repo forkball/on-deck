@@ -1,5 +1,3 @@
-import type { User } from '../schema.ts'
-
 // Letterboxd publishes every member's diary as public RSS, with no auth and no
 // API key. What makes it worth reading over the CSV export is `tmdb:movieId`:
 // the export carries only a title and year, so `matchMovie` has to search for
@@ -11,39 +9,6 @@ const FEED_BASE = 'https://letterboxd.com'
 const USERNAME_PATTERN = /^[a-z0-9_]{1,32}$/
 
 const FEED_TIMEOUT_MS = 10_000
-
-// Off for everyone unless switched on. Opt-in on purpose: a forgotten variable
-// should hide the feature rather than ship it.
-//
-// One flag for the whole of the RSS feature, removals included. Reading the
-// diary and mirroring it are not two features to be sized up separately — a
-// mirror that can only ever add is a half-kept promise — so there is one thing
-// to switch on and one thing to reason about when deciding whether it is on.
-//
-// Read per call rather than captured at import: a test can set it, and the
-// value is only ever consulted off the hot path.
-export function isLetterboxdSyncEnabled(): boolean {
-  const flag = (process.env.LETTERBOXD_FEED_SYNC ?? '').trim().toLowerCase()
-  // Named values only. "Any non-empty string" would make LETTERBOXD_FEED_SYNC=0
-  // turn the feature on, which is the opposite of what anyone writing that means.
-  return flag === '1' || flag === 'true'
-}
-
-// The gate everything actually asks, and the only one worth calling: the env
-// flag opens the feature to everyone, and an admin has it either way, so it can
-// be exercised against production before it is turned on for everyone.
-//
-// Admin is otherwise a maintenance role — today it only lifts the daily
-// recommendation cap — so this does lean on it for something it wasn't invented
-// for. It is the narrowest gate that already exists, has no UI, and is granted
-// only by scripts/set-admin.ts, which is exactly the shape a beta needs.
-//
-// Gating here rather than only in the UI keeps it a real switch: with it closed
-// there are no outbound requests, and an already-connected member's username
-// stays on their row, dormant, until it opens again.
-export function letterboxdSyncAvailableTo(user: Pick<User, 'is_admin'>): boolean {
-  return isLetterboxdSyncEnabled() || user.is_admin
-}
 
 export interface LetterboxdEntry {
   // TMDB's own id, straight from the feed — no title search, no year tiebreak.

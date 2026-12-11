@@ -193,6 +193,20 @@ does nothing on its own.
     pool, which is what lets `scripts/backfill-titles.ts`
     (`npm run prod:backfill-titles`) reuse it. `/admin/credits` shows how many
     members hold and wear each credit, counts only
+  - `app/data/featureFlags/` — one system for gating a feature by member.
+    `catalog` defines every flag in code, so a check names a key tsc knows;
+    the database holds only what changes at runtime (`feature_flags`,
+    `feature_flag_users`), set at `/admin/flags`. `rollout` is the rule,
+    database-free: a hand assignment, on or off, wins over the rollout, and the
+    rollout is a stable hash of flag and member into 0–99, so raising the
+    percentage only ever adds members, and each flag draws different ones.
+    `flags` reads and writes the state — `isFeatureEnabled(db, key, user)` is
+    what a gated feature asks, one uncached query, so a change is in force on
+    the next request. A controller whose routes are the feature lists
+    `requireFeature(key)` (`middleware/requireFeature.ts`) after `requireAuth`,
+    which answers 404 to anyone it is off for. Users are the only target for
+    now. Admin opens no feature by itself: a new admin is switched on like
+    anyone else
   - `app/data/recommendations/` — the generation pipeline: `picks` asks the model,
     `matching` resolves picks to catalog entries, `exclusions` decides what a run
     may not suggest (database-free, so the rule can be tested directly),

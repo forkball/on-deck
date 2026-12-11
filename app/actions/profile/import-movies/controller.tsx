@@ -1,8 +1,9 @@
+import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 
 import { parseLetterboxdUpload } from '../../../data/imports/letterboxd.ts'
-import { letterboxdSyncAvailableTo } from '../../../data/imports/letterboxdFeed.ts'
+import { isFeatureEnabled } from '../../../data/featureFlags/flags.ts'
 import type { User } from '../../../data/schema.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
@@ -32,8 +33,12 @@ export default createController(routes.profile.importMovies, {
     emptyError: 'That export has no rated or reviewed films in it.',
     // Gated off, the page reads exactly as it did before the feed existed:
     // an upload, and nothing about keeping up.
-    extraProps: (context) => ({
-      syncAvailable: letterboxdSyncAvailableTo(context.get(Auth).identity),
+    extraProps: async (context) => ({
+      syncAvailable: await isFeatureEnabled(
+        context.get(Database),
+        'letterboxd_feed_sync',
+        context.get(Auth).identity,
+      ),
     }),
   }),
 })

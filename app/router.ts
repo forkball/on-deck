@@ -2,6 +2,7 @@ import { createRouter } from 'remix/router'
 
 import controller from './actions/controller.tsx'
 import adminController from './actions/admin/controller.tsx'
+import adminFlagsController from './actions/admin/flags/controller.tsx'
 import authController from './actions/auth/controller.tsx'
 import authForgotController from './actions/auth/forgot/controller.tsx'
 import authLoginController from './actions/auth/login/controller.tsx'
@@ -40,6 +41,7 @@ export const router = createRouter<AppContext>({
 
 router.map(routes, controller)
 router.map(routes.admin, adminController)
+router.map(routes.admin.flags, adminFlagsController)
 router.map(routes.auth, authController)
 router.map(routes.auth.login, authLoginController)
 router.map(routes.auth.forgot, authForgotController)

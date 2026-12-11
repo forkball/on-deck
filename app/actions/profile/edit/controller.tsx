@@ -18,7 +18,7 @@ import {
   usernameSchema,
 } from '../../../data/users.ts'
 import { hasImportedLibrary } from '../../../data/imports/batches.ts'
-import { letterboxdSyncAvailableTo } from '../../../data/imports/letterboxdFeed.ts'
+import { isFeatureEnabled } from '../../../data/featureFlags/flags.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { parseMediaOrder } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
@@ -56,7 +56,7 @@ function steamError(code: string | null): string | undefined {
 // someone who mistyped one.
 async function connectionsFor(db: Db, identity: User, url: URL): Promise<ConnectionsProps> {
   return {
-    letterboxd: letterboxdSyncAvailableTo(identity)
+    letterboxd: (await isFeatureEnabled(db, 'letterboxd_feed_sync', identity))
       ? {
           username: identity.letterboxd_username ?? null,
           justConnected: url.searchParams.get('letterboxdConnected') === '1',

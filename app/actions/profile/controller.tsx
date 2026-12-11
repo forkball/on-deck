@@ -5,7 +5,7 @@ import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
-import { letterboxdSyncAvailableTo } from '../../data/imports/letterboxdFeed.ts'
+import { isFeatureEnabled } from '../../data/featureFlags/flags.ts'
 import { syncLetterboxdBeforeReading } from '../../data/imports/letterboxdSync.ts'
 import {
   getProfileRebuildAllowance,
@@ -151,16 +151,17 @@ export default createController(routes.profile, {
 
     async import(context) {
       const auth = context.get(Auth)
+      const db = context.get(Database)
 
       return context.render(
         <ImportPage
           displayName={displayLabel(auth.identity)}
           sources={{
-            letterboxdAvailable: letterboxdSyncAvailableTo(auth.identity),
+            letterboxdAvailable: await isFeatureEnabled(db, 'letterboxd_feed_sync', auth.identity),
             letterboxdConnected: auth.identity.letterboxd_username != null,
             steamConnected: auth.identity.steam_id != null,
           }}
-          waitingImports={await loadWaitingImports(context.get(Database), auth.identity.id)}
+          waitingImports={await loadWaitingImports(db, auth.identity.id)}
         />,
       )
     },

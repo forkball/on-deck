@@ -30,3 +30,11 @@ export function loadDatabase(): Middleware<{ key: typeof Database; value: Db }> 
     return next()
   }
 }
+
+// Rows off db.exec, which can't be told their shape the way pool.query can. For
+// raw SQL run through a `db` handed in rather than the app's pool, so a script
+// can run the same code over a connection of its own.
+export async function rowsOf<Row>(db: Db, sql: string, values: unknown[]): Promise<Row[]> {
+  const result = await db.exec(sql, values)
+  return (result.rows ?? []) as Row[]
+}
