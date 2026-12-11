@@ -5,7 +5,7 @@ import { displayLabel } from '../../../data/users.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Button } from '../../../ui/shared/form-controls.tsx'
-import { adminFormStyle, adminLeadStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
+import { adminFormStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { DeleteForm } from '../delete-form.tsx'
 import { MemberField } from '../member-field.tsx'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
@@ -30,10 +30,6 @@ export function AdminAdminsPage(handle: Handle<AdminAdminsPageProps>) {
         back={{ href: routes.admin.index.href(), label: '← Admin' }}
       >
         <OutcomeToast outcome={outcome} />
-        <p mix={adminLeadStyle}>
-          An admin can see these pages, change feature flags, rematch catalog entries, and has no daily
-          recommendation cap. It takes effect on their next page load.
-        </p>
         <table mix={adminTableStyle}>
           <thead>
             <tr>

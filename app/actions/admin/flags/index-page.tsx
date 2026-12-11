@@ -58,9 +58,6 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
         back={{ href: routes.admin.index.href(), label: '← Admin' }}
       >
         <OutcomeToast outcome={outcome} />
-        <p mix={adminLeadStyle}>
-          Flags are defined in code, in <code>app/data/featureFlags/catalog.ts</code>. A new one starts at 0%.
-        </p>
         {FEATURE_FLAG_KEYS.length === 0 ? (
           <p mix={emptyStyle}>Nothing is behind a flag right now.</p>
         ) : (
