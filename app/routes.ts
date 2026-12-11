@@ -137,7 +137,7 @@ export const routes = route({
     show: get(':runId'),
   }),
   // Admin-only views. Every controller under it lists requireAdmin
-  // (actions/admin/require-admin.ts), which answers 403 to anyone else.
+  // (actions/admin/require-admin.ts), which answers 404 to anyone else.
   admin: route('admin', {
     // What there is to do here, linked from an admin's own profile.
     index: get('/'),

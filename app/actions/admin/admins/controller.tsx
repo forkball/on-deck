@@ -4,14 +4,13 @@ import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 
-import { users, type User } from '../../../data/schema.ts'
+import { users } from '../../../data/schema.ts'
 import { displayLabel, findUserByIdentifier, listAdmins, setUserAdmin } from '../../../data/users.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
 import { notFound, parseIdParam } from '../../route-params.ts'
 import { memberFieldSchema, noSuchMember } from '../member-field.tsx'
 import { outcomeFrom, redirectWithOutcome } from '../outcome.tsx'
-import { requireAdmin } from '../require-admin.ts'
+import { adminMiddleware } from '../require-admin.ts'
 import { AdminAdminsPage } from './page.tsx'
 
 const grantSchema = f.object({ identifier: memberFieldSchema })
@@ -19,7 +18,7 @@ const grantSchema = f.object({ identifier: memberFieldSchema })
 // Admins making and unmaking admins. scripts/set-admin.ts remains the way the
 // first one is made.
 export default createController(routes.admin.admins, {
-  middleware: [requireAuth<User>(), requireAdmin],
+  middleware: [...adminMiddleware],
   actions: {
     async index(context) {
       const identity = context.get(Auth).identity

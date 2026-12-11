@@ -10,7 +10,13 @@ create table feature_flags (
   -- The share of members the flag is on for, by a stable hash of the flag and
   -- the member (see rollout.ts). Raising it only ever adds members.
   rollout_percent integer not null default 0 check (rollout_percent between 0 and 100),
-  updated_at bigint not null
+  -- When a release last found the flag defined in the code. Every release
+  -- stamps the flags its catalog defines, then deletes the state of any flag
+  -- that hasn't been defined for a week (db/retire-flags.ts, run by fly.toml's
+  -- release_command after the migrations). A week rather than at once because a
+  -- rollback is a release too: going back to code from before a flag existed
+  -- would otherwise delete its rollout and everyone switched by hand.
+  last_defined_at bigint not null
 );
 
 -- A member switched on or off by hand. Wins over the rollout either way, so a
@@ -28,14 +34,3 @@ create table feature_flag_users (
 -- Who has a flag, asked per member: the evaluation reads by user.
 create index feature_flag_users_user_id on feature_flag_users (user_id);
 
--- The Letterboxd diary sync was the one gate before this: LETTERBOXD_FEED_SYNC
--- opened it to everyone, and admins had it regardless. It moves here at 0% with
--- every current admin switched on, which is the beta exactly as it stood. If
--- the variable was on in an environment, set the flag to 100% there.
-insert into feature_flags (key, rollout_percent, updated_at)
-values ('letterboxd_feed_sync', 0, (extract(epoch from now()) * 1000)::bigint);
-
-insert into feature_flag_users (flag_key, user_id, enabled, assigned_at)
-select 'letterboxd_feed_sync', id, true, (extract(epoch from now()) * 1000)::bigint
-from users
-where is_admin;

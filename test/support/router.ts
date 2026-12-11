@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import { router } from '../../app/router.ts'
 import { sessionCookie } from '../../app/middleware/session.ts'
 
@@ -74,4 +76,12 @@ export function sessionCookieFrom(response: RouterResponse): string | null {
   const prefix = `${sessionCookie.name}=`
   const setCookie = response.headers.getSetCookie().find((value) => value.startsWith(prefix))
   return setCookie ? setCookie.split(';')[0]! : null
+}
+
+// Logs in through the login form and answers the session cookie, failing the
+// test if no session started.
+export async function logIn(identifier: string, password: string): Promise<string> {
+  const cookie = sessionCookieFrom(await post('/auth/login', { identifier, password }))
+  assert.ok(cookie, 'expected the login to start a session')
+  return cookie
 }

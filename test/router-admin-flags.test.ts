@@ -3,10 +3,17 @@ import { after, before, describe, it } from 'node:test'
 
 import { hashPassword } from '../app/actions/auth/password.ts'
 import { db, pool } from '../app/data/db.ts'
+import { setUserAdmin } from '../app/data/users.ts'
 import { FEATURE_FLAG_KEYS, type FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
-import { assignFlag, isFeatureEnabled, setRolloutPercent } from '../app/data/featureFlags/flags.ts'
-import { get, post, sessionCookieFrom } from './support/router.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
+import {
+  assignFlag,
+  deleteFlagState,
+  isFeatureEnabled,
+  loadFlagRollout,
+  setRolloutPercent,
+} from '../app/data/featureFlags/flags.ts'
+import { get, logIn, post } from './support/router.ts'
+import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp, type TestUser } from './support/db.ts'
 
 // The admin flag pages through the real router: who may reach them, the
 // cleanup of retired flags, and that each form on a live flag does what it
@@ -22,21 +29,14 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
   let adminCookie: string
   let memberCookie: string
 
-  async function logIn(user: TestUser): Promise<string> {
-    const response = await post('/auth/login', { identifier: user.email, password: PASSWORD })
-    const cookie = sessionCookieFrom(response)
-    assert.ok(cookie, 'expected the login to start a session')
-    return cookie
-  }
-
   before(async () => {
     const hash = await hashPassword(PASSWORD)
     admin = await insertUser('flags-admin', hash)
     member = await insertUser('flags-member', hash)
     target = await insertUser('flags-target')
-    await pool.query('update users set is_admin = true where id = $1', [admin.id])
-    adminCookie = await logIn(admin)
-    memberCookie = await logIn(member)
+    await setUserAdmin(db, admin.id, true)
+    adminCookie = await logIn(admin.email, PASSWORD)
+    memberCookie = await logIn(member.email, PASSWORD)
   })
 
   after(async () => {
@@ -64,10 +64,10 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
   // A key made up per run stands in for a flag that was defined once and has
   // since been taken out of the catalog.
   describe('the cleanup', () => {
-    const RETIRED = `retired_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` as FeatureFlagKey
+    const RETIRED = `retired_${uniqueStamp()}` as FeatureFlagKey
 
     after(async () => {
-      await pool.query('delete from feature_flags where key = $1', [RETIRED])
+      await deleteFlagState(db, RETIRED)
     })
 
     it('lists a retired flag with what it still holds, and clears it', async () => {
@@ -113,11 +113,7 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
     })
 
     it('sets the rollout, and refuses a percentage it cannot give', async () => {
-      const { rows } = await pool.query<{ rollout_percent: number }>(
-        'select rollout_percent from feature_flags where key = $1',
-        [KEY],
-      )
-      const original = rows[0]?.rollout_percent ?? 0
+      const original = await loadFlagRollout(db, KEY!)
       const next = original === 37 ? 38 : 37
 
       try {

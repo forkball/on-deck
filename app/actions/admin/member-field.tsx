@@ -1,4 +1,3 @@
-import type { Handle } from 'remix/component'
 import * as s from 'remix/data-schema'
 import * as f from 'remix/data-schema/form-data'
 
@@ -13,9 +12,9 @@ export const MEMBER_FIELD = 'identifier'
 
 export const memberFieldSchema = f.field(s.defaulted(s.string(), ''), { name: MEMBER_FIELD })
 
-export function MemberField(handle: Handle<{ label?: string }>) {
+export function MemberField() {
   return () => (
-    <Field label={handle.props.label ?? 'Member'} hint="A username or an email address.">
+    <Field label="Member" hint="A username or an email address.">
       <TextInput name={MEMBER_FIELD} required autoComplete="off" />
     </Field>
   )

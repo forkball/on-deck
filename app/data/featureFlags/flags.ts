@@ -1,6 +1,6 @@
 import type { Db } from '../db.ts'
 import { rowsOf } from '../rowsOf.ts'
-import { featureFlags, featureFlagUsers, type User } from '../schema.ts'
+import { featureFlags, type User } from '../schema.ts'
 import { displayLabel } from '../users.ts'
 import type { FeatureFlagKey } from './catalog.ts'
 import { FLAG_RETIREMENT_GRACE_MS } from './retirement.ts'
@@ -44,7 +44,7 @@ export interface FlagSummary {
   forcedOff: number
   // When a release last found the flag defined in the code. Only means
   // anything for a retired flag: see retirement.ts.
-  lastDefinedAt: number | null
+  lastDefinedAt: number
 }
 
 // Every flag with stored state, for the admin list. A flag missing from the map
@@ -84,14 +84,19 @@ export const EMPTY_FLAG_SUMMARY: FlagSummary = {
   rolloutPercent: 0,
   forcedOn: 0,
   forcedOff: 0,
-  lastDefinedAt: null,
+  lastDefinedAt: 0,
+}
+
+// One flag's rollout, for its own page. 0 for a flag with no state yet.
+export async function loadFlagRollout(db: Db, key: FeatureFlagKey): Promise<number> {
+  const row = await db.find(featureFlags, key)
+  return row?.rollout_percent ?? 0
 }
 
 export interface FlagAssignment {
   userId: number
   label: string
   enabled: boolean
-  assignedAt: number
 }
 
 // Everyone switched on or off by hand for one flag, on first, then by name.
@@ -101,10 +106,9 @@ export async function loadFlagAssignments(db: Db, key: FeatureFlagKey): Promise<
     display_name: string
     email: string
     enabled: boolean
-    assigned_at: number
   }>(
     db,
-    `select a.user_id, u.display_name, u.email, a.enabled, a.assigned_at
+    `select a.user_id, u.display_name, u.email, a.enabled
        from feature_flag_users a
        join users u on u.id = a.user_id
       where a.flag_key = $1
@@ -116,7 +120,6 @@ export async function loadFlagAssignments(db: Db, key: FeatureFlagKey): Promise<
     userId: row.user_id,
     label: displayLabel(row),
     enabled: row.enabled,
-    assignedAt: Number(row.assigned_at),
   }))
 }
 
@@ -126,13 +129,12 @@ export async function setRolloutPercent(
   percent: number,
   now: number = Date.now(),
 ): Promise<void> {
-  await db.query(featureFlags).upsert(
-    { key, rollout_percent: percent, updated_at: now, last_defined_at: now },
-    {
-      conflictTarget: ['key'],
-      update: { rollout_percent: percent, updated_at: now, last_defined_at: now },
-    },
-  )
+  await db
+    .query(featureFlags)
+    .upsert(
+      { key, rollout_percent: percent, last_defined_at: now },
+      { conflictTarget: ['key'], update: { rollout_percent: percent, last_defined_at: now } },
+    )
 }
 
 // Switches one member on or off by hand, replacing whichever they had.
@@ -145,18 +147,17 @@ export async function assignFlag(
 ): Promise<void> {
   // The assignment's foreign key needs the flag's row, which a flag defined in
   // code but never touched doesn't have yet. Created at 0%, which is what having
-  // no row already meant.
+  // no row already meant; the key is checked at the end of the statement, so
+  // the row the first half inserts is there by then.
   await db.exec(
-    `insert into feature_flags (key, rollout_percent, updated_at, last_defined_at) values ($1, 0, $2, $2)
-     on conflict (key) do nothing`,
-    [key, now],
+    `with flag as (
+       insert into feature_flags (key, rollout_percent, last_defined_at) values ($1, 0, $4)
+       on conflict (key) do nothing
+     )
+     insert into feature_flag_users (flag_key, user_id, enabled, assigned_at) values ($1, $2, $3, $4)
+     on conflict (flag_key, user_id) do update set enabled = excluded.enabled, assigned_at = excluded.assigned_at`,
+    [key, userId, enabled, now],
   )
-  await db
-    .query(featureFlagUsers)
-    .upsert(
-      { flag_key: key, user_id: userId, enabled, assigned_at: now },
-      { conflictTarget: ['flag_key', 'user_id'], update: { enabled, assigned_at: now } },
-    )
 }
 
 // Hands a member back to the rollout.
@@ -180,16 +181,15 @@ export async function retireUndefinedFlags(
   definedKeys: readonly string[],
   now: number = Date.now(),
 ): Promise<string[]> {
-  await db.exec('update feature_flags set last_defined_at = $2 where key = any($1::text[])', [
-    [...definedKeys],
-    now,
-  ])
   const deleted = await rowsOf<{ key: string }>(
     db,
-    `delete from feature_flags
-      where not (key = any($1::text[])) and last_defined_at < $2
+    `with stamped as (
+       update feature_flags set last_defined_at = $2 where key = any($1::text[])
+     )
+     delete from feature_flags
+      where not (key = any($1::text[])) and last_defined_at < $3
       returning key`,
-    [[...definedKeys], now - FLAG_RETIREMENT_GRACE_MS],
+    [[...definedKeys], now, now - FLAG_RETIREMENT_GRACE_MS],
   )
   return deleted.map((row) => row.key).sort()
 }

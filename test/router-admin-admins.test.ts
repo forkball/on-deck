@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
 import { hashPassword } from '../app/actions/auth/password.ts'
-import { pool } from '../app/data/db.ts'
-import { get, post, sessionCookieFrom } from './support/router.ts'
+import { db, pool } from '../app/data/db.ts'
+import { setUserAdmin } from '../app/data/users.ts'
+import { get, logIn, post } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
 // Admins making and unmaking admins, through the real router — and the admin
@@ -18,13 +19,6 @@ describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
   let adminCookie: string
   let memberCookie: string
 
-  async function logIn(user: TestUser): Promise<string> {
-    const response = await post('/auth/login', { identifier: user.email, password: PASSWORD })
-    const cookie = sessionCookieFrom(response)
-    assert.ok(cookie, 'expected the login to start a session')
-    return cookie
-  }
-
   async function isAdmin(user: TestUser): Promise<boolean> {
     const { rows } = await pool.query<{ is_admin: boolean }>('select is_admin from users where id = $1', [
       user.id,
@@ -36,9 +30,9 @@ describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
     const hash = await hashPassword(PASSWORD)
     admin = await insertUser('admins-admin', hash)
     member = await insertUser('admins-member', hash)
-    await pool.query('update users set is_admin = true where id = $1', [admin.id])
-    adminCookie = await logIn(admin)
-    memberCookie = await logIn(member)
+    await setUserAdmin(db, admin.id, true)
+    adminCookie = await logIn(admin.email, PASSWORD)
+    memberCookie = await logIn(member.email, PASSWORD)
   })
 
   after(async () => {

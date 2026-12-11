@@ -2,24 +2,18 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import { routes } from '../../../routes.ts'
+import type { ImportPageProps } from '../file-import-actions.tsx'
 import { LetterboxdImportForm } from '../../../browser/letterboxd-import-form.tsx'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
 import { card } from '../../../ui/shared/card.ts'
-
-export interface LetterboxdImportPageProps {
-  displayName: string
-  error?: string
-  // Set when an earlier upload is still waiting to be matched or reviewed.
-  pendingHref?: string
-}
 
 // What explains why an upload is still worth doing alongside the feed: the
 // feed can't reach back past ~50 films.
 const BACKFILL_LEAD =
   'The feed only reaches your fifty most recent films, so your back catalogue comes as a file. '
 
-export function LetterboxdImportPage(handle: Handle<LetterboxdImportPageProps>) {
+export function LetterboxdImportPage(handle: Handle<ImportPageProps>) {
   return () => {
     const { displayName, error, pendingHref } = handle.props
 

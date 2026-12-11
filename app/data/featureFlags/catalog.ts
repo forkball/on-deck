@@ -6,8 +6,8 @@
 // on or off by hand — lives in the database, and is changed at /admin/flags. A
 // flag added here and nowhere else is at 0% for everyone until someone raises it.
 //
-// Retiring one: delete the check, then the entry here. A row the database still
-// holds for a key that is gone is never read again.
+// Retiring one: delete the check, then the entry here. Its stored state is
+// deleted by a release a week later (retirement.ts).
 //
 // Database-free, like the rest of the rules, so they are tested directly.
 
@@ -24,9 +24,6 @@ export interface FeatureFlagDefinition {
 //     name: 'New activity feed',
 //     description: 'What turning it on changes, for whoever is deciding whether to.',
 //   },
-//
-// The Letterboxd diary sync was the first flag, and shipped to everyone; its
-// stored state is what the cleanup on /admin/flags is for.
 export const FEATURE_FLAGS = {} as const satisfies Record<string, FeatureFlagDefinition>
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS

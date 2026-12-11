@@ -5,6 +5,7 @@ import { displayLabel } from '../../../data/users.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Button } from '../../../ui/shared/form-controls.tsx'
+import { ActionsHeading } from '../actions-heading.tsx'
 import { adminFormStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { DeleteForm } from '../delete-form.tsx'
 import { MemberField } from '../member-field.tsx'
@@ -34,9 +35,7 @@ export function AdminAdminsPage(handle: Handle<AdminAdminsPageProps>) {
           <thead>
             <tr>
               <th>Admin</th>
-              <th class="count">
-                <span class="visually-hidden">Actions</span>
-              </th>
+              <ActionsHeading />
             </tr>
           </thead>
           <tbody>

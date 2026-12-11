@@ -5,6 +5,7 @@ import { db, pool } from '../app/data/db.ts'
 import type { FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
 import {
   assignFlag,
+  deleteFlagState,
   isFeatureEnabled,
   loadFlagAssignments,
   loadFlagSummaries,
@@ -14,7 +15,7 @@ import {
 } from '../app/data/featureFlags/flags.ts'
 import { FLAG_RETIREMENT_GRACE_MS } from '../app/data/featureFlags/retirement.ts'
 import { rolloutBucket, userTargetKey } from '../app/data/featureFlags/rollout.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
+import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp, type TestUser } from './support/db.ts'
 
 // Flag state as Postgres holds it, read back the way a gated feature asks.
 //
@@ -24,7 +25,7 @@ import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './s
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
 describe('feature flag state', { skip: skipWithoutDatabase }, () => {
-  const KEY = `test_flag_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` as FeatureFlagKey
+  const KEY = `test_flag_${uniqueStamp()}` as FeatureFlagKey
   let members: TestUser[] = []
 
   // The members on either side of a rollout, found rather than assumed, so the
@@ -38,7 +39,7 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await pool.query('delete from feature_flags where key = $1', [KEY])
+    await deleteFlagState(db, KEY)
     await deleteUsers(members.map((member) => member.id))
     await pool.end()
   })
@@ -120,7 +121,7 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
       assert.equal(await isFeatureEnabled(db, fresh, other!), false)
       assert.equal((await loadFlagSummaries(db)).get(fresh)?.rolloutPercent, 0)
     } finally {
-      await pool.query('delete from feature_flags where key = $1', [fresh])
+      await deleteFlagState(db, fresh)
     }
   })
 

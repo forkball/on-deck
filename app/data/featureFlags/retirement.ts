@@ -1,6 +1,6 @@
 // When a flag the code no longer defines has its stored state deleted. Every
 // release stamps the flags its catalog defines (`last_defined_at`), and deletes
-// those it hasn't seen for this long — see scripts/retire-flags.ts.
+// those it hasn't seen for this long — see db/retire-flags.ts.
 //
 // A week rather than at once because a rollback is a release too: code from
 // before a flag existed would otherwise delete that flag's rollout and everyone

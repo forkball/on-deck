@@ -5,11 +5,11 @@ import { Auth } from 'remix/middleware/auth'
 
 import { db, pool } from '../app/data/db.ts'
 import type { FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
-import { assignFlag } from '../app/data/featureFlags/flags.ts'
+import { assignFlag, deleteFlagState } from '../app/data/featureFlags/flags.ts'
 import type { User } from '../app/data/schema.ts'
 import { requireAuth } from '../app/middleware/auth.ts'
 import { requireFeature } from '../app/middleware/requireFeature.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp } from './support/db.ts'
 
 // The gate a flagged controller lists, in the order it is documented to go:
 // after requireAuth. That is an ordering, which nothing but a test notices when
@@ -20,7 +20,7 @@ import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 // other test file running against this database.
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
-const KEY = `test_gate_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` as FeatureFlagKey
+const KEY = `test_gate_${uniqueStamp()}` as FeatureFlagKey
 const REACHED = new Response('reached the action', { status: 200 })
 const CHAIN = [requireAuth<User>(), requireFeature(KEY)]
 
@@ -61,7 +61,7 @@ describe('requireFeature', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await pool.query('delete from feature_flags where key = $1', [KEY])
+    await deleteFlagState(db, KEY)
     await deleteUsers([switchedOn.id, switchedOff.id])
     await pool.end()
   })

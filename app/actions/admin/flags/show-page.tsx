@@ -2,12 +2,13 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import { flagDefinition, type FeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
-import type { FlagAssignment, FlagSummary } from '../../../data/featureFlags/flags.ts'
+import type { FlagAssignment } from '../../../data/featureFlags/flags.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, ChoiceGroup, RadioOption, TextInput } from '../../../ui/shared/form-controls.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
+import { ActionsHeading } from '../actions-heading.tsx'
 import { adminFormStyle, adminLeadStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { DeleteForm } from '../delete-form.tsx'
 import { MemberField } from '../member-field.tsx'
@@ -15,7 +16,7 @@ import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
 
 export interface AdminFlagPageProps {
   flagKey: FeatureFlagKey
-  summary: FlagSummary
+  rolloutPercent: number
   assignments: FlagAssignment[]
   outcome: OutcomeMessages
   displayName: string
@@ -25,7 +26,7 @@ export interface AdminFlagPageProps {
 // over the rollout either way.
 export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
   return () => {
-    const { flagKey, summary, assignments, outcome, displayName } = handle.props
+    const { flagKey, rolloutPercent, assignments, outcome, displayName } = handle.props
     const flag = flagDefinition(flagKey)
 
     return (
@@ -52,7 +53,7 @@ export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
                 inputMode="numeric"
                 pattern="[0-9]{1,3}"
                 required
-                defaultValue={String(summary.rolloutPercent)}
+                defaultValue={String(rolloutPercent)}
               />
             </Field>
             <div>
@@ -93,9 +94,7 @@ export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
                 <tr>
                   <th>Member</th>
                   <th>Switched</th>
-                  <th class="count">
-                    <span class="visually-hidden">Actions</span>
-                  </th>
+                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>

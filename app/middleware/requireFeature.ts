@@ -1,10 +1,9 @@
-import { Auth } from 'remix/middleware/auth'
 import type { Middleware } from 'remix/router'
 
 import { db } from '../data/db.ts'
 import type { FeatureFlagKey } from '../data/featureFlags/catalog.ts'
 import { isFeatureEnabled } from '../data/featureFlags/flags.ts'
-import type { User } from '../data/schema.ts'
+import { signedInUser } from './auth.ts'
 
 // Closes a controller's routes to everyone the flag is off for. Hiding a form
 // isn't enough on its own: its routes stay mapped, so a POST would still reach
@@ -18,12 +17,10 @@ import type { User } from '../data/schema.ts'
 // is ever judged on the flag.
 export function requireFeature(key: FeatureFlagKey): Middleware {
   return async (context, next) => {
-    // Typed loosely because a standalone middleware carries none of the identity
-    // type requireAuth gives the actions, and read defensively so a gate that
-    // cannot identify the caller closes rather than throws. The app's own `db`,
-    // as loadAuth reads it, since an untyped middleware can't name Database's type.
-    const auth = context.get(Auth) as { identity?: User } | undefined
-    const enabled = auth?.identity != null && (await isFeatureEnabled(db, key, auth.identity))
+    // The app's own `db`, as loadAuth reads it, since an untyped middleware
+    // can't name Database's type.
+    const user = signedInUser(context)
+    const enabled = user != null && (await isFeatureEnabled(db, key, user))
 
     return enabled ? next() : new Response('Not Found', { status: 404 })
   }

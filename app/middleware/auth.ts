@@ -1,5 +1,5 @@
 import { completeAuth } from 'remix/auth'
-import { auth, createSessionAuthScheme, requireAuth as requireAuthBase } from 'remix/middleware/auth'
+import { Auth, auth, createSessionAuthScheme, requireAuth as requireAuthBase } from 'remix/middleware/auth'
 import { redirect } from 'remix/response/redirect'
 
 import { db } from '../data/db.ts'
@@ -59,4 +59,13 @@ export function requireAuth<identity = unknown>() {
       return redirect(routes.auth.login.index.href(null, { searchParams: { next } }), 303)
     },
   })
+}
+
+// The signed-in member, for a standalone gate listed after requireAuth
+// (requireAdmin, requireFeature). Such a middleware carries none of the
+// identity type requireAuth gives the actions, so it is read here, and
+// defensively: a gate that can't identify the caller closes rather than throws.
+export function signedInUser(context: { get(key: typeof Auth): unknown }): User | null {
+  const value = context.get(Auth) as { identity?: User } | undefined
+  return value?.identity ?? null
 }

@@ -8,21 +8,19 @@ import { parseFeatureFlagKey, type FeatureFlagKey } from '../../../data/featureF
 import {
   assignFlag,
   deleteFlagState,
-  EMPTY_FLAG_SUMMARY,
   loadFlagAssignments,
+  loadFlagRollout,
   loadFlagSummaries,
   setRolloutPercent,
   unassignFlag,
 } from '../../../data/featureFlags/flags.ts'
 import { parseRolloutPercent } from '../../../data/featureFlags/rollout.ts'
-import type { User } from '../../../data/schema.ts'
 import { displayLabel, findUserByIdentifier } from '../../../data/users.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
 import { notFound, parseIdParam } from '../../route-params.ts'
 import { memberFieldSchema, noSuchMember } from '../member-field.tsx'
 import { outcomeFrom, redirectWithOutcome, type AdminOutcome } from '../outcome.tsx'
-import { requireAdmin } from '../require-admin.ts'
+import { adminMiddleware } from '../require-admin.ts'
 import { AdminFlagsPage } from './index-page.tsx'
 import { AdminFlagPage } from './show-page.tsx'
 
@@ -39,7 +37,7 @@ function back(flagKey: FeatureFlagKey, outcome: AdminOutcome): Response {
 }
 
 export default createController(routes.admin.flags, {
-  middleware: [requireAuth<User>(), requireAdmin],
+  middleware: [...adminMiddleware],
   actions: {
     async index(context) {
       return context.render(
@@ -56,15 +54,15 @@ export default createController(routes.admin.flags, {
       if (!flagKey) return notFound()
 
       const db = context.get(Database)
-      const [summaries, assignments] = await Promise.all([
-        loadFlagSummaries(db),
+      const [rolloutPercent, assignments] = await Promise.all([
+        loadFlagRollout(db, flagKey),
         loadFlagAssignments(db, flagKey),
       ])
 
       return context.render(
         <AdminFlagPage
           flagKey={flagKey}
-          summary={summaries.get(flagKey) ?? EMPTY_FLAG_SUMMARY}
+          rolloutPercent={rolloutPercent}
           assignments={assignments}
           outcome={outcomeFrom(context.url)}
           displayName={displayLabel(context.get(Auth).identity)}

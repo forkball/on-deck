@@ -151,7 +151,6 @@ export default createController(routes.profile, {
 
     async import(context) {
       const auth = context.get(Auth)
-      const db = context.get(Database)
 
       return context.render(
         <ImportPage
@@ -160,7 +159,7 @@ export default createController(routes.profile, {
             letterboxdConnected: auth.identity.letterboxd_username != null,
             steamConnected: auth.identity.steam_id != null,
           }}
-          waitingImports={await loadWaitingImports(db, auth.identity.id)}
+          waitingImports={await loadWaitingImports(context.get(Database), auth.identity.id)}
         />,
       )
     },

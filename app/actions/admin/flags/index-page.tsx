@@ -8,6 +8,7 @@ import { routes } from '../../../routes.ts'
 import { formatDay } from '../../../ui/components/dates.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
+import { ActionsHeading } from '../actions-heading.tsx'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { DeleteForm } from '../delete-form.tsx'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
@@ -100,9 +101,7 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
                 <tr>
                   <th>Flag</th>
                   <CountHeaders />
-                  <th class="count">
-                    <span class="visually-hidden">Actions</span>
-                  </th>
+                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>
@@ -113,7 +112,7 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
                       <td>
                         <code>{key}</code>
                         <span mix={adminRowNoteStyle}>
-                          Deleted by the first deploy after {formatDay(retiresAt(summary.lastDefinedAt!))}
+                          Deleted by the first deploy after {formatDay(retiresAt(summary.lastDefinedAt))}
                         </span>
                       </td>
                       <CountCells summary={summary} />
