@@ -8,6 +8,7 @@ import { ExpandableText } from '../../ui/components/expandable-text.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { formatDay } from '../../ui/components/dates.ts'
 
 export interface NotificationsPageProps {
   notifications: NotificationSummary[]
@@ -83,11 +84,7 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
             })}
           >
             {notifications.map((notification) => {
-              const date = new Date(notification.createdAt).toLocaleDateString(undefined, {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              })
+              const date = formatDay(notification.createdAt)
               const list = notification.type === 'title' ? unlockedList(notification) : null
 
               return (

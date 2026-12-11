@@ -8,9 +8,11 @@ import {
   isFeatureEnabled,
   loadFlagAssignments,
   loadFlagSummaries,
+  retireUndefinedFlags,
   setRolloutPercent,
   unassignFlag,
 } from '../app/data/featureFlags/flags.ts'
+import { FLAG_RETIREMENT_GRACE_MS } from '../app/data/featureFlags/retirement.ts'
 import { rolloutBucket, userTargetKey } from '../app/data/featureFlags/rollout.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
@@ -119,6 +121,44 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
       assert.equal((await loadFlagSummaries(db)).get(fresh)?.rolloutPercent, 0)
     } finally {
       await pool.query('delete from feature_flags where key = $1', [fresh])
+    }
+  })
+
+  // What every release does. Other test files' made-up flags are written moments
+  // ago, inside the grace period, so a release run here never touches them.
+  it('deletes only flags undefined for longer than the grace period, on release', async () => {
+    const now = Date.now()
+    const longGone = `${KEY}_long_gone` as FeatureFlagKey
+    const justGone = `${KEY}_just_gone` as FeatureFlagKey
+    const stillDefined = `${KEY}_still_defined` as FeatureFlagKey
+    const [member] = members
+    const keys = [longGone, justGone, stillDefined]
+    try {
+      for (const key of keys) await assignFlag(db, key, member!.id, true)
+      const weekAndADayAgo = now - FLAG_RETIREMENT_GRACE_MS - 24 * 60 * 60 * 1000
+      await pool.query('update feature_flags set last_defined_at = $2 where key = any($1)', [
+        [longGone, stillDefined],
+        weekAndADayAgo,
+      ])
+      await pool.query('update feature_flags set last_defined_at = $2 where key = $1', [
+        justGone,
+        now - 60_000,
+      ])
+
+      const deleted = await retireUndefinedFlags(db, [stillDefined], now)
+
+      assert.ok(deleted.includes(longGone), 'the flag gone for over a week is deleted')
+      assert.ok(!deleted.includes(justGone), 'a flag gone a minute survives a rollback window')
+      assert.ok(!deleted.includes(stillDefined), 'a defined flag is never deleted, however old its stamp')
+
+      const summaries = await loadFlagSummaries(db)
+      assert.equal(summaries.has(longGone), false)
+      assert.equal(summaries.get(stillDefined)?.lastDefinedAt, now)
+      // Its assignments go with it.
+      const { rows } = await pool.query('select 1 from feature_flag_users where flag_key = $1', [longGone])
+      assert.equal(rows.length, 0)
+    } finally {
+      await pool.query('delete from feature_flags where key = any($1)', [keys])
     }
   })
 })

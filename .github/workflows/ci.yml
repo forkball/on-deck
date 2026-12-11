@@ -40,7 +40,9 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npm run db:migrate
+      # The release step as Fly runs it — the migrations, then retiring flags —
+      # so a broken one fails here rather than aborting a deploy.
+      - run: npm run release
       - run: npm test
 
   deploy:

@@ -381,6 +381,9 @@ export const featureFlags = table({
     key: c.text().notNull(),
     rollout_percent: c.integer().notNull().default(0),
     updated_at: c.integer().notNull(),
+    // When a release last found this flag in the catalog — see
+    // scripts/retire-flags.ts and the 20261212120000 migration.
+    last_defined_at: c.integer().notNull(),
   },
 })
 

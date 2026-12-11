@@ -207,8 +207,12 @@ does nothing on its own.
     which answers 404 to anyone it is off for. Users are the only target for
     now. Admin opens no feature by itself: a new admin is switched on like
     anyone else. Shipping a flagged feature means deleting its checks and its
-    catalog entry; its stored state then shows as retired on `/admin/flags`,
-    where Clear deletes it (refused for a flag still defined). The catalog
+    catalog entry; its stored state then shows as retired on `/admin/flags`.
+    Every release (`npm run release`, fly.toml's `release_command`, after the
+    migrations) runs `db/retire-flags.ts`, which stamps each defined flag's
+    `last_defined_at` and deletes flags undefined for a week (`retirement`) —
+    a week so a rollback to code from before a flag existed doesn't wipe it.
+    Clear on the page deletes one now (refused for a flag still defined). The catalog
     can be empty — read a definition through `flagDefinition`, since indexing
     an empty `FEATURE_FLAGS` typechecks to `never`
   - `app/data/recommendations/` — the generation pipeline: `picks` asks the model,

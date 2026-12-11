@@ -29,8 +29,11 @@ swap_size_mb = 512
 # deploy overlaps old and new code anyway, every migration has to be
 # compatible with the version already running. Anything that isn't needs a
 # maintenance window or an expand/contract sequence.
+#
+# After the migrations, the release also deletes the stored state of feature
+# flags the code stopped defining over a week ago (db/retire-flags.ts).
 [deploy]
-  release_command = "npm run db:migrate"
+  release_command = "npm run release"
 
 [env]
   PORT = "8080"

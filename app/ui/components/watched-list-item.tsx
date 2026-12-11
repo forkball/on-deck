@@ -11,6 +11,7 @@ import { PlatformList } from './platform-list.tsx'
 import { DislikedDisplay, StarRatingDisplay } from './star-rating.tsx'
 import { Link } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
+import { formatDay } from './dates.ts'
 
 export interface WatchedListItemProps {
   interaction: UserMediaInteraction
@@ -34,11 +35,7 @@ export function WatchedListItem(handle: Handle<WatchedListItemProps>) {
     // Derived from the row's own item rather than threaded in: a logged
     // book must read "Read", not "Watched".
     const status = statusLabel(interaction.status, item?.type)
-    const loggedDate = new Date(interaction.updated_at).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
+    const loggedDate = formatDay(interaction.updated_at)
 
     return (
       <li

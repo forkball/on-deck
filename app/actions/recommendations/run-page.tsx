@@ -15,6 +15,7 @@ import { UnconfirmedPickList } from './unconfirmed-pick.tsx'
 import { getCatalogProvider } from '../../data/catalog/provider.ts'
 import { DEFAULT_MEDIA_TYPE, mediaTypeUiFor, parseMediaType } from '../../mediaTypes.ts'
 import { backLinkFrom } from '../../ui/back-link.ts'
+import { formatDay } from '../../ui/components/dates.ts'
 
 const PLAYER_TYPE_LABELS: Record<string, string> = {
   singleplayer: 'Singleplayer',
@@ -148,11 +149,7 @@ export interface RecommendationRunPageProps {
 export function RecommendationRunPage(handle: Handle<RecommendationRunPageProps>) {
   return () => {
     const { run, displayName, prunedOldestRun, from } = handle.props
-    const date = new Date(run.createdAt).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
+    const date = formatDay(run.createdAt)
     const forLabel = ['you', ...run.otherMemberLabels].join(', ')
     const paramLines = describeParams(run.params, run.mediaType)
     const backLink = backLinkFrom(from)

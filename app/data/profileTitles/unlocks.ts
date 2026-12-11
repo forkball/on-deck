@@ -1,4 +1,5 @@
-import { rowsOf, type Db } from '../db.ts'
+import type { Db } from '../db.ts'
+import { rowsOf } from '../rowsOf.ts'
 import { parseMediaMetadata } from '../mediaMetadata.ts'
 import { createTitleNotification } from '../notifications.ts'
 import { users, userTitles } from '../schema.ts'

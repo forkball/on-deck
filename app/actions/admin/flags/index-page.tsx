@@ -3,7 +3,9 @@ import { css } from 'remix/component'
 
 import { FEATURE_FLAG_KEYS, flagDefinition, parseFeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
 import { EMPTY_FLAG_SUMMARY, type FlagSummary } from '../../../data/featureFlags/flags.ts'
+import { retiresAt } from '../../../data/featureFlags/retirement.ts'
 import { routes } from '../../../routes.ts'
+import { formatDay } from '../../../ui/components/dates.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
@@ -90,8 +92,8 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
           <section mix={adminSectionStyle}>
             <h2>Retired</h2>
             <p mix={adminLeadStyle}>
-              Still stored, though the code no longer defines them, so nothing reads them. Clearing one
-              deletes its rollout and everyone switched by hand.
+              Removed from the code, so nothing reads them. A deploy deletes each one a week after the code
+              stopped defining it, rollout and everyone switched by hand; Clear deletes it now.
             </p>
             <table mix={adminTableStyle}>
               <thead>
@@ -104,17 +106,23 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
                 </tr>
               </thead>
               <tbody>
-                {retired.map((key) => (
-                  <tr key={key}>
-                    <td>
-                      <code>{key}</code>
-                    </td>
-                    <CountCells summary={summaries.get(key)!} />
-                    <td class="count">
-                      <DeleteForm action={routes.admin.flags.purge.href({ flagKey: key })} label="Clear" />
-                    </td>
-                  </tr>
-                ))}
+                {retired.map((key) => {
+                  const summary = summaries.get(key)!
+                  return (
+                    <tr key={key}>
+                      <td>
+                        <code>{key}</code>
+                        <span mix={adminRowNoteStyle}>
+                          Deleted by the first deploy after {formatDay(retiresAt(summary.lastDefinedAt!))}
+                        </span>
+                      </td>
+                      <CountCells summary={summary} />
+                      <td class="count">
+                        <DeleteForm action={routes.admin.flags.purge.href({ flagKey: key })} label="Clear" />
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </section>
