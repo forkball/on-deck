@@ -206,7 +206,20 @@ does nothing on its own.
     `requireFeature(key)` (`middleware/requireFeature.ts`) after `requireAuth`,
     which answers 404 to anyone it is off for. Users are the only target for
     now. Admin opens no feature by itself: a new admin is switched on like
-    anyone else
+    anyone else. Shipping a flagged feature means deleting its checks and its
+    catalog entry; its stored state then shows as retired on `/admin/flags`,
+    where Clear deletes it (refused for a flag still defined). The catalog
+    can be empty — read a definition through `flagDefinition`, since indexing
+    an empty `FEATURE_FLAGS` typechecks to `never`
+- The admin area (`/admin`, `app/actions/admin/`) is for `users.is_admin` only:
+  every controller under it lists `requireAdmin` after `requireAuth`, which
+  answers 404, so to anyone else it isn't there. The only way in is a link on an
+  admin's own profile. Admins make and revoke other admins at `/admin/admins`
+  (`setUserAdmin` in `data/users.ts`; nobody can revoke themselves, so there is
+  always one left); `scripts/set-admin.ts` is for the first. Its pages share
+  `admin-styles`, `outcome` (a form post's notice or error, carried on the
+  redirect and shown as a toast), `member-field` (naming a member by username
+  or email) and `delete-form`
   - `app/data/recommendations/` — the generation pipeline: `picks` asks the model,
     `matching` resolves picks to catalog entries, `exclusions` decides what a run
     may not suggest (database-free, so the rule can be tested directly),

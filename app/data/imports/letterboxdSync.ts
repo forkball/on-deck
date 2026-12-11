@@ -12,7 +12,6 @@ import {
   type MediaItem,
   type User,
 } from '../schema.ts'
-import { isFeatureEnabled } from '../featureFlags/flags.ts'
 import { fetchLetterboxdFeed, type LetterboxdEntry } from './letterboxdFeed.ts'
 import { ImportError } from './importError.ts'
 import { logger } from '../../log.ts'
@@ -433,34 +432,12 @@ const inFlight = new Map<number, Promise<LetterboxdSyncResult>>()
 // cooldown is there to keep page loads off Letterboxd — see COOLDOWN_MS — and
 // a click is not a page load. It does not skip the dedup above: a sync already
 // reading the feed is the fresh read being asked for, so the caller joins it.
-//
-// The sync comes back boxed, `{ run }`, because the flag check makes this async
-// and an async function can't hand back a promise without awaiting it — and
-// two of the three callers must not wait for the sync itself. Never rejects:
-// a failed flag check closes the gate, and the sync's own failure is on `run`.
-async function startSync(
-  db: Db,
-  user: User,
-  force = false,
-): Promise<{ run: Promise<LetterboxdSyncResult> } | null> {
-  // The one place all three triggers pass through, so the gate is checked here
-  // rather than at each of them. Checked first, so a member without the flag
-  // costs one query and no more. A database that can't answer it is no reason
-  // for a page that only wanted a fresher log to fail.
-  try {
-    if (!(await isFeatureEnabled(db, 'letterboxd_feed_sync', user))) return null
-  } catch (error) {
-    log.error(`flag check failed for user ${user.id}`, error)
-    return null
-  }
-
-  // Nothing below awaits before inFlight is set, so two calls that both passed
-  // the gate above still meet at the dedup.
+function startSync(db: Db, user: User, force = false): Promise<LetterboxdSyncResult> | null {
   const username = user.letterboxd_username
   if (!username) return null
 
   const running = inFlight.get(user.id)
-  if (running) return { run: running }
+  if (running) return running
 
   const syncedAt = user.letterboxd_synced_at
   if (!force && syncedAt != null && Date.now() - syncedAt < COOLDOWN_MS) return null
@@ -476,7 +453,7 @@ async function startSync(
   })
 
   inFlight.set(user.id, run)
-  return { run }
+  return run
 }
 
 // What the two triggers with nobody waiting on them do with a failure. There is
@@ -495,7 +472,10 @@ function swallow(userId: number, run: Promise<LetterboxdSyncResult>): Promise<vo
 // time it is looked at — connecting an account. Never awaited on a render: a feed fetch plus a detail
 // lookup per new film does not belong on the response path.
 export function syncLetterboxdInBackground(db: Db, user: User): void {
-  void startSync(db, user).then((started) => started && swallow(user.id, started.run))
+  const run = startSync(db, user)
+  if (!run) return
+
+  void swallow(user.id, run)
 }
 
 // For a caller about to read the log that would rather not read a stale one, so
@@ -503,13 +483,10 @@ export function syncLetterboxdInBackground(db: Db, user: User): void {
 // reason to fail or stall the thing the member actually asked for; the sync
 // carries on in the background either way.
 export async function syncLetterboxdBeforeReading(db: Db, user: User): Promise<void> {
-  const started = await startSync(db, user)
-  if (!started) return
+  const run = startSync(db, user)
+  if (!run) return
 
-  await Promise.race([
-    swallow(user.id, started.run),
-    new Promise((resolve) => setTimeout(resolve, WAIT_MS).unref()),
-  ])
+  await Promise.race([swallow(user.id, run), new Promise((resolve) => setTimeout(resolve, WAIT_MS).unref())])
 }
 
 // A member asking for the diary to be read now, and waiting for it. Awaited
@@ -522,9 +499,9 @@ export async function syncLetterboxdBeforeReading(db: Db, user: User): Promise<v
 // one has a person reading the page it lands on. A feed gone private should say
 // so rather than look like a diary with nothing in it.
 //
-// Null when there is nothing to sync — no username, or the gate is closed.
+// Null when there is nothing to sync — no username.
 export async function syncLetterboxdNow(db: Db, user: User): Promise<LetterboxdSyncResult | null> {
-  const started = await startSync(db, user, true)
+  const run = startSync(db, user, true)
 
-  return started ? started.run : null
+  return run ? run : null
 }

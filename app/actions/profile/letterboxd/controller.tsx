@@ -14,7 +14,6 @@ import {
 } from '../../../data/imports/letterboxdSync.ts'
 import { users, type User } from '../../../data/schema.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
-import { requireFeature } from '../../../middleware/requireFeature.ts'
 import { routes } from '../../../routes.ts'
 import { logger } from '../../../log.ts'
 import { count } from '../../../ui/shared/count.ts'
@@ -75,7 +74,7 @@ export function describeSync(result: LetterboxdSyncResult): string {
 // Not a linked account — the feed this names is public, so nothing here proves
 // the member typing it is the member it belongs to. The page says as much.
 export default createController(routes.profile.letterboxd, {
-  middleware: [requireAuth<User>(), requireFeature('letterboxd_feed_sync')],
+  middleware: [requireAuth<User>()],
   actions: {
     async connect(context) {
       const auth = context.get(Auth)

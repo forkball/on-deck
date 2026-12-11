@@ -2,11 +2,9 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
-import { assignFlag } from '../app/data/featureFlags/flags.ts'
 import {
   COOLDOWN_MS,
   syncLetterboxdBeforeReading,
-  syncLetterboxdInBackground,
   syncLetterboxdNow,
 } from '../app/data/imports/letterboxdSync.ts'
 import { users, type User } from '../app/data/schema.ts'
@@ -41,8 +39,6 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
 
     userId = (await insertUser('cooldown-test')).id
     await db.update(users, userId, { letterboxd_username: 'someone' })
-    // By hand rather than by rollout, which this database may hold anywhere.
-    await assignFlag(db, 'letterboxd_feed_sync', userId, true)
   })
 
   after(async () => {
@@ -107,17 +103,5 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
     assert.equal(fetches, 0)
 
     await db.update(users, userId, { letterboxd_username: 'someone' })
-  })
-
-  it('says nothing and touches nothing while the gate is closed', async () => {
-    fetches = 0
-    await assignFlag(db, 'letterboxd_feed_sync', userId, false)
-    await syncedAgo(COOLDOWN_MS + 60 * 1000)
-
-    syncLetterboxdInBackground(db, await load())
-    assert.equal(await syncLetterboxdNow(db, await load()), null)
-
-    assert.equal(fetches, 0)
-    await assignFlag(db, 'letterboxd_feed_sync', userId, true)
   })
 })

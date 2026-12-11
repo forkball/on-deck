@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+
+import { hashPassword } from '../app/actions/auth/password.ts'
+import { pool } from '../app/data/db.ts'
+import { get, post, sessionCookieFrom } from './support/router.ts'
+import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
+
+// Admins making and unmaking admins, through the real router — and the admin
+// area as a whole being invisible to everyone else.
+//
+// Needs a migrated database: `npm run db:up && npm run db:migrate`.
+describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
+  const PASSWORD = 'correct-horse-battery'
+
+  let admin: TestUser
+  let member: TestUser
+  let adminCookie: string
+  let memberCookie: string
+
+  async function logIn(user: TestUser): Promise<string> {
+    const response = await post('/auth/login', { identifier: user.email, password: PASSWORD })
+    const cookie = sessionCookieFrom(response)
+    assert.ok(cookie, 'expected the login to start a session')
+    return cookie
+  }
+
+  async function isAdmin(user: TestUser): Promise<boolean> {
+    const { rows } = await pool.query<{ is_admin: boolean }>('select is_admin from users where id = $1', [
+      user.id,
+    ])
+    return rows[0]!.is_admin
+  }
+
+  before(async () => {
+    const hash = await hashPassword(PASSWORD)
+    admin = await insertUser('admins-admin', hash)
+    member = await insertUser('admins-member', hash)
+    await pool.query('update users set is_admin = true where id = $1', [admin.id])
+    adminCookie = await logIn(admin)
+    memberCookie = await logIn(member)
+  })
+
+  after(async () => {
+    await deleteUsers([admin.id, member.id])
+    await pool.end()
+  })
+
+  it('does not exist for a member who is not an admin', async () => {
+    for (const path of ['/admin', '/admin/admins', '/admin/credits', '/admin/flags']) {
+      assert.equal((await get(path, memberCookie)).status, 404, path)
+    }
+    assert.equal((await post('/admin/admins', { identifier: member.displayName }, memberCookie)).status, 404)
+    assert.equal(await isAdmin(member), false)
+  })
+
+  it('links to the area from an admin’s own profile, and only theirs', async () => {
+    assert.match((await get('/profile', adminCookie)).body, /href="\/admin"/)
+    assert.doesNotMatch((await get('/profile', memberCookie)).body, /href="\/admin"/)
+  })
+
+  it('opens on every admin page', async () => {
+    const index = await get('/admin', adminCookie)
+    assert.equal(index.status, 200)
+    for (const href of ['/admin/flags', '/admin/admins', '/admin/credits']) {
+      assert.match(index.body, new RegExp(`href="${href}"`))
+    }
+  })
+
+  it('says so when nobody has that name', async () => {
+    const response = await post('/admin/admins', { identifier: 'nobody-by-this-name' }, adminCookie)
+    assert.equal(response.status, 303)
+    assert.match(response.location ?? '', /error=/)
+  })
+
+  // In force on the very next request: the session reloads the user row.
+  it('makes a member an admin, who can then reach the area', async () => {
+    const granted = await post('/admin/admins', { identifier: member.email }, adminCookie)
+    assert.equal(granted.status, 303)
+    assert.match(granted.location ?? '', /notice=/)
+    assert.equal(await isAdmin(member), true)
+
+    assert.equal((await get('/admin', memberCookie)).status, 200)
+    assert.match((await get('/admin/admins', adminCookie)).body, new RegExp(member.displayName))
+  })
+
+  it('takes it away again', async () => {
+    const revoked = await post(`/admin/admins/${member.id}`, { _method: 'DELETE' }, adminCookie)
+    assert.equal(revoked.status, 303)
+    assert.equal(await isAdmin(member), false)
+    assert.equal((await get('/admin', memberCookie)).status, 404)
+  })
+
+  // Otherwise the last admin could leave nobody able to use the page.
+  it('refuses an admin revoking themselves', async () => {
+    const response = await post(`/admin/admins/${admin.id}`, { _method: 'DELETE' }, adminCookie)
+    assert.equal(response.status, 303)
+    assert.match(response.location ?? '', /error=/)
+    assert.equal(await isAdmin(admin), true)
+  })
+})

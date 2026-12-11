@@ -139,6 +139,8 @@ export const routes = route({
   // Admin-only views. Every controller under it lists requireAdmin
   // (actions/admin/require-admin.ts), which answers 403 to anyone else.
   admin: route('admin', {
+    // What there is to do here, linked from an admin's own profile.
+    index: get('/'),
     // How many members hold and wear each credit.
     credits: get('credits'),
     // Feature flags: every flag defined in app/data/featureFlags/catalog.ts,
@@ -149,6 +151,15 @@ export const routes = route({
       rollout: post(':flagKey/rollout'),
       assign: post(':flagKey/assignments'),
       unassign: del(':flagKey/assignments/:userId'),
+      // The cleanup for a flag the catalog no longer defines: its stored
+      // rollout and assignments. Refused for a flag still defined.
+      purge: del(':flagKey'),
+    }),
+    // Who is an admin, and making someone one or taking it away.
+    admins: route('admins', {
+      index: get('/'),
+      grant: post('/'),
+      revoke: del(':userId'),
     }),
   }),
   users: route('users', {

@@ -44,9 +44,7 @@ export interface SteamConnection {
 }
 
 export interface ConnectionsProps {
-  // Null when the feed sync is gated off, which takes the whole Letterboxd
-  // block off the page rather than showing something nobody can use.
-  letterboxd: LetterboxdConnection | null
+  letterboxd: LetterboxdConnection
   steam: SteamConnection
 }
 
@@ -289,7 +287,7 @@ export function Connections(handle: Handle<ConnectionsProps>) {
           your log exactly where it is.
         </p>
 
-        {letterboxd && <LetterboxdBlock connection={letterboxd} />}
+        <LetterboxdBlock connection={letterboxd} />
         <SteamBlock connection={steam} />
       </section>
     )

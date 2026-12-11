@@ -1,60 +1,127 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { FEATURE_FLAG_KEYS, FEATURE_FLAGS } from '../../../data/featureFlags/catalog.ts'
+import { FEATURE_FLAG_KEYS, flagDefinition, parseFeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
 import { EMPTY_FLAG_SUMMARY, type FlagSummary } from '../../../data/featureFlags/flags.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
-import { adminRowNoteStyle, adminTableStyle } from '../admin-table.ts'
+import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
+import { DeleteForm } from '../delete-form.tsx'
+import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
 
 export interface AdminFlagsPageProps {
   summaries: Map<string, FlagSummary>
+  outcome: OutcomeMessages
   displayName: string
 }
 
+const emptyStyle = css({ color: 'var(--muted)' })
+
+// The header both tables share: a flag's counts read the same either side.
+function CountHeaders() {
+  return () => (
+    <>
+      <th class="count">Rollout</th>
+      <th class="count">On by hand</th>
+      <th class="count">Off by hand</th>
+    </>
+  )
+}
+
+function CountCells(handle: Handle<{ summary: FlagSummary }>) {
+  return () => {
+    const { summary } = handle.props
+    return (
+      <>
+        <td class="count">{summary.rolloutPercent}%</td>
+        <td class="count">{summary.forcedOn}</td>
+        <td class="count">{summary.forcedOff}</td>
+      </>
+    )
+  }
+}
+
 // Every flag the code defines, with how far it is rolled out and how many
-// members are switched on or off by hand. Each opens the page that changes it.
+// members are switched on or off by hand, each opening the page that changes
+// it. Under them, the cleanup: state still stored for flags the code no longer
+// defines, which nothing reads, each with the button that clears it.
 export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
   return () => {
-    const { summaries, displayName } = handle.props
+    const { summaries, outcome, displayName } = handle.props
+    const retired = [...summaries.keys()].filter((key) => parseFeatureFlagKey(key) === null).sort()
 
     return (
-      <Page heading="Feature flags" displayName={displayName}>
-        <p mix={css({ margin: '0 0 8px', color: 'var(--soft)' })}>
+      <Page
+        heading="Feature flags"
+        displayName={displayName}
+        back={{ href: routes.admin.index.href(), label: '← Admin' }}
+      >
+        <OutcomeToast outcome={outcome} />
+        <p mix={adminLeadStyle}>
           Flags are defined in code, in <code>app/data/featureFlags/catalog.ts</code>. A new one starts at 0%.
         </p>
-        <table mix={adminTableStyle}>
-          <thead>
-            <tr>
-              <th>Flag</th>
-              <th class="count">Rollout</th>
-              <th class="count">On by hand</th>
-              <th class="count">Off by hand</th>
-            </tr>
-          </thead>
-          <tbody>
-            {FEATURE_FLAG_KEYS.map((key) => {
-              const flag = FEATURE_FLAGS[key]
-              const summary = summaries.get(key) ?? EMPTY_FLAG_SUMMARY
-              return (
+        {FEATURE_FLAG_KEYS.length === 0 ? (
+          <p mix={emptyStyle}>Nothing is behind a flag right now.</p>
+        ) : (
+          <table mix={adminTableStyle}>
+            <thead>
+              <tr>
+                <th>Flag</th>
+                <CountHeaders />
+              </tr>
+            </thead>
+            <tbody>
+              {FEATURE_FLAG_KEYS.map((key) => (
                 <tr key={key}>
                   <td>
                     <Link href={routes.admin.flags.show.href({ flagKey: key })}>
-                      <strong>{flag.name}</strong>
+                      <strong>{flagDefinition(key).name}</strong>
                     </Link>
                     <span mix={adminRowNoteStyle}>
                       <code>{key}</code>
                     </span>
                   </td>
-                  <td class="count">{summary.rolloutPercent}%</td>
-                  <td class="count">{summary.forcedOn}</td>
-                  <td class="count">{summary.forcedOff}</td>
+                  <CountCells summary={summaries.get(key) ?? EMPTY_FLAG_SUMMARY} />
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
+              ))}
+            </tbody>
+          </table>
+        )}
+
+        {retired.length > 0 && (
+          <section mix={adminSectionStyle}>
+            <h2>Retired</h2>
+            <p mix={adminLeadStyle}>
+              Still stored, though the code no longer defines them, so nothing reads them. Clearing one
+              deletes its rollout and everyone switched by hand.
+            </p>
+            <table mix={adminTableStyle}>
+              <thead>
+                <tr>
+                  <th>Flag</th>
+                  <CountHeaders />
+                  <th class="count">
+                    <span class="visually-hidden">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {retired.map((key) => (
+                  <tr key={key}>
+                    <td>
+                      <code>{key}</code>
+                    </td>
+                    <CountCells summary={summaries.get(key)!} />
+                    <td class="count">
+                      <DeleteForm action={routes.admin.flags.purge.href({ flagKey: key })} label="Clear" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
       </Page>
     )
   }

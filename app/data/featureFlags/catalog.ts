@@ -18,26 +18,26 @@ export interface FeatureFlagDefinition {
   description: string
 }
 
-export const FEATURE_FLAGS = {
-  // One flag for the whole of the RSS feature, removals included. Reading the
-  // diary and mirroring it are not two features to be sized up separately — a
-  // mirror that can only ever add is a half-kept promise — so there is one thing
-  // to switch on and one thing to reason about when deciding whether it is on.
-  //
-  // Removal is the only destructive thing the app does on its own, and there is
-  // nothing to restore a row from, so it is narrow by construction: only rows
-  // the feed itself wrote (source = 'letterboxd-feed'), and only those published
-  // inside the window the feed still covers — see selectRemovable.
-  letterboxd_feed_sync: {
-    name: 'Letterboxd diary sync',
-    description:
-      'Connecting a Letterboxd username in settings, and reading that diary feed into the log — new entries, edits and removals. Off, there are no requests to Letterboxd, and a connected username stays on its row, dormant.',
-  },
-} as const satisfies Record<string, FeatureFlagDefinition>
+// Empty while nothing is behind a flag. An entry looks like:
+//
+//   new_feed: {
+//     name: 'New activity feed',
+//     description: 'What turning it on changes, for whoever is deciding whether to.',
+//   },
+//
+// The Letterboxd diary sync was the first flag, and shipped to everyone; its
+// stored state is what the cleanup on /admin/flags is for.
+export const FEATURE_FLAGS = {} as const satisfies Record<string, FeatureFlagDefinition>
 
 export type FeatureFlagKey = keyof typeof FEATURE_FLAGS
 
 export const FEATURE_FLAG_KEYS = Object.keys(FEATURE_FLAGS) as FeatureFlagKey[]
+
+// One flag's definition. Read through here rather than indexing FEATURE_FLAGS,
+// which typechecks to nothing while the catalog is empty.
+export function flagDefinition(key: FeatureFlagKey): FeatureFlagDefinition {
+  return (FEATURE_FLAGS as Record<FeatureFlagKey, FeatureFlagDefinition>)[key]
+}
 
 // A key off a URL or a form, which is any text until checked against the list.
 export function parseFeatureFlagKey(value: string | undefined): FeatureFlagKey | null {

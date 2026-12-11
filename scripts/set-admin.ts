@@ -1,6 +1,7 @@
 // Grants or revokes the admin flag on one account. Admin is a maintenance
-// role, not something users hand each other, so it has no UI and no route —
-// this script is the only way to set it.
+// role, not something members hand each other: once there is one admin, the
+// rest are granted on /admin/admins, so this is for making the first one. The
+// page refuses an admin revoking themselves, so it can't leave nobody to use it.
 //
 // What it gives: exemption from the daily recommendation cap (see
 // app/data/recommendations/dailyLimit.ts), rematching a catalog entry, and the
@@ -21,8 +22,7 @@ import { Pool, types } from 'pg'
 
 import { createPostgresDatabase } from 'remix/data-table/postgres'
 
-import { users } from '../app/data/schema.ts'
-import { displayLabel, findUserByEmail, findUserByUsername } from '../app/data/users.ts'
+import { displayLabel, findUserByEmail, findUserByUsername, setUserAdmin } from '../app/data/users.ts'
 
 types.setTypeParser(types.builtins.INT8, (value) => parseInt(value, 10))
 types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
@@ -53,7 +53,7 @@ try {
   if (user.is_admin === !REVOKE) {
     console.log(`${displayLabel(user)} is already ${REVOKE ? 'not an admin' : 'an admin'} — nothing to do.`)
   } else {
-    await db.update(users, user.id, { is_admin: !REVOKE })
+    await setUserAdmin(db, user.id, !REVOKE)
     console.log(
       `${REVOKE ? 'Revoked admin from' : 'Granted admin to'} ${displayLabel(user)} (id ${user.id}).`,
     )

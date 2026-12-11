@@ -3,11 +3,11 @@ import * as f from 'remix/data-schema/form-data'
 import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
-import { redirect } from 'remix/response/redirect'
 
 import { parseFeatureFlagKey, type FeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
 import {
   assignFlag,
+  deleteFlagState,
   EMPTY_FLAG_SUMMARY,
   loadFlagAssignments,
   loadFlagSummaries,
@@ -20,6 +20,8 @@ import { displayLabel, findUserByIdentifier } from '../../../data/users.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
 import { notFound, parseIdParam } from '../../route-params.ts'
+import { memberFieldSchema, noSuchMember } from '../member-field.tsx'
+import { outcomeFrom, redirectWithOutcome, type AdminOutcome } from '../outcome.tsx'
 import { requireAdmin } from '../require-admin.ts'
 import { AdminFlagsPage } from './index-page.tsx'
 import { AdminFlagPage } from './show-page.tsx'
@@ -27,13 +29,13 @@ import { AdminFlagPage } from './show-page.tsx'
 const rolloutSchema = f.object({ percent: f.field(s.defaulted(s.string(), '')) })
 
 const assignSchema = f.object({
-  identifier: f.field(s.defaulted(s.string(), '')),
+  identifier: memberFieldSchema,
   enabled: f.field(s.defaulted(s.string(), '')),
 })
 
 // Back to the flag's page, with what the post came to for its toast.
-function back(flagKey: FeatureFlagKey, outcome: { notice: string } | { error: string }): Response {
-  return redirect(routes.admin.flags.show.href({ flagKey }, { searchParams: outcome }), 303)
+function back(flagKey: FeatureFlagKey, outcome: AdminOutcome): Response {
+  return redirectWithOutcome(routes.admin.flags.show.href({ flagKey }), outcome)
 }
 
 export default createController(routes.admin.flags, {
@@ -43,6 +45,7 @@ export default createController(routes.admin.flags, {
       return context.render(
         <AdminFlagsPage
           summaries={await loadFlagSummaries(context.get(Database))}
+          outcome={outcomeFrom(context.url)}
           displayName={displayLabel(context.get(Auth).identity)}
         />,
       )
@@ -63,8 +66,7 @@ export default createController(routes.admin.flags, {
           flagKey={flagKey}
           summary={summaries.get(flagKey) ?? EMPTY_FLAG_SUMMARY}
           assignments={assignments}
-          notice={context.url.searchParams.get('notice')}
-          error={context.url.searchParams.get('error')}
+          outcome={outcomeFrom(context.url)}
           displayName={displayLabel(context.get(Auth).identity)}
         />,
       )
@@ -96,7 +98,7 @@ export default createController(routes.admin.flags, {
 
       const db = context.get(Database)
       const user = await findUserByIdentifier(db, identifier)
-      if (!user) return back(flagKey, { error: `Nobody has the username or email “${identifier.trim()}”.` })
+      if (!user) return back(flagKey, { error: noSuchMember(identifier) })
 
       await assignFlag(db, flagKey, user.id, enabled === 'on')
       return back(flagKey, { notice: `Switched ${enabled} for ${displayLabel(user)}.` })
@@ -109,6 +111,22 @@ export default createController(routes.admin.flags, {
 
       await unassignFlag(context.get(Database), flagKey, userId)
       return back(flagKey, { notice: 'Back to the rollout.' })
+    },
+
+    // The cleanup. Any text is taken as the key, since a retired one is by
+    // definition not in the catalog to be parsed against; a key that is still
+    // defined is refused, since clearing it would reset a live flag to 0%.
+    async purge(context) {
+      const key = context.params.flagKey
+      const index = routes.admin.flags.index.href()
+      if (parseFeatureFlagKey(key) !== null) {
+        return redirectWithOutcome(index, {
+          error: `${key} is still defined in code — remove it from the catalog first.`,
+        })
+      }
+
+      await deleteFlagState(context.get(Database), key)
+      return redirectWithOutcome(index, { notice: `Cleared ${key}.` })
     },
   },
 })

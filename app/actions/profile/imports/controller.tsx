@@ -23,7 +23,6 @@ import {
 } from '../../../data/imports/batches.ts'
 import { checkTitleUnlocksQuietly } from '../../../data/profileTitles/unlocks.ts'
 import { looserQueries, parseBulkKind } from '../../../data/imports/classify.ts'
-import { isFeatureEnabled } from '../../../data/featureFlags/flags.ts'
 import type { MediaType } from '../../../data/mediaItems.ts'
 import type { ImportBatch, User } from '../../../data/schema.ts'
 import { displayLabel } from '../../../data/users.ts'
@@ -48,9 +47,7 @@ async function findBatch(context: ImportBatchContext | ImportRowContext): Promis
   return { ok: true, batch, displayName: displayLabel(auth.identity) }
 }
 
-// Whether a saved import should offer to follow the diary it came from, given
-// the feature is on for this member — the caller asks the flag only once this
-// says yes, so a page that won't offer costs no query.
+// Whether a saved import should offer to follow the diary it came from.
 //
 // Only after a Letterboxd import, and only to someone not already following:
 // the CSV has no username in it, so this is the first moment we could ask, and
@@ -151,13 +148,7 @@ export default createController(routes.profile.imports, {
         return redirect(routes.profile.imports.show.href({ batchId: batch.id }), 303)
       }
 
-      const db = context.get(Database)
-      const identity = context.get(Auth).identity
-      const { model } = await loadReview(db, batch)
-      // The flag covers the whole feature, offers included — asking someone to
-      // connect something they cannot use would be worse than silence.
-      const offerFeed =
-        offersFeed(batch, identity) && (await isFeatureEnabled(db, 'letterboxd_feed_sync', identity))
+      const { model } = await loadReview(context.get(Database), batch)
 
       return context.render(
         <ImportReviewPage
@@ -165,7 +156,7 @@ export default createController(routes.profile.imports, {
           batch={batch}
           model={model}
           saved={batch.status === 'done'}
-          offerFeed={offerFeed}
+          offerFeed={offersFeed(batch, context.get(Auth).identity)}
           reviewsOnly={context.url.searchParams.get('partial') === 'reviews'}
           error={context.url.searchParams.get('error') ?? undefined}
         />,

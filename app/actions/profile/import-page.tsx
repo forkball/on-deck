@@ -13,9 +13,6 @@ import { card, CARD_HEADING } from '../../ui/shared/card.ts'
 // Whether the source behind a medium is already wired up. Two of the three
 // importers sit behind a connection, and which door to offer depends on it.
 export interface ImportSources {
-  // False when the feed is gated off this account, in which case there is no
-  // connecting to offer and the upload is the only way in.
-  letterboxdAvailable: boolean
   letterboxdConnected: boolean
   steamConnected: boolean
 }
@@ -76,7 +73,7 @@ function SourceCard(
 export function ImportPage(handle: Handle<ImportHubProps>) {
   return () => {
     const { displayName, sources, waitingImports } = handle.props
-    const offerLetterboxdFeed = sources.letterboxdAvailable && !sources.letterboxdConnected
+    const offerLetterboxdFeed = !sources.letterboxdConnected
 
     return (
       <Page

@@ -159,3 +159,10 @@ export async function assignFlag(
 export async function unassignFlag(db: Db, key: FeatureFlagKey, userId: number): Promise<void> {
   await db.exec('delete from feature_flag_users where flag_key = $1 and user_id = $2', [key, userId])
 }
+
+// The cleanup for a retired flag: its rollout and every hand assignment, which
+// go with it by cascade. Only for a key the catalog no longer defines — the
+// controller checks — since for a live flag this would quietly reset it to 0%.
+export async function deleteFlagState(db: Db, key: string): Promise<void> {
+  await db.exec('delete from feature_flags where key = $1', [key])
+}

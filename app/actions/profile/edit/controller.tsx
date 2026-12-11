@@ -18,7 +18,6 @@ import {
   usernameSchema,
 } from '../../../data/users.ts'
 import { hasImportedLibrary } from '../../../data/imports/batches.ts'
-import { isFeatureEnabled } from '../../../data/featureFlags/flags.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { parseMediaOrder } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
@@ -56,16 +55,14 @@ function steamError(code: string | null): string | undefined {
 // someone who mistyped one.
 async function connectionsFor(db: Db, identity: User, url: URL): Promise<ConnectionsProps> {
   return {
-    letterboxd: (await isFeatureEnabled(db, 'letterboxd_feed_sync', identity))
-      ? {
-          username: identity.letterboxd_username ?? null,
-          justConnected: url.searchParams.get('letterboxdConnected') === '1',
-          error: url.searchParams.get('letterboxdError') ?? undefined,
-          notice: url.searchParams.get('letterboxdNotice') ?? undefined,
-          connectedAt: identity.letterboxd_connected_at ?? null,
-          historyImported: await hasImportedLibrary(db, identity.id, 'movie'),
-        }
-      : null,
+    letterboxd: {
+      username: identity.letterboxd_username ?? null,
+      justConnected: url.searchParams.get('letterboxdConnected') === '1',
+      error: url.searchParams.get('letterboxdError') ?? undefined,
+      notice: url.searchParams.get('letterboxdNotice') ?? undefined,
+      connectedAt: identity.letterboxd_connected_at ?? null,
+      historyImported: await hasImportedLibrary(db, identity.id, 'movie'),
+    },
     steam: {
       steamId: identity.steam_id ?? null,
       persona: identity.steam_persona ?? null,

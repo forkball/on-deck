@@ -1,35 +1,32 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { FEATURE_FLAGS, type FeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
+import { flagDefinition, type FeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
 import type { FlagAssignment, FlagSummary } from '../../../data/featureFlags/flags.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
-import { Toast } from '../../../ui/components/toast.tsx'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, ChoiceGroup, RadioOption, TextInput } from '../../../ui/shared/form-controls.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
-import { adminTableStyle } from '../admin-table.ts'
+import { adminFormStyle, adminLeadStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
+import { DeleteForm } from '../delete-form.tsx'
+import { MemberField } from '../member-field.tsx'
+import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
 
 export interface AdminFlagPageProps {
   flagKey: FeatureFlagKey
   summary: FlagSummary
   assignments: FlagAssignment[]
-  // What the last form post came to, off the redirect's query string.
-  notice: string | null
-  error: string | null
+  outcome: OutcomeMessages
   displayName: string
 }
-
-const formStyle = css({ display: 'flex', flexDirection: 'column', gap: space[4], maxWidth: '420px' })
-const sectionStyle = css({ marginTop: space[8] })
 
 // One flag: its rollout, and the members switched on or off by hand, which win
 // over the rollout either way.
 export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
   return () => {
-    const { flagKey, summary, assignments, notice, error, displayName } = handle.props
-    const flag = FEATURE_FLAGS[flagKey]
+    const { flagKey, summary, assignments, outcome, displayName } = handle.props
+    const flag = flagDefinition(flagKey)
 
     return (
       <Page
@@ -37,16 +34,15 @@ export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
         displayName={displayName}
         back={{ href: routes.admin.flags.index.href(), label: '← All flags' }}
       >
-        {notice && <Toast message={notice} />}
-        {error && <Toast message={error} variant="error" />}
+        <OutcomeToast outcome={outcome} />
         <p mix={css({ margin: 0, color: 'var(--soft)' })}>{flag.description}</p>
         <p mix={css({ margin: `${space[2]} 0 0`, fontSize: '13px', color: 'var(--muted)' })}>
           Checked in code as <code>{flagKey}</code>.
         </p>
 
-        <section mix={sectionStyle}>
+        <section mix={adminSectionStyle}>
           <h2>Rollout</h2>
-          <form method="post" action={routes.admin.flags.rollout.href({ flagKey })} mix={formStyle}>
+          <form method="post" action={routes.admin.flags.rollout.href({ flagKey })} mix={adminFormStyle}>
             <Field
               label="Percentage of members"
               hint="Each member falls at a fixed point for this flag, so raising it only ever adds people, and lowering it back takes off the last ones added."
@@ -67,15 +63,13 @@ export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
           </form>
         </section>
 
-        <section mix={sectionStyle}>
+        <section mix={adminSectionStyle}>
           <h2>Switched by hand</h2>
-          <p mix={css({ margin: `0 0 ${space[4]}`, color: 'var(--soft)' })}>
+          <p mix={adminLeadStyle}>
             A member switched on or off here has it that way whatever the rollout says.
           </p>
-          <form method="post" action={routes.admin.flags.assign.href({ flagKey })} mix={formStyle}>
-            <Field label="Member" hint="A username or an email address.">
-              <TextInput name="identifier" required autoComplete="off" />
-            </Field>
+          <form method="post" action={routes.admin.flags.assign.href({ flagKey })} mix={adminFormStyle}>
+            <MemberField />
             <ChoiceGroup legend="Switch them" legendSize="subsection" layout="row">
               <RadioOption name="enabled" value="on" defaultChecked>
                 On
@@ -110,18 +104,13 @@ export function AdminFlagPage(handle: Handle<AdminFlagPageProps>) {
                     <td>{assignment.label}</td>
                     <td>{assignment.enabled ? 'On' : 'Off'}</td>
                     <td class="count">
-                      <form
-                        method="post"
+                      <DeleteForm
                         action={routes.admin.flags.unassign.href({
                           flagKey,
                           userId: String(assignment.userId),
                         })}
-                      >
-                        <input type="hidden" name="_method" value="DELETE" />
-                        <Button type="submit" variant="link">
-                          Back to rollout
-                        </Button>
-                      </form>
+                        label="Back to rollout"
+                      />
                     </td>
                   </tr>
                 ))}

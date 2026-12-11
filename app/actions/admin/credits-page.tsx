@@ -3,8 +3,9 @@ import { css } from 'remix/component'
 
 import { PART_NAMES, titlesOfPart, type TitlePart } from '../../data/profileTitles/catalog.ts'
 import type { CreditTallies } from '../../data/profileTitles/unlocks.ts'
+import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
-import { adminRowNoteStyle, adminTableStyle } from './admin-table.ts'
+import { adminRowNoteStyle, adminTableStyle } from './admin-styles.ts'
 
 export interface AdminCreditsPageProps {
   tallies: CreditTallies
@@ -63,7 +64,11 @@ export function AdminCreditsPage(handle: Handle<AdminCreditsPageProps>) {
     const { tallies, displayName } = handle.props
 
     return (
-      <Page heading="Credits" displayName={displayName}>
+      <Page
+        heading="Credits"
+        displayName={displayName}
+        back={{ href: routes.admin.index.href(), label: '← Admin' }}
+      >
         <p mix={css({ margin: '0 0 8px', color: 'var(--soft)' })}>
           Across all {tallies.members} members. Percentages are of every member, so they only mean much once
           the backfill has run.
