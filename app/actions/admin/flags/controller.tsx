@@ -7,7 +7,6 @@ import { createController } from 'remix/router'
 import { parseFeatureFlagKey, type FeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
 import {
   assignFlag,
-  deleteFlagState,
   loadFlagAssignments,
   loadFlagRollout,
   loadFlagSummaries,
@@ -109,22 +108,6 @@ export default createController(routes.admin.flags, {
 
       await unassignFlag(context.get(Database), flagKey, userId)
       return back(flagKey, { notice: 'Back to the rollout.' })
-    },
-
-    // The cleanup. Any text is taken as the key, since a retired one is by
-    // definition not in the catalog to be parsed against; a key that is still
-    // defined is refused, since clearing it would reset a live flag to 0%.
-    async purge(context) {
-      const key = context.params.flagKey
-      const index = routes.admin.flags.index.href()
-      if (parseFeatureFlagKey(key) !== null) {
-        return redirectWithOutcome(index, {
-          error: `${key} is still defined in code — remove it from the catalog first.`,
-        })
-      }
-
-      await deleteFlagState(context.get(Database), key)
-      return redirectWithOutcome(index, { notice: `Cleared ${key}.` })
     },
   },
 })

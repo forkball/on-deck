@@ -7,16 +7,22 @@ import { setUserAdmin } from '../app/data/users.ts'
 import { FEATURE_FLAG_KEYS, type FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
 import {
   assignFlag,
-  deleteFlagState,
   isFeatureEnabled,
   loadFlagRollout,
   setRolloutPercent,
 } from '../app/data/featureFlags/flags.ts'
 import { get, logIn, post } from './support/router.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp, type TestUser } from './support/db.ts'
+import {
+  deleteTestFlags,
+  deleteUsers,
+  insertUser,
+  skipWithoutDatabase,
+  uniqueStamp,
+  type TestUser,
+} from './support/db.ts'
 
-// The admin flag pages through the real router: who may reach them, the
-// cleanup of retired flags, and that each form on a live flag does what it
+// The admin flag pages through the real router: who may reach them, how a
+// retired flag is listed, and that each form on a live flag does what it
 // says to the state a gated feature then reads.
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
@@ -53,7 +59,7 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
   // 404 rather than 403, forms included: to anyone else the area isn't there.
   it('does not exist for a member who is not an admin', async () => {
     assert.equal((await get('/admin/flags', memberCookie)).status, 404)
-    assert.equal((await post('/admin/flags/anything', { _method: 'DELETE' }, memberCookie)).status, 404)
+    assert.equal((await post('/admin/flags/anything/rollout', { percent: '5' }, memberCookie)).status, 404)
   })
 
   it('answers 404 for a flag the catalog does not define', async () => {
@@ -63,33 +69,23 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
 
   // A key made up per run stands in for a flag that was defined once and has
   // since been taken out of the catalog.
-  describe('the cleanup', () => {
+  describe('a retired flag', () => {
     const RETIRED = `retired_${uniqueStamp()}` as FeatureFlagKey
 
     after(async () => {
-      await deleteFlagState(db, RETIRED)
+      await deleteTestFlags(RETIRED)
     })
 
-    it('lists a retired flag with what it still holds, and clears it', async () => {
+    it('lists a retired flag with what it still holds, and no way to clear it', async () => {
       await setRolloutPercent(db, RETIRED, 40)
       await assignFlag(db, RETIRED, target.id, true)
 
       const listed = await get('/admin/flags', adminCookie)
       assert.equal(listed.status, 200)
       assert.match(listed.body, /Retired/)
-      assert.match(listed.body, new RegExp(`/admin/flags/${RETIRED}"`))
-
-      const cleared = await post(`/admin/flags/${RETIRED}`, { _method: 'DELETE' }, adminCookie)
-      assert.equal(cleared.status, 303)
-      assert.match(cleared.location ?? '', /notice=/)
-
-      const { rows } = await pool.query(
-        `select 1 from feature_flags where key = $1
-         union all select 1 from feature_flag_users where flag_key = $1`,
-        [RETIRED],
-      )
-      assert.equal(rows.length, 0)
-      assert.doesNotMatch((await get('/admin/flags', adminCookie)).body, new RegExp(RETIRED))
+      assert.match(listed.body, new RegExp(RETIRED))
+      assert.match(listed.body, /Deleted by the first deploy after/)
+      assert.doesNotMatch(listed.body, new RegExp(`action="/admin/flags/${RETIRED}"`))
     })
   })
 
@@ -104,12 +100,6 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
     it('is listed and opens', async () => {
       assert.match((await get('/admin/flags', adminCookie)).body, new RegExp(`href="${flag}"`))
       assert.equal((await get(flag, adminCookie)).status, 200)
-    })
-
-    it('refuses to clear a flag still defined', async () => {
-      const response = await post(flag, { _method: 'DELETE' }, adminCookie)
-      assert.equal(response.status, 303)
-      assert.match(response.location ?? '', /error=/)
     })
 
     it('sets the rollout, and refuses a percentage it cannot give', async () => {

@@ -12,6 +12,12 @@ export function uniqueStamp(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+// Deletes made-up flags' stored state, hand assignments going with it by
+// cascade. The app only deletes a flag on release (featureFlags/flags.ts).
+export async function deleteTestFlags(...keys: string[]): Promise<void> {
+  await pool.query('delete from feature_flags where key = any($1)', [keys])
+}
+
 export interface TestUser {
   id: number
   email: string

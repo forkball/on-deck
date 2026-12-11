@@ -11,7 +11,7 @@ const SECTIONS = [
   {
     href: routes.admin.flags.index.href(),
     label: 'Feature flags',
-    note: 'Roll a feature out to a share of members, switch members on or off for it, and clear retired flags.',
+    note: 'Roll a feature out to a share of members, switch members on or off for it.',
   },
   {
     href: routes.admin.admins.index.href(),

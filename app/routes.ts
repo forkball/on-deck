@@ -153,7 +153,6 @@ export const routes = route({
       unassign: del(':flagKey/assignments/:userId'),
       // The cleanup for a flag the catalog no longer defines: its stored
       // rollout and assignments. Refused for a flag still defined.
-      purge: del(':flagKey'),
     }),
     // Who is an admin, and making someone one or taking it away.
     admins: route('admins', {

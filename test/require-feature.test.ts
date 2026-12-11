@@ -5,11 +5,11 @@ import { Auth } from 'remix/middleware/auth'
 
 import { db, pool } from '../app/data/db.ts'
 import type { FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
-import { assignFlag, deleteFlagState } from '../app/data/featureFlags/flags.ts'
+import { assignFlag } from '../app/data/featureFlags/flags.ts'
 import type { User } from '../app/data/schema.ts'
 import { requireAuth } from '../app/middleware/auth.ts'
 import { requireFeature } from '../app/middleware/requireFeature.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp } from './support/db.ts'
+import { deleteTestFlags, deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp } from './support/db.ts'
 
 // The gate a flagged controller lists, in the order it is documented to go:
 // after requireAuth. That is an ordering, which nothing but a test notices when
@@ -61,7 +61,7 @@ describe('requireFeature', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await deleteFlagState(db, KEY)
+    await deleteTestFlags(KEY)
     await deleteUsers([switchedOn.id, switchedOff.id])
     await pool.end()
   })

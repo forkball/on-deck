@@ -8,9 +8,7 @@ import { routes } from '../../../routes.ts'
 import { formatDay } from '../../../ui/components/dates.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
-import { ActionsHeading } from '../actions-heading.tsx'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
-import { DeleteForm } from '../delete-form.tsx'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
 
 export interface AdminFlagsPageProps {
@@ -47,8 +45,8 @@ function CountCells(handle: Handle<{ summary: FlagSummary }>) {
 
 // Every flag the code defines, with how far it is rolled out and how many
 // members are switched on or off by hand, each opening the page that changes
-// it. Under them, the cleanup: state still stored for flags the code no longer
-// defines, which nothing reads, each with the button that clears it.
+// it. Under them, state still stored for flags the code no longer defines,
+// which nothing reads, and when a release will delete it.
 export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
   return () => {
     const { summaries, outcome, displayName } = handle.props
@@ -94,14 +92,13 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
             <h2>Retired</h2>
             <p mix={adminLeadStyle}>
               Removed from the code, so nothing reads them. A deploy deletes each one a week after the code
-              stopped defining it, rollout and everyone switched by hand; Clear deletes it now.
+              stopped defining it, rollout and everyone switched by hand.
             </p>
             <table mix={adminTableStyle}>
               <thead>
                 <tr>
                   <th>Flag</th>
                   <CountHeaders />
-                  <ActionsHeading />
                 </tr>
               </thead>
               <tbody>
@@ -116,9 +113,6 @@ export function AdminFlagsPage(handle: Handle<AdminFlagsPageProps>) {
                         </span>
                       </td>
                       <CountCells summary={summary} />
-                      <td class="count">
-                        <DeleteForm action={routes.admin.flags.purge.href({ flagKey: key })} label="Clear" />
-                      </td>
                     </tr>
                   )
                 })}

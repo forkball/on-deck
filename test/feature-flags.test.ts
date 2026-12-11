@@ -5,7 +5,6 @@ import { db, pool } from '../app/data/db.ts'
 import type { FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
 import {
   assignFlag,
-  deleteFlagState,
   isFeatureEnabled,
   loadFlagAssignments,
   loadFlagSummaries,
@@ -15,7 +14,14 @@ import {
 } from '../app/data/featureFlags/flags.ts'
 import { FLAG_RETIREMENT_GRACE_MS } from '../app/data/featureFlags/retirement.ts'
 import { rolloutBucket, userTargetKey } from '../app/data/featureFlags/rollout.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp, type TestUser } from './support/db.ts'
+import {
+  deleteTestFlags,
+  deleteUsers,
+  insertUser,
+  skipWithoutDatabase,
+  uniqueStamp,
+  type TestUser,
+} from './support/db.ts'
 
 // Flag state as Postgres holds it, read back the way a gated feature asks.
 //
@@ -39,7 +45,7 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await deleteFlagState(db, KEY)
+    await deleteTestFlags(KEY)
     await deleteUsers(members.map((member) => member.id))
     await pool.end()
   })
@@ -121,7 +127,7 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
       assert.equal(await isFeatureEnabled(db, fresh, other!), false)
       assert.equal((await loadFlagSummaries(db)).get(fresh)?.rolloutPercent, 0)
     } finally {
-      await deleteFlagState(db, fresh)
+      await deleteTestFlags(fresh)
     }
   })
 
@@ -159,7 +165,7 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
       const { rows } = await pool.query('select 1 from feature_flag_users where flag_key = $1', [longGone])
       assert.equal(rows.length, 0)
     } finally {
-      await pool.query('delete from feature_flags where key = any($1)', [keys])
+      await deleteTestFlags(...keys)
     }
   })
 })

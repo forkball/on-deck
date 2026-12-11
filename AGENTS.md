@@ -212,7 +212,7 @@ does nothing on its own.
     migrations) runs `db/retire-flags.ts`, which stamps each defined flag's
     `last_defined_at` and deletes flags undefined for a week (`retirement`) —
     a week so a rollback to code from before a flag existed doesn't wipe it.
-    Clear on the page deletes one now (refused for a flag still defined). The catalog
+    That is the only way flag state is deleted. The catalog
     can be empty — read a definition through `flagDefinition`, since indexing
     an empty `FEATURE_FLAGS` typechecks to `never`
   - `app/data/recommendations/` — the generation pipeline: `picks` asks the model,
