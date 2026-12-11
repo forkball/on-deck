@@ -4,7 +4,7 @@ import { css } from 'remix/component'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { ActiveTabScroller } from '../../browser/active-tab-scroller.tsx'
 import { Link } from '../shared/form-controls.tsx'
-import { TAB_BAR_SCROLL, TAB_LINK } from './tabs.tsx'
+import { BAR_RULE_GAP, TAB_BAR_SCROLL, TAB_LINK } from './tabs.tsx'
 
 export interface MediaTabLinksProps {
   // A media type, or 'people' on the people search the bar also leads to.
@@ -38,10 +38,9 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
         mix={css({
           ...TAB_BAR_SCROLL,
           gap: '20px',
-          borderBottom: '1px solid var(--rule)',
           // 20px from what's above, less the 8px of padding the scroll adds.
           marginTop: '12px',
-          marginBottom: '20px',
+          marginBottom: `${20 - BAR_RULE_GAP}px`,
         })}
       >
         {order.map((type) => (

@@ -164,6 +164,7 @@ main h1 {
 .uk-checkbox:focus-visible,
 .uk-radio:focus-visible,
 .menu-link:focus-visible,
+a.media-tab:focus-visible,
 button.bare:focus-visible,
 button.linkish:focus-visible,
 button.checkline:focus-visible,
