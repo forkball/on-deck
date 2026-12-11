@@ -173,3 +173,15 @@ export async function replaceUserPassword(
   )
   return result.rows?.[0] as Pick<User, 'id' | 'session_version'>
 }
+
+// Admin is granted and taken away here, by another admin on /admin/admins or by
+// scripts/set-admin.ts, which is how the first one is made. It takes effect on
+// the next request: the session reloads the user row every time.
+export async function setUserAdmin(db: Db, userId: number, isAdmin: boolean): Promise<void> {
+  await db.update(users, userId, { is_admin: isAdmin })
+}
+
+// Every admin, by name, for the page that grants and revokes it.
+export async function listAdmins(db: Db): Promise<User[]> {
+  return db.findMany(users, { where: { is_admin: true }, orderBy: ['display_name', 'asc'] })
+}

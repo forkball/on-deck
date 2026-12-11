@@ -135,7 +135,7 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
     return (
       <Page heading="Settings" displayName={displayName}>
         {saved && <Toast message="Taste settings saved." />}
-        {connections.letterboxd?.justConnected && (
+        {connections.letterboxd.justConnected && (
           <Toast message="Connected. Your recent films are on their way in." />
         )}
         {connections.steam.justConnected && <Toast message="Steam account connected." />}

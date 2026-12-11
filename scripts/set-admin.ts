@@ -1,11 +1,13 @@
 // Grants or revokes the admin flag on one account. Admin is a maintenance
-// role, not something users hand each other, so it has no UI and no route —
-// this script is the only way to set it.
+// role, not something members hand each other: once there is one admin, the
+// rest are granted on /admin/admins, so this is for making the first one. The
+// page refuses an admin revoking themselves, so it can't leave nobody to use it.
 //
-// Two effects today: exemption from the daily recommendation cap (see
-// app/data/recommendations/dailyLimit.ts), and access to the Letterboxd feed
-// sync before LETTERBOXD_FEED_SYNC opens it to everyone (see
-// letterboxdSyncAvailableTo in app/data/imports/letterboxdFeed.ts).
+// What it gives: exemption from the daily recommendation cap (see
+// app/data/recommendations/dailyLimit.ts), rematching a catalog entry, and the
+// pages under /admin — feature flags among them. It opens no feature by itself:
+// that is a flag's job, so a new admin who should see a flagged feature is
+// switched on for it at /admin/flags like anyone else.
 //
 //   node --env-file-if-exists=.env --import remix/node-tsx scripts/set-admin.ts someone@example.com
 //   node --env-file-if-exists=.env --import remix/node-tsx scripts/set-admin.ts someone --revoke
@@ -20,8 +22,7 @@ import { Pool, types } from 'pg'
 
 import { createPostgresDatabase } from 'remix/data-table/postgres'
 
-import { users } from '../app/data/schema.ts'
-import { displayLabel, findUserByEmail, findUserByUsername } from '../app/data/users.ts'
+import { displayLabel, findUserByEmail, findUserByUsername, setUserAdmin } from '../app/data/users.ts'
 
 types.setTypeParser(types.builtins.INT8, (value) => parseInt(value, 10))
 types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
@@ -52,7 +53,7 @@ try {
   if (user.is_admin === !REVOKE) {
     console.log(`${displayLabel(user)} is already ${REVOKE ? 'not an admin' : 'an admin'} — nothing to do.`)
   } else {
-    await db.update(users, user.id, { is_admin: !REVOKE })
+    await setUserAdmin(db, user.id, !REVOKE)
     console.log(
       `${REVOKE ? 'Revoked admin from' : 'Granted admin to'} ${displayLabel(user)} (id ${user.id}).`,
     )

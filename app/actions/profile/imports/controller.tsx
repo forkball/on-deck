@@ -23,7 +23,6 @@ import {
 } from '../../../data/imports/batches.ts'
 import { checkTitleUnlocksQuietly } from '../../../data/profileTitles/unlocks.ts'
 import { looserQueries, parseBulkKind } from '../../../data/imports/classify.ts'
-import { letterboxdSyncAvailableTo } from '../../../data/imports/letterboxdFeed.ts'
 import type { MediaType } from '../../../data/mediaItems.ts'
 import type { ImportBatch, User } from '../../../data/schema.ts'
 import { displayLabel } from '../../../data/users.ts'
@@ -59,8 +58,7 @@ export function offersFeed(batch: ImportBatch, identity: User): boolean {
     batch.status === 'done' &&
     batch.source === 'letterboxd' &&
     batch.media_type === 'movie' &&
-    identity.letterboxd_username == null &&
-    letterboxdSyncAvailableTo(identity)
+    identity.letterboxd_username == null
   )
 }
 

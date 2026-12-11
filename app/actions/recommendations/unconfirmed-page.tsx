@@ -8,6 +8,7 @@ import { routes } from '../../routes.ts'
 import type { UnconfirmedRunDetail } from '../../data/recommendations/unconfirmed.ts'
 import { LUCKY_RUN_NAME } from '../../data/recommendations/lucky.ts'
 import { Link } from '../../ui/shared/form-controls.tsx'
+import { formatDay } from '../../ui/components/dates.ts'
 
 export interface UnconfirmedRunPageProps {
   run: UnconfirmedRunDetail
@@ -19,11 +20,7 @@ export interface UnconfirmedRunPageProps {
 export function UnconfirmedRunPage(handle: Handle<UnconfirmedRunPageProps>) {
   return () => {
     const { run, displayName } = handle.props
-    const date = new Date(run.createdAt).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    })
+    const date = formatDay(run.createdAt)
 
     // A lucky draw reads as the lucky pick it stands in for: its name, the date and
     // the one pick.

@@ -371,6 +371,35 @@ export const userTitles = table({
   },
 })
 
+// Runtime state for the flags defined in app/data/featureFlags/catalog.ts —
+// how far each is rolled out, and who is switched on or off by hand. See the
+// 20261211120000 migration.
+export const featureFlags = table({
+  name: 'feature_flags',
+  primaryKey: ['key'],
+  columns: {
+    key: c.text().notNull(),
+    rollout_percent: c.integer().notNull().default(0),
+    // When a release last found this flag in the catalog — see
+    // db/retire-flags.ts.
+    last_defined_at: c.integer().notNull(),
+  },
+})
+
+// Read and written only by name in raw SQL (featureFlags/flags.ts), which
+// knip can't see.
+/** @public */
+export const featureFlagUsers = table({
+  name: 'feature_flag_users',
+  primaryKey: ['flag_key', 'user_id'],
+  columns: {
+    flag_key: c.text().notNull().references('feature_flags', 'key'),
+    user_id: c.integer().notNull().references('users', 'id'),
+    enabled: c.boolean().notNull(),
+    assigned_at: c.integer().notNull(),
+  },
+})
+
 export const userFollows = table({
   name: 'user_follows',
   primaryKey: ['follower_id', 'followed_id'],

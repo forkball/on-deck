@@ -5,7 +5,6 @@ import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
-import { letterboxdSyncAvailableTo } from '../../data/imports/letterboxdFeed.ts'
 import { syncLetterboxdBeforeReading } from '../../data/imports/letterboxdSync.ts'
 import {
   getProfileRebuildAllowance,
@@ -145,6 +144,7 @@ export default createController(routes.profile, {
           displayName={displayLabel(auth.identity)}
           title={composeTitle(worn.adjective, worn.noun)}
           titleSaved={context.url.searchParams.get('titleSaved') === '1'}
+          isAdmin={auth.identity.is_admin}
         />,
       )
     },
@@ -156,7 +156,6 @@ export default createController(routes.profile, {
         <ImportPage
           displayName={displayLabel(auth.identity)}
           sources={{
-            letterboxdAvailable: letterboxdSyncAvailableTo(auth.identity),
             letterboxdConnected: auth.identity.letterboxd_username != null,
             steamConnected: auth.identity.steam_id != null,
           }}

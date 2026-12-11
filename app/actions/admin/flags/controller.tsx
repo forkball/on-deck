@@ -1,0 +1,113 @@
+import * as s from 'remix/data-schema'
+import * as f from 'remix/data-schema/form-data'
+import { Database } from 'remix/data-table'
+import { Auth } from 'remix/middleware/auth'
+import { createController } from 'remix/router'
+
+import { parseFeatureFlagKey, type FeatureFlagKey } from '../../../data/featureFlags/catalog.ts'
+import {
+  assignFlag,
+  loadFlagAssignments,
+  loadFlagRollout,
+  loadFlagSummaries,
+  setRolloutPercent,
+  unassignFlag,
+} from '../../../data/featureFlags/flags.ts'
+import { parseRolloutPercent } from '../../../data/featureFlags/rollout.ts'
+import { displayLabel, findUserByIdentifier } from '../../../data/users.ts'
+import { routes } from '../../../routes.ts'
+import { notFound, parseIdParam } from '../../route-params.ts'
+import { memberFieldSchema, noSuchMember } from '../member-field.tsx'
+import { outcomeFrom, redirectWithOutcome, type AdminOutcome } from '../outcome.tsx'
+import { adminMiddleware } from '../require-admin.ts'
+import { AdminFlagsPage } from './index-page.tsx'
+import { AdminFlagPage } from './show-page.tsx'
+
+const rolloutSchema = f.object({ percent: f.field(s.defaulted(s.string(), '')) })
+
+const assignSchema = f.object({
+  identifier: memberFieldSchema,
+  enabled: f.field(s.defaulted(s.string(), '')),
+})
+
+// Back to the flag's page, with what the post came to for its toast.
+function back(flagKey: FeatureFlagKey, outcome: AdminOutcome): Response {
+  return redirectWithOutcome(routes.admin.flags.show.href({ flagKey }), outcome)
+}
+
+export default createController(routes.admin.flags, {
+  middleware: [...adminMiddleware],
+  actions: {
+    async index(context) {
+      return context.render(
+        <AdminFlagsPage
+          summaries={await loadFlagSummaries(context.get(Database))}
+          outcome={outcomeFrom(context.url)}
+          displayName={displayLabel(context.get(Auth).identity)}
+        />,
+      )
+    },
+
+    async show(context) {
+      const flagKey = parseFeatureFlagKey(context.params.flagKey)
+      if (!flagKey) return notFound()
+
+      const db = context.get(Database)
+      const [rolloutPercent, assignments] = await Promise.all([
+        loadFlagRollout(db, flagKey),
+        loadFlagAssignments(db, flagKey),
+      ])
+
+      return context.render(
+        <AdminFlagPage
+          flagKey={flagKey}
+          rolloutPercent={rolloutPercent}
+          assignments={assignments}
+          outcome={outcomeFrom(context.url)}
+          displayName={displayLabel(context.get(Auth).identity)}
+        />,
+      )
+    },
+
+    async rollout(context) {
+      const flagKey = parseFeatureFlagKey(context.params.flagKey)
+      if (!flagKey) return notFound()
+
+      const parsed = s.parseSafe(rolloutSchema, context.get(FormData))
+      if (!parsed.success) return new Response('Invalid request', { status: 400 })
+
+      const percent = parseRolloutPercent(parsed.value.percent)
+      if (percent === null) return back(flagKey, { error: 'The rollout is a whole number from 0 to 100.' })
+
+      await setRolloutPercent(context.get(Database), flagKey, percent)
+      return back(flagKey, { notice: `Rolled out to ${percent}% of members.` })
+    },
+
+    async assign(context) {
+      const flagKey = parseFeatureFlagKey(context.params.flagKey)
+      if (!flagKey) return notFound()
+
+      const parsed = s.parseSafe(assignSchema, context.get(FormData))
+      if (!parsed.success) return new Response('Invalid request', { status: 400 })
+
+      const { identifier, enabled } = parsed.value
+      if (enabled !== 'on' && enabled !== 'off') return new Response('Invalid request', { status: 400 })
+
+      const db = context.get(Database)
+      const user = await findUserByIdentifier(db, identifier)
+      if (!user) return back(flagKey, { error: noSuchMember(identifier) })
+
+      await assignFlag(db, flagKey, user.id, enabled === 'on')
+      return back(flagKey, { notice: `Switched ${enabled} for ${displayLabel(user)}.` })
+    },
+
+    async unassign(context) {
+      const flagKey = parseFeatureFlagKey(context.params.flagKey)
+      const userId = parseIdParam(context.params.userId)
+      if (!flagKey || userId === null) return notFound()
+
+      await unassignFlag(context.get(Database), flagKey, userId)
+      return back(flagKey, { notice: 'Back to the rollout.' })
+    },
+  },
+})

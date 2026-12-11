@@ -5,6 +5,7 @@ import { routes } from '../../../routes.ts'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, Link, TextInput } from '../../../ui/shared/form-controls.tsx'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
+import { formatDay } from '../../../ui/components/dates.ts'
 
 // The accounts On Deck reads from, on the page where the rest of the account
 // lives. They used to sit on their own import pages — beside the uploader that
@@ -44,9 +45,7 @@ export interface SteamConnection {
 }
 
 export interface ConnectionsProps {
-  // Null when the feed sync is gated off, which takes the whole Letterboxd
-  // block off the page rather than showing something nobody can use.
-  letterboxd: LetterboxdConnection | null
+  letterboxd: LetterboxdConnection
   steam: SteamConnection
 }
 
@@ -55,12 +54,6 @@ const PANEL = css({ ...card(), marginBottom: '16px' })
 const NOTE = css({ fontSize: '13px', color: 'var(--muted)' })
 
 const ERROR = css({ color: 'var(--danger)' })
-
-// Matches how dates read elsewhere (run-list, the import review): the viewer's
-// own locale, since this is a day they chose rather than a timestamp.
-function formatDay(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
 
 function LetterboxdBlock(handle: Handle<{ connection: LetterboxdConnection }>) {
   return () => {
@@ -289,7 +282,7 @@ export function Connections(handle: Handle<ConnectionsProps>) {
           your log exactly where it is.
         </p>
 
-        {letterboxd && <LetterboxdBlock connection={letterboxd} />}
+        <LetterboxdBlock connection={letterboxd} />
         <SteamBlock connection={steam} />
       </section>
     )

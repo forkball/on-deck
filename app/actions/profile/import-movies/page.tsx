@@ -2,31 +2,20 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import { routes } from '../../../routes.ts'
+import type { ImportPageProps } from '../file-import-actions.tsx'
 import { LetterboxdImportForm } from '../../../browser/letterboxd-import-form.tsx'
 import { Page } from '../../../ui/components/page.tsx'
 import { Link } from '../../../ui/shared/form-controls.tsx'
 import { card } from '../../../ui/shared/card.ts'
 
-export interface LetterboxdImportPageProps {
-  displayName: string
-  error?: string
-  // Set when an earlier upload is still waiting to be matched or reviewed.
-  pendingHref?: string
-  // Whether the feed sync is available to this member. The connection itself is
-  // managed in settings; all this decides is whether the page explains how the
-  // upload and the feed divide the work, which is meaningless when there is no
-  // feed to divide it with.
-  syncAvailable: boolean
-}
-
-// Only true when the feed is switched on, and it is what explains why an upload
-// is still worth doing once it is: the feed can't reach back past ~50 films.
+// What explains why an upload is still worth doing alongside the feed: the
+// feed can't reach back past ~50 films.
 const BACKFILL_LEAD =
   'The feed only reaches your fifty most recent films, so your back catalogue comes as a file. '
 
-export function LetterboxdImportPage(handle: Handle<LetterboxdImportPageProps>) {
+export function LetterboxdImportPage(handle: Handle<ImportPageProps>) {
   return () => {
-    const { displayName, error, pendingHref, syncAvailable } = handle.props
+    const { displayName, error, pendingHref } = handle.props
 
     return (
       <Page
@@ -48,7 +37,7 @@ export function LetterboxdImportPage(handle: Handle<LetterboxdImportPageProps>) 
         )}
 
         <p mix={css({ color: 'var(--soft)' })}>
-          {syncAvailable && BACKFILL_LEAD}
+          {BACKFILL_LEAD}
           Export your data from Letterboxd (Settings → Data → Export) and upload the <code>.zip</code>{' '}
           unopened — ratings and reviews both come across in one import.
         </p>
@@ -68,13 +57,11 @@ export function LetterboxdImportPage(handle: Handle<LetterboxdImportPageProps>) 
           Nothing is saved until you've seen what we matched.
         </p>
 
-        {syncAvailable && (
-          <p mix={css({ fontSize: '13px', color: 'var(--muted)' })}>
-            New films are handled separately:{' '}
-            <Link href={routes.profile.edit.index.href()}>connect your Letterboxd account in settings</Link>{' '}
-            and they arrive on their own.
-          </p>
-        )}
+        <p mix={css({ fontSize: '13px', color: 'var(--muted)' })}>
+          New films are handled separately:{' '}
+          <Link href={routes.profile.edit.index.href()}>connect your Letterboxd account in settings</Link> and
+          they arrive on their own.
+        </p>
       </Page>
     )
   }

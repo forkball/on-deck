@@ -5,7 +5,6 @@ import { db, pool } from '../app/data/db.ts'
 import {
   COOLDOWN_MS,
   syncLetterboxdBeforeReading,
-  syncLetterboxdInBackground,
   syncLetterboxdNow,
 } from '../app/data/imports/letterboxdSync.ts'
 import { users, type User } from '../app/data/schema.ts'
@@ -23,7 +22,6 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
   let userId: number
   let fetches: number
   const realFetch = globalThis.fetch
-  const flag = process.env.LETTERBOXD_FEED_SYNC
 
   // A feed with nothing in it: every trigger below is measured by whether it
   // reached Letterboxd at all, so what comes back doesn't matter.
@@ -34,7 +32,6 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
   const syncedAgo = (ms: number) => db.update(users, userId, { letterboxd_synced_at: Date.now() - ms })
 
   before(async () => {
-    process.env.LETTERBOXD_FEED_SYNC = '1'
     globalThis.fetch = (async () => {
       fetches++
       return new Response(EMPTY, { status: 200 })
@@ -46,8 +43,6 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
 
   after(async () => {
     globalThis.fetch = realFetch
-    if (flag === undefined) delete process.env.LETTERBOXD_FEED_SYNC
-    else process.env.LETTERBOXD_FEED_SYNC = flag
 
     await deleteUsers([userId])
     await pool.end()
@@ -108,17 +103,5 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
     assert.equal(fetches, 0)
 
     await db.update(users, userId, { letterboxd_username: 'someone' })
-  })
-
-  it('says nothing and touches nothing while the gate is closed', async () => {
-    fetches = 0
-    delete process.env.LETTERBOXD_FEED_SYNC
-    await syncedAgo(COOLDOWN_MS + 60 * 1000)
-
-    syncLetterboxdInBackground(db, await load())
-    assert.equal(await syncLetterboxdNow(db, await load()), null)
-
-    assert.equal(fetches, 0)
-    process.env.LETTERBOXD_FEED_SYNC = '1'
   })
 })

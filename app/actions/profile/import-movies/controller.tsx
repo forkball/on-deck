@@ -1,8 +1,6 @@
-import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 
 import { parseLetterboxdUpload } from '../../../data/imports/letterboxd.ts'
-import { letterboxdSyncAvailableTo } from '../../../data/imports/letterboxdFeed.ts'
 import type { User } from '../../../data/schema.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
@@ -16,10 +14,10 @@ import { LetterboxdImportPage } from './page.tsx'
 // export and the feed answer one question at two timescales. They do, but a
 // connection is account state that outlives any import, so it is managed in
 // settings now; what stays here is the sentence explaining the division of
-// labour, which only makes sense to someone the feed is available to.
+// labour.
 export default createController(routes.profile.importMovies, {
   middleware: [requireAuth<User>()],
-  actions: createFileImportActions<{ syncAvailable: boolean }>({
+  actions: createFileImportActions({
     mediaType: 'movie',
     source: 'letterboxd',
     page: LetterboxdImportPage,
@@ -30,10 +28,5 @@ export default createController(routes.profile.importMovies, {
     parse: async (file) => parseLetterboxdUpload(new Uint8Array(await file.arrayBuffer())),
     missingFileError: 'Choose your Letterboxd export .zip first.',
     emptyError: 'That export has no rated or reviewed films in it.',
-    // Gated off, the page reads exactly as it did before the feed existed:
-    // an upload, and nothing about keeping up.
-    extraProps: (context) => ({
-      syncAvailable: letterboxdSyncAvailableTo(context.get(Auth).identity),
-    }),
   }),
 })

@@ -12,7 +12,7 @@ import {
   type MediaItem,
   type User,
 } from '../schema.ts'
-import { fetchLetterboxdFeed, letterboxdSyncAvailableTo, type LetterboxdEntry } from './letterboxdFeed.ts'
+import { fetchLetterboxdFeed, type LetterboxdEntry } from './letterboxdFeed.ts'
 import { ImportError } from './importError.ts'
 import { logger } from '../../log.ts'
 
@@ -433,10 +433,6 @@ const inFlight = new Map<number, Promise<LetterboxdSyncResult>>()
 // a click is not a page load. It does not skip the dedup above: a sync already
 // reading the feed is the fresh read being asked for, so the caller joins it.
 function startSync(db: Db, user: User, force = false): Promise<LetterboxdSyncResult> | null {
-  // The one place all three triggers pass through, so the gate is checked here
-  // rather than at each of them.
-  if (!letterboxdSyncAvailableTo(user)) return null
-
   const username = user.letterboxd_username
   if (!username) return null
 
@@ -503,7 +499,7 @@ export async function syncLetterboxdBeforeReading(db: Db, user: User): Promise<v
 // one has a person reading the page it lands on. A feed gone private should say
 // so rather than look like a diary with nothing in it.
 //
-// Null when there is nothing to sync — no username, or the gate is closed.
+// Null when there is nothing to sync — no username.
 export async function syncLetterboxdNow(db: Db, user: User): Promise<LetterboxdSyncResult | null> {
   const run = startSync(db, user, true)
 

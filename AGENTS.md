@@ -193,6 +193,28 @@ does nothing on its own.
     pool, which is what lets `scripts/backfill-titles.ts`
     (`npm run prod:backfill-titles`) reuse it. `/admin/credits` shows how many
     members hold and wear each credit, counts only
+  - `app/data/featureFlags/` — one system for gating a feature by member.
+    `catalog` defines every flag in code, so a check names a key tsc knows;
+    the database holds only what changes at runtime (`feature_flags`,
+    `feature_flag_users`), set at `/admin/flags`. `rollout` is the rule,
+    database-free: a hand assignment, on or off, wins over the rollout, and the
+    rollout is a stable hash of flag and member into 0–99, so raising the
+    percentage only ever adds members, and each flag draws different ones.
+    `flags` reads and writes the state — `isFeatureEnabled(db, key, user)` is
+    what a gated feature asks, one uncached query, so a change is in force on
+    the next request. A controller whose routes are the feature lists
+    `requireFeature(key)` (`middleware/requireFeature.ts`) after `requireAuth`,
+    which answers 404 to anyone it is off for. Users are the only target for
+    now. Admin opens no feature by itself: a new admin is switched on like
+    anyone else. Shipping a flagged feature means deleting its checks and its
+    catalog entry; its stored state then shows as retired on `/admin/flags`.
+    Every release (`npm run release`, fly.toml's `release_command`, after the
+    migrations) runs `db/retire-flags.ts`, which stamps each defined flag's
+    `last_defined_at` and deletes flags undefined for a week (`retirement`) —
+    a week so a rollback to code from before a flag existed doesn't wipe it.
+    That is the only way flag state is deleted. The catalog
+    can be empty — read a definition through `flagDefinition`, since indexing
+    an empty `FEATURE_FLAGS` typechecks to `never`
   - `app/data/recommendations/` — the generation pipeline: `picks` asks the model,
     `matching` resolves picks to catalog entries, `exclusions` decides what a run
     may not suggest (database-free, so the rule can be tested directly),
@@ -205,6 +227,15 @@ does nothing on its own.
     run with `recommendation_runs.is_lucky` set: same queue, same stages, one
     result, a stricter exclusion rule, and its own cap — the run row itself is
     the record that the day's pick has been drawn
+- The admin area (`/admin`, `app/actions/admin/`) is for `users.is_admin` only:
+  every controller under it lists `requireAdmin` after `requireAuth`, which
+  answers 404, so to anyone else it isn't there. The only way in is a link on an
+  admin's own profile. Admins make and revoke other admins at `/admin/admins`
+  (`setUserAdmin` in `data/users.ts`; nobody can revoke themselves, so there is
+  always one left); `scripts/set-admin.ts` is for the first. Its pages share
+  `admin-styles`, `outcome` (a form post's notice or error, carried on the
+  redirect and shown as a toast), `member-field` (naming a member by username
+  or email) and `delete-form`
 - `db/` holds migrations, `public/` static files served from the app root
 
 ## Route Ownership

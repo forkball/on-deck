@@ -7,6 +7,7 @@ import { routes } from '../../routes.ts'
 import { withReturnTo } from '../back-link.ts'
 import { Link } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
+import { formatDay } from './dates.ts'
 
 // 'list' is a full-width row, everything on one line, the way the
 // recommendations index has always shown a run. 'feed' is the home page's
@@ -28,17 +29,13 @@ function runHref(runId: number, returnTo?: string): string {
   return returnTo ? withReturnTo(href, returnTo) : href
 }
 
-function formatDate(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
 // One run as a list item. Exported on its own because the home feed interleaves
 // these with log rows in a single <ul> — it needs the row without the list.
 export function RunListItem(handle: Handle<RunListItemProps>) {
   return () => {
     const { run, variant = 'list', returnTo } = handle.props
     const feed = variant === 'feed'
-    const date = formatDate(run.createdAt)
+    const date = formatDay(run.createdAt)
 
     return (
       <li

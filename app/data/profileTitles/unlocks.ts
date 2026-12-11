@@ -1,4 +1,5 @@
 import type { Db } from '../db.ts'
+import { rowsOf } from '../rowsOf.ts'
 import { parseMediaMetadata } from '../mediaMetadata.ts'
 import { createTitleNotification } from '../notifications.ts'
 import { users, userTitles } from '../schema.ts'
@@ -6,12 +7,6 @@ import { logger } from '../../log.ts'
 import { earnedTitleKeys, titleByKey, titleProgress, type TitleProgress, type TitleStats } from './catalog.ts'
 
 const log = logger('titles')
-
-// Rows off db.exec, which can't be told their shape the way pool.query can.
-async function rowsOf<Row>(db: Db, sql: string, values: unknown[]): Promise<Row[]> {
-  const result = await db.exec(sql, values)
-  return (result.rows ?? []) as Row[]
-}
 
 // Everything the catalog's rules read, for one member. Aggregates and a join the
 // table API can't express, hence raw SQL — through the `db` handed in rather

@@ -136,11 +136,30 @@ export const routes = route({
     unconfirmed: get('unconfirmed/:unconfirmedId'),
     show: get(':runId'),
   }),
-  // Admin-only views. Each action checks users.is_admin itself and answers 403
-  // otherwise, the way the rematch route does.
+  // Admin-only views. Every controller under it lists requireAdmin
+  // (actions/admin/require-admin.ts), which answers 404 to anyone else.
   admin: route('admin', {
+    // What there is to do here, linked from an admin's own profile.
+    index: get('/'),
     // How many members hold and wear each credit.
     credits: get('credits'),
+    // Feature flags: every flag defined in app/data/featureFlags/catalog.ts,
+    // how far each is rolled out, and who is switched on or off by hand.
+    flags: route('flags', {
+      index: get('/'),
+      show: get(':flagKey'),
+      rollout: post(':flagKey/rollout'),
+      assign: post(':flagKey/assignments'),
+      unassign: del(':flagKey/assignments/:userId'),
+      // The cleanup for a flag the catalog no longer defines: its stored
+      // rollout and assignments. Refused for a flag still defined.
+    }),
+    // Who is an admin, and making someone one or taking it away.
+    admins: route('admins', {
+      index: get('/'),
+      grant: post('/'),
+      revoke: del(':userId'),
+    }),
   }),
   users: route('users', {
     search: get('search'),

@@ -6,6 +6,18 @@ export const skipWithoutDatabase = process.env.DATABASE_URL
   ? false
   : 'set DATABASE_URL to run (npm run db:up && npm run db:migrate)'
 
+// Text no other test run will have produced: what makes a name, a key or an
+// email this file's own in a database the whole suite shares.
+export function uniqueStamp(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+// Deletes made-up flags' stored state, hand assignments going with it by
+// cascade. The app only deletes a flag on release (featureFlags/flags.ts).
+export async function deleteTestFlags(...keys: string[]): Promise<void> {
+  await pool.query('delete from feature_flags where key = any($1)', [keys])
+}
+
 export interface TestUser {
   id: number
   email: string
@@ -18,7 +30,7 @@ export interface TestUser {
 // reconstruct. Pass a real hash to log in as this user; the default never
 // verifies against anything.
 export async function insertUser(tag: string, passwordHash = 'x'): Promise<TestUser> {
-  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  const stamp = uniqueStamp()
   const email = `${tag}-${stamp}@example.test`
   const displayName = `${tag}-${stamp}`
   const { rows } = await pool.query<{ id: number }>(
