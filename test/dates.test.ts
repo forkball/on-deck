@@ -34,6 +34,9 @@ describe('formatDayRange', () => {
   })
 
   it('spells out both ends across a year', () => {
-    assert.equal(formatDayRange(Date.UTC(2026, 11, 30), Date.UTC(2027, 0, 2)), '30 Dec 2026\u2009–\u20092 Jan 2027')
+    assert.equal(
+      formatDayRange(Date.UTC(2026, 11, 30), Date.UTC(2027, 0, 2)),
+      '30 Dec 2026\u2009–\u20092 Jan 2027',
+    )
   })
 })
