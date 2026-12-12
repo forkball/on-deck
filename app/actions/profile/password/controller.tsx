@@ -9,7 +9,7 @@ import type { User } from '../../../data/schema.ts'
 import { displayLabel, replaceUserPassword } from '../../../data/users.ts'
 import { logIn, requireAuth } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
-import { hashPassword, newPasswordErrors, verifyPassword } from '../../auth/password.ts'
+import { checkNewPassword, hashPassword, verifyPassword } from '../../auth/password.ts'
 import { ProfilePasswordPage } from './page.tsx'
 
 // No shape rules on any of them — what each has to be depends on the others,
@@ -50,8 +50,8 @@ export default createController(routes.profile.password, {
 
       // The new password is judged first, so a form that was never going to
       // be accepted doesn't ask for a password before saying so.
-      const newPasswordProblems = newPasswordErrors(new_password, confirm_password)
-      if (Object.keys(newPasswordProblems).length > 0) return reject(newPasswordProblems, 400)
+      const newPasswordProblems = checkNewPassword(new_password, confirm_password)
+      if (newPasswordProblems) return reject(newPasswordProblems, 400)
 
       if (!(await verifyPassword(current_password, auth.identity.password_hash))) {
         // Reopened rather than merely flagged: with JS off the modal is the

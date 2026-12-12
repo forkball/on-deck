@@ -7,7 +7,7 @@ import { redirect } from 'remix/response/redirect'
 import { completePasswordReset, isResetUsable } from '../../../data/passwordResets/requests.ts'
 import { logIn } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
-import { hashPassword, newPasswordErrors } from '../password.ts'
+import { checkNewPassword, hashPassword } from '../password.ts'
 import { ResetPasswordPage } from './page.tsx'
 
 const resetSchema = f.object({
@@ -46,8 +46,8 @@ export default createController(routes.auth.reset, {
       // and a few hundred ms, and a made-up token shouldn't buy one.
       if (!(await isResetUsable(db, token))) return expired()
 
-      const errors = newPasswordErrors(new_password, confirm_password)
-      if (Object.keys(errors).length > 0) {
+      const errors = checkNewPassword(new_password, confirm_password)
+      if (errors) {
         return context.render(<ResetPasswordPage token={token} errors={errors} />, { status: 400, headers })
       }
 
