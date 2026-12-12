@@ -9,7 +9,24 @@ npm i
 npm run start
 npm test
 npm run typecheck
+npm run check   # before every push: format, typecheck, tests — what CI runs
 ```
+
+Run `npm run check` before pushing, every time, and fix what it finds rather
+than pushing for CI to find it. It is CI's `verify` job minus the release
+step: `format:check` (oxfmt), `typecheck` (tsc, the bundle check, knip,
+jscpd), then the tests. `npm run format` fixes formatting.
+
+Without `DATABASE_URL`, the database-backed tests skip and `npm run check`
+still passes, so a green local run says nothing about them. CI runs them against Postgres. A change that touches `app/data`, a
+controller or a migration needs them run locally first: `npm run db:up && npm
+run db:migrate` with Docker, or any Postgres 17 with `DATABASE_URL` pointed at
+it. Say which you ran when you report a change as tested.
+
+Work handed to another agent or session is not checked until you check it.
+Its report of what passed is a claim: run `npm run check` on its branch
+yourself before opening or merging its pull request, and read its diff for
+anything its summary leaves out.
 
 ## Building Features
 
@@ -64,6 +81,12 @@ nothing imports. An export only its own file uses is allowed. Delete what they
 find rather than silencing it; the one exception is something used in a way an
 import checker can't see — a table read only by name in raw SQL — which takes
 `/** @public */` and a comment saying why.
+
+`npm run typecheck` also fails on copied code: `jscpd` (`.jscpd.json`) on any
+block of 8 or more lines repeated across `app/` or `scripts/`. Don't raise its
+thresholds or exclude a file to get past it. Fold the copy into one shared
+piece, per "Duplication becomes a component or a function" below. It only
+catches a copy after it is written, so search for the shared piece first.
 
 Server modules importing a client entry (`nav.tsx` rendering
 `<NotificationBell/>`) is normal and expected: that is how one gets placed on a
@@ -275,6 +298,22 @@ does nothing on its own.
   module named for what it holds, per the next point. When a change touches
   a copy that already exists, fold it into the shared piece in the same
   change rather than editing both.
+- A module past about 500 lines usually holds several things. Split it by
+  what each piece is before adding to it, as `profile/imports/review/` is
+  split one file per card. A table of data (`profileTitles/catalog.ts`) is
+  the exception.
+- A feature's routes live under one folder named for it, one subfolder per
+  source or step, not as sibling folders of the area around it, as the import
+  pages live under `profile/imports/`. A folder is named for what it holds.
+- A one-off script in `scripts/` (a backfill, a retag) is deleted once it
+  has run in production, in its own change that says so. A script that stays
+  has an `npm run` entry in `package.json`, which is how a reader tells the
+  two apart. `scripts/pool.ts` opens a script's database; don't build another.
+- Every date on a page is formatted by `app/ui/components/dates.ts`
+  (`formatDay`, `formatDayRange`), pinned to `en-GB` and UTC. Don't call
+  `toLocaleDateString` or `Intl.DateTimeFormat` anywhere else, and don't pass
+  `undefined` for a locale: on the server that means the server's locale,
+  not the viewer's.
 - Avoid generic dumping-ground directories like `app/lib/`, `app/utils/` or
   `app/components/`. Name a directory for what is in it; if you can't, the
   grouping is probably wrong.
