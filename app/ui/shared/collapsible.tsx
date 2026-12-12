@@ -1,4 +1,4 @@
-import type { Handle, RemixNode } from 'remix/component'
+import type { Handle, Props, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 import { card } from './card.ts'
 
@@ -6,6 +6,7 @@ import { card } from './card.ts'
 // that client entries are allowed to import.
 
 const boxedBodyStyle = css({ ...card(), marginTop: '12px' })
+const headingStyle = css({ margin: 0 })
 
 export interface CollapsibleProps {
   summary: RemixNode
@@ -16,6 +17,11 @@ export interface CollapsibleProps {
   // Wraps the body in the same bordered panel the profile's taste-profile
   // disclosure uses. Off for inline groups that already sit inside a card.
   boxed?: boolean
+  // The summary is a section heading (<h2>) rather than a plain label, for a
+  // disclosure that is a section of its page, as the taste profile is.
+  heading?: boolean
+  // Layout only, as a control's `mix` is: the space around the disclosure.
+  mix?: Props<'details'>['mix']
 }
 
 // The chevron at the right end of a disclosure's summary, which turns over
@@ -33,12 +39,12 @@ export function DisclosureChevron() {
 // of the element itself.
 export function Collapsible(handle: Handle<CollapsibleProps>) {
   return () => {
-    const { summary, children, open, boxed } = handle.props
+    const { summary, children, open, boxed, heading, mix } = handle.props
 
     return (
-      <details open={open}>
+      <details open={open} mix={mix}>
         <summary class="disclosure">
-          <span>{summary}</span>
+          {heading ? <h2 mix={headingStyle}>{summary}</h2> : <span>{summary}</span>}
           <DisclosureChevron />
         </summary>
         {boxed ? <div mix={boxedBodyStyle}>{children}</div> : children}

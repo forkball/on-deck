@@ -18,16 +18,37 @@ export type FriendOption = {
 
 const FRIENDS_PAGE_SIZE = 8
 
+// Who has been picked. The picker writes it and the form around it reads it,
+// to work out who a run is for; search and paging are the picker's own state,
+// since nothing outside it reads them.
+export interface FriendSelection {
+  mode: 'self' | 'group'
+  friendIds: Set<number>
+}
+
+export function newFriendSelection(): FriendSelection {
+  return { mode: 'self', friendIds: new Set() }
+}
+
+// Everyone a run would be made for: the viewer, then the friends ticked while
+// "With friends" is chosen. A friend ticked and then left behind by switching
+// back to "Just me" isn't in it.
+export function membersInRun(
+  selection: FriendSelection,
+  friends: FriendOption[],
+  viewerLoggedTypes: string[],
+): { label: string; loggedTypes: string[] }[] {
+  return [
+    { label: 'You', loggedTypes: viewerLoggedTypes },
+    ...(selection.mode === 'group' ? friends.filter((friend) => selection.friendIds.has(friend.id)) : []),
+  ]
+}
+
 export interface FriendPickerProps {
   friends: FriendOption[]
-  mode: 'self' | 'group'
-  onModeChange: (mode: 'self' | 'group') => void
-  selectedFriendIds: Set<number>
-  onToggleFriend: (id: number, checked: boolean) => void
-  search: string
-  onSearchChange: (value: string) => void
-  page: number
-  onPageChange: (page: number) => void
+  selection: FriendSelection
+  // Called after `selection` changes, for the form to render again.
+  onChange: () => void
   findPeopleHref: string
 }
 
@@ -37,19 +58,27 @@ export interface FriendPickerProps {
 // Filters and pages client-side, but every checkbox stays mounted and only
 // its visibility toggles, so a selection made before paging away isn't lost.
 export function FriendPicker(handle: Handle<FriendPickerProps>) {
+  let search = ''
+  let page = 1
+
+  const setMode = (mode: 'self' | 'group') => {
+    handle.props.selection.mode = mode
+    handle.props.onChange()
+  }
+  const toggleFriend = (id: number, checked: boolean) => {
+    const { friendIds } = handle.props.selection
+    if (checked) friendIds.add(id)
+    else friendIds.delete(id)
+    handle.props.onChange()
+  }
+  const setPage = (next: number) => {
+    page = next
+    handle.update()
+  }
+
   return () => {
-    const {
-      friends,
-      mode,
-      onModeChange,
-      selectedFriendIds,
-      onToggleFriend,
-      search,
-      onSearchChange,
-      page,
-      onPageChange,
-      findPeopleHref,
-    } = handle.props
+    const { friends, selection, findPeopleHref } = handle.props
+    const { mode, friendIds: selectedFriendIds } = selection
 
     const query = search.trim().toLowerCase()
     const filtered = query ? friends.filter((friend) => friend.label.toLowerCase().includes(query)) : friends
@@ -75,7 +104,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
             name="mode"
             value="self"
             defaultChecked={mode === 'self'}
-            mix={on('change', () => onModeChange('self'))}
+            mix={on('change', () => setMode('self'))}
           >
             Just me
           </RadioOption>
@@ -84,7 +113,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
             value="group"
             defaultChecked={mode === 'group'}
             disabled={friends.length === 0}
-            mix={on('change', () => onModeChange('group'))}
+            mix={on('change', () => setMode('group'))}
           >
             With friends
           </RadioOption>
@@ -103,7 +132,11 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
               <TextInput
                 placeholder="Search friends…"
                 value={search}
-                mix={on('input', (event) => onSearchChange((event.target as HTMLInputElement).value))}
+                mix={on('input', (event) => {
+                  search = (event.target as HTMLInputElement).value
+                  page = 1
+                  handle.update()
+                })}
               />
             </Field>
 
@@ -122,7 +155,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
                   value={String(friend.id)}
                   checked={selectedFriendIds.has(friend.id)}
                   mix={on('change', (event) =>
-                    onToggleFriend(friend.id, (event.target as HTMLInputElement).checked),
+                    toggleFriend(friend.id, (event.target as HTMLInputElement).checked),
                   )}
                 >
                   {friend.label}
@@ -135,7 +168,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
                 <Button
                   type="button"
                   disabled={clampedPage <= 1}
-                  mix={on('click', () => onPageChange(Math.max(1, clampedPage - 1)))}
+                  mix={on('click', () => setPage(Math.max(1, clampedPage - 1)))}
                 >
                   ← Prev
                 </Button>
@@ -145,7 +178,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
                 <Button
                   type="button"
                   disabled={clampedPage >= totalPages}
-                  mix={on('click', () => onPageChange(Math.min(totalPages, clampedPage + 1)))}
+                  mix={on('click', () => setPage(Math.min(totalPages, clampedPage + 1)))}
                 >
                   Next →
                 </Button>
