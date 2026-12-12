@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
 import { pool } from '../app/data/db.ts'
-import { get, insertLoginUser, ORIGIN, post, postMultipart, sessionCookieFrom, TEST_PASSWORD } from './support/router.ts'
+import {
+  get,
+  insertLoginUser,
+  ORIGIN,
+  post,
+  postMultipart,
+  sessionCookieFrom,
+  TEST_PASSWORD,
+} from './support/router.ts'
 import { deleteUsers, skipWithoutDatabase } from './support/db.ts'
 import { legacySessionCookie } from './support/session.ts'
 

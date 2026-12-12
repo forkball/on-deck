@@ -100,7 +100,10 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
     // Whatever a test assigned to the target goes, pass or fail, so none
     // starts from another's leftovers.
     afterEach(async () => {
-      await pool.query('delete from feature_flag_users where flag_key = $1 and user_id = $2', [KEY, target.id])
+      await pool.query('delete from feature_flag_users where flag_key = $1 and user_id = $2', [
+        KEY,
+        target.id,
+      ])
     })
 
     it('is listed and opens', async () => {

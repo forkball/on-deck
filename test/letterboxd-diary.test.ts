@@ -166,7 +166,10 @@ describe('syncing a diary that changed', { skip: skipWithoutDatabase }, () => {
 
     diary.serve([film(12, 'Fri, 12 Sep 2026 12:00:00 +0000', '2026-09-12'), ...older()])
     assert.equal((await diary.sync()).deleted, 0)
-    assert.equal((await diary.interaction(FILM))?.source_entry_at, Date.parse('Fri, 12 Sep 2026 12:00:00 +0000'))
+    assert.equal(
+      (await diary.interaction(FILM))?.source_entry_at,
+      Date.parse('Fri, 12 Sep 2026 12:00:00 +0000'),
+    )
   })
 })
 
@@ -181,8 +184,7 @@ describe('syncing a diary that changed', { skip: skipWithoutDatabase }, () => {
 describe('the oldest entry the feed carries', { skip: skipWithoutDatabase }, () => {
   const window = diaryFixture('window', ['newest', 'middle', 'oldest', 'fresh'])
 
-  const at = (name: string, guid: number, pubDate: string) =>
-    entry(window.ext(name), { name, guid, pubDate })
+  const at = (name: string, guid: number, pubDate: string) => entry(window.ext(name), { name, guid, pubDate })
 
   const NEWEST = () => at('newest', 1, 'Wed, 10 Sep 2026 12:00:00 +0000')
   const MIDDLE = () => at('middle', 2, 'Tue, 09 Sep 2026 12:00:00 +0000')

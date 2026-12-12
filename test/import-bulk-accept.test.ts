@@ -61,9 +61,10 @@ describe('unticking a bulk accept', { skip: skipWithoutDatabase }, () => {
   })
 
   afterEach(async () => {
-    await pool.query('delete from import_rows where batch_id in (select id from import_batches where user_id = $1)', [
-      userId,
-    ])
+    await pool.query(
+      'delete from import_rows where batch_id in (select id from import_batches where user_id = $1)',
+      [userId],
+    )
     await pool.query('delete from import_batches where user_id = $1', [userId])
     await pool.query('delete from media_items where id = any($1)', [itemIds.splice(0)])
   })
