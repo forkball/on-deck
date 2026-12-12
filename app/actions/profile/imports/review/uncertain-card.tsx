@@ -5,7 +5,8 @@ import type { CandidateLike } from '../../../../data/imports/classify.ts'
 import type { ReviewRow } from '../../../../data/imports/review.ts'
 import { rowAnchor } from './anchors.ts'
 import { catalogTitle } from './answer.tsx'
-import { Actions, Card, formatDate, Poster, PickerButton, Rated, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, formatDate, PickerButton, Rated, ResolveForm } from './card-parts.tsx'
+import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // A row matched with less than full confidence: a no-year row asks which of
 // its namesakes, any other shows its match to confirm or change.
@@ -128,7 +129,7 @@ function MatchedAnswers(
     return (
       <>
         <div mix={css({ display: 'flex', gap: '10px', alignItems: 'center', margin: '8px 0 0' })}>
-          <Poster url={item?.posterUrl ?? null} size={32} />
+          <Poster src={item?.posterUrl ?? null} size="thumb" placeholder="sunk" />
           <span mix={css({ fontSize: '14px', minWidth: 0 })}>
             <span mix={css({ color: 'var(--muted)', fontSize: '12px' })}>Matched to </span>
             {sameTitle ? null : `${item?.title ?? 'nothing'} `}

@@ -15,22 +15,6 @@ export function formatDate(at: number | null): string {
   return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-export function Poster(handle: Handle<{ url: string | null; size?: number }>) {
-  return () => {
-    const { url, size = 44 } = handle.props
-    const style = css({
-      width: `${size}px`,
-      height: `${Math.round(size * 1.45)}px`,
-      flex: '0 0 auto',
-      borderRadius: '3px',
-      background: 'var(--paper-sunk)',
-      objectFit: 'cover',
-    })
-
-    return url ? <img src={url} alt="" mix={style} /> : <span mix={style} />
-  }
-}
-
 // The rating as it reads in a log line: a score, an explicit dislike, or
 // nothing at all — three different things, and "unrated" is not zero stars.
 export function Rated(handle: Handle<{ values: LogValues }>) {

@@ -8,6 +8,7 @@ import { routes } from '../routes.ts'
 import { withReturnTo } from '../ui/back-link.ts'
 import { Link } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
+import { Poster } from '../ui/shared/poster.tsx'
 
 // What the day's pick is called, wherever it is named. Exported because the
 // home page heads its own column with it (see showLabel) and two copies of the
@@ -38,25 +39,7 @@ export function LuckyPickCard(handle: Handle<LuckyPickCardProps>) {
 
     return (
       <div mix={css({ ...card(), display: 'flex', gap: '14px' })}>
-        {posterUrl ? (
-          <Link variant="wrap" href={pickHref} mix={css({ flex: '0 0 auto' })}>
-            <img
-              src={posterUrl}
-              alt={`${pick.title} poster`}
-              mix={css({ width: '72px', borderRadius: '4px', display: 'block' })}
-            />
-          </Link>
-        ) : (
-          <div
-            mix={css({
-              width: '72px',
-              height: '108px',
-              flex: '0 0 auto',
-              border: '1px solid var(--rule)',
-              borderRadius: '4px',
-            })}
-          />
-        )}
+        <Poster src={posterUrl} size="feature" alt={`${pick.title} poster`} href={pickHref} />
         <div mix={css({ flex: '1 1 auto', minWidth: 0 })}>
           {showLabel && (
             <p

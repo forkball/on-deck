@@ -11,6 +11,7 @@ import { PlatformList } from './platform-list.tsx'
 import { DislikedDisplay, StarRatingDisplay } from './star-rating.tsx'
 import { Link } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
+import { Poster } from '../shared/poster.tsx'
 import { formatDay } from './dates.ts'
 
 export interface WatchedListItemProps {
@@ -48,25 +49,7 @@ export function WatchedListItem(handle: Handle<WatchedListItemProps>) {
           }),
         })}
       >
-        {posterUrl ? (
-          <Link variant="wrap" href={detailHref} mix={css({ flex: '0 0 auto' })}>
-            <img
-              src={posterUrl}
-              alt={`${item?.title ?? ''} poster`}
-              mix={css({ width: '48px', borderRadius: '4px', display: 'block' })}
-            />
-          </Link>
-        ) : (
-          <div
-            mix={css({
-              width: '48px',
-              height: '72px',
-              flex: '0 0 auto',
-              border: '1px solid var(--rule)',
-              borderRadius: '4px',
-            })}
-          />
-        )}
+        <Poster src={posterUrl} size="row" alt={`${item?.title ?? ''} poster`} href={detailHref} />
         <div
           mix={css({
             flex: '1 1 auto',

@@ -4,7 +4,8 @@ import { css } from 'remix/component'
 import type { LogValues } from '../../../../data/imports/classify.ts'
 import type { ConflictEntry } from '../../../../data/imports/review.ts'
 import { rowAnchor } from './anchors.ts'
-import { Actions, Card, formatDate, Poster, Rated, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, formatDate, Rated, ResolveForm } from './card-parts.tsx'
+import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // A row the log already has, set beside what the import says, the fields that
 // differ marked.
@@ -49,7 +50,7 @@ export function ConflictCard(
     return (
       <Card id={rowAnchor(entry.row.id)}>
         <div mix={css({ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' })}>
-          <Poster url={entry.item.posterUrl} size={32} />
+          <Poster src={entry.item.posterUrl} size="thumb" placeholder="sunk" />
           <span>
             {entry.item.title}{' '}
             <span mix={css({ color: 'var(--muted)' })}>{entry.item.releaseYear ?? ''}</span>

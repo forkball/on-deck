@@ -25,6 +25,7 @@ import { backLinkFrom, withReturnTo } from '../back-link.ts'
 import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
 import { card, CARD_HEADING } from '../shared/card.ts'
+import { Poster } from '../shared/poster.tsx'
 
 export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
@@ -150,32 +151,13 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               [PHONE]: { display: 'contents' },
             })}
           >
-            {posterUrl ? (
-              <img
-                src={posterUrl}
-                alt={`${item.title} poster`}
-                mix={css({ width: '220px', borderRadius: '8px', flex: '0 0 auto', [PHONE]: { order: 1 } })}
-              />
-            ) : (
-              <div
-                mix={css({
-                  width: '220px',
-                  height: '330px',
-                  flex: '0 0 auto',
-                  borderRadius: '8px',
-                  border: '1px solid var(--rule)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--muted)',
-                  textAlign: 'center',
-                  padding: '16px',
-                  [PHONE]: { order: 1 },
-                })}
-              >
-                No poster available
-              </div>
-            )}
+            <Poster
+              src={posterUrl}
+              size="detail"
+              alt={`${item.title} poster`}
+              emptyText="No poster available"
+              mix={css({ [PHONE]: { order: 1 } })}
+            />
             <div
               mix={css({
                 ...card(),

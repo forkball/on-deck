@@ -2,7 +2,8 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import type { DuplicateEntry } from '../../../../data/imports/review.ts'
-import { Actions, Card, formatDate, Poster, PickerButton, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, formatDate, PickerButton, ResolveForm } from './card-parts.tsx'
+import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // The accent line under a card's choices, saying what the choice will do.
 const verdictNote = css({ fontSize: '13.5px', color: 'var(--accent)', margin: '10px 0 8px' })
@@ -44,7 +45,7 @@ export function DuplicateCard(
     return (
       <Card>
         <div mix={css({ display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '8px' })}>
-          <Poster url={item.posterUrl} size={32} />
+          <Poster src={item.posterUrl} size="thumb" placeholder="sunk" />
           <span>
             Both matched to <b>{item.title}</b>{' '}
             <span mix={css({ color: 'var(--muted)' })}>
