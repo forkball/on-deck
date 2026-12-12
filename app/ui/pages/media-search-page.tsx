@@ -8,7 +8,11 @@ import { MediaTabLinks } from '../components/media-tab-links.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { LazyList } from '../../browser/lazy-list.tsx'
-import { MovieSearchForm } from '../../browser/movie-search-form.tsx'
+import {
+  SEARCH_FROM_PLACEHOLDER,
+  SearchForm,
+  SUGGESTION_KEY_PLACEHOLDER,
+} from '../../browser/search-form.tsx'
 import { Toast } from '../components/toast.tsx'
 import { Page } from '../components/page.tsx'
 import { MediaItemCard } from '../components/media-item-card.tsx'
@@ -100,11 +104,12 @@ export function MediaSearchPage(handle: Handle<MediaSearchPageProps>) {
           hrefFor={(type) => MEDIA_TYPE_UI[type].hrefs.search()}
           peopleHref={routes.users.search.href()}
         />
-        <MovieSearchForm
+        <SearchForm
           query={query}
           searchHref={ui.hrefs.search()}
           suggestHref={ui.hrefs.suggest()}
-          importHref={ui.hrefs.import()}
+          pickHrefTemplate={`${ui.hrefs.import()}?externalId=${SUGGESTION_KEY_PLACEHOLDER}&from=${SEARCH_FROM_PLACEHOLDER}`}
+          label="Search"
           placeholder={ui.searchPlaceholder}
         />
 
