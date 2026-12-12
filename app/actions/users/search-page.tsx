@@ -1,13 +1,14 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { PROFILE_HREF_PLACEHOLDER, UserSearchForm } from '../../browser/user-search-form.tsx'
+import { SearchForm, SUGGESTION_KEY_PLACEHOLDER } from '../../browser/search-form.tsx'
 import type { User } from '../../data/schema.ts'
 import { routes } from '../../routes.ts'
 import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { UserCard } from '../../ui/components/user-card.tsx'
+import { HeadingCount } from '../../ui/components/heading-count.tsx'
 
 export interface UserSearchPageProps {
   query: string
@@ -32,11 +33,13 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
           hrefFor={(type) => MEDIA_TYPE_UI[type].hrefs.search()}
           peopleHref={routes.users.search.href()}
         />
-        <UserSearchForm
+        <SearchForm
           query={query}
           searchHref={routes.users.search.href()}
           suggestHref={routes.users.suggest.href()}
-          profileHrefTemplate={routes.users.show.href({ userId: PROFILE_HREF_PLACEHOLDER })}
+          pickHrefTemplate={routes.users.show.href({ userId: SUGGESTION_KEY_PLACEHOLDER })}
+          label="Search people"
+          placeholder="Search for a person…"
         />
 
         {query && results.length === 0 && <p>No one found for "{query}".</p>}
@@ -45,10 +48,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
         {results.length > 0 && (
           <section>
             <h2>
-              Results{' '}
-              <span mix={css({ fontSize: '14px', fontWeight: 400, color: 'var(--muted)' })}>
-                ({results.length})
-              </span>
+              Results <HeadingCount count={results.length} />
             </h2>
             <ul
               mix={css({

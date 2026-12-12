@@ -32,7 +32,7 @@ import { mediaTypeUiFor } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
 import { notFound, parseIdParam } from '../../route-params.ts'
 import { ImportMatchingPage } from './matching-page.tsx'
-import { ImportReviewPage } from './review-page.tsx'
+import { ImportReviewPage } from './review/page.tsx'
 
 type Found = { ok: true; batch: ImportBatch; displayName: string } | { ok: false; response: Response }
 
