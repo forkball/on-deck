@@ -274,16 +274,14 @@ does nothing on its own.
   several are, `app/ui/shared` when a client entry needs it too — in a
   module named for what it holds, per the next point. When a change touches
   a copy that already exists, fold it into the shared piece in the same
-  change rather than editing both. The same frame retyped thirty times and
-  three copies of one noun table are what this rule is for.
+  change rather than editing both.
 - Avoid generic dumping-ground directories like `app/lib/`, `app/utils/` or
   `app/components/`. Name a directory for what is in it; if you can't, the
   grouping is probably wrong.
 - Before adding a per-type lookup table (nouns, labels, verbs), check
-  `app/mediaTypes.ts` — it almost certainly already has the field. Three separate
-  copies of the plural-noun table had accumulated before they were folded back in.
-  Code holding a `MediaType` off a database row wants `mediaTypeUiFor`, since the
-  row types widen the column to `string`.
+  `app/mediaTypes.ts` — it almost certainly already has the field. Code holding
+  a `MediaType` off a database row wants `mediaTypeUiFor`, since the row types
+  widen the column to `string`.
 - `media_items` rows are shared by everyone who logged that work, so anything that
   rewrites one changes other people's logs — `rematchMediaItem` repoints the row
   and can merge two of them, which is why the route calling it is admin-only.
@@ -328,14 +326,12 @@ does nothing on its own.
   `roomy`; `space` in `app/ui/shared/spacing.ts`), `tone` is what the card is
   saying (`notice`, `attention`, `danger`) and `edge` is a left stripe in a
   media type's hue. A heading inside a card is `CARD_HEADING`; a page's
-  section headings are plain `<h2>`s at UIkit's size. The same border
-  and corner had been retyped some thirty times, each with its own padding.
-  Chips, pills and poster placeholders are not cards.
+  section headings are plain `<h2>`s at UIkit's size. Chips, pills and poster
+  placeholders are not cards.
 - Colours come from the custom properties at the top of `public/app.css`
   (`var(--muted)`, `var(--rule)`, `var(--accent)`…), not hex literals at call
-  sites. That is how ~50 copies of `#888`, which fails contrast on the paper,
-  had accumulated. A media type's colour is `MEDIA_TYPE_UI[type].hue`, for marking a card or
-  the `MediaTypeTag`; tabs stay one colour. The four are a shared placeholder
+  sites: `#888` fails contrast on the paper. A media type's colour is
+  `MEDIA_TYPE_UI[type].hue`, for marking a card or the `MediaTypeTag`; tabs stay one colour. The four are a shared placeholder
   in `app.css` until real ones are chosen.
 - Tests live in `test/`, usually one file per module under test
   (`import-review.test.ts` covers `data/imports/review.ts`), though a few cover
@@ -351,3 +347,24 @@ does nothing on its own.
   message names the two commands that make the tests runnable, and half the
   suite telling you a different way to run the other half is the failure this
   prevents.
+
+## Comments
+
+A comment says why the code is the way it is, never what it does. If the code
+or a name already says it, leave the comment out.
+
+- No history. Don't write "used to", "no longer", "any more", "now", "before
+  this" or "the fix": a comment describes the code as it stands, and what it
+  replaced goes in the commit message or the PR.
+- No counts of callers or copies ("four places now"). They go stale the
+  moment someone adds one.
+- Keep it to a line or two. A comment that needs a paragraph usually means a
+  name or a function should be clearer.
+- The exception is the reason behind a surprising decision, where a measured
+  result is the justification — a provider's behaviour, a failure that was
+  observed. State the finding, with the date if it can change, in a few
+  sentences.
+- A scheduled removal (`Delete after <date>, once …`) is welcome: it says
+  when the code stops being needed.
+- A comment that points at another file or folder names it as it is now. When
+  a rename moves one, search for the old name in comments too.
