@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import type { FeatureFlagKey } from '../app/data/featureFlags/catalog.ts'
@@ -42,6 +42,11 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
 
   before(async () => {
     members = await Promise.all(Array.from({ length: 6 }, (_, i) => insertUser(`flag-${i}`)))
+  })
+
+  // Each test starts with the flag having no state at all.
+  beforeEach(async () => {
+    await deleteTestFlags(KEY)
   })
 
   after(async () => {

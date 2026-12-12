@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it } from 'node:test'
 
 import { hashPassword } from '../app/actions/auth/password.ts'
 import { db, pool } from '../app/data/db.ts'
@@ -33,6 +33,12 @@ describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
     await setUserAdmin(db, admin.id, true)
     adminCookie = await logIn(admin.email, PASSWORD)
     memberCookie = await logIn(member.email, PASSWORD)
+  })
+
+  // Each test starts from the same two people: one admin, one plain member.
+  beforeEach(async () => {
+    await setUserAdmin(db, admin.id, true)
+    await setUserAdmin(db, member.id, false)
   })
 
   after(async () => {
@@ -79,6 +85,8 @@ describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
   })
 
   it('takes it away again', async () => {
+    await setUserAdmin(db, member.id, true)
+    assert.equal((await get('/admin', memberCookie)).status, 200)
     const revoked = await post(`/admin/admins/${member.id}`, { _method: 'DELETE' }, adminCookie)
     assert.equal(revoked.status, 303)
     assert.equal(await isAdmin(member), false)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 
 import { hashPassword } from '../app/actions/auth/password.ts'
 import { db, pool } from '../app/data/db.ts'
@@ -96,6 +96,12 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
   const KEY = FEATURE_FLAG_KEYS[0]
   describe('a live flag', { skip: KEY ? false : 'the catalog defines no flags' }, () => {
     const flag = `/admin/flags/${KEY}`
+
+    // Whatever a test assigned to the target goes, pass or fail, so none
+    // starts from another's leftovers.
+    afterEach(async () => {
+      await pool.query('delete from feature_flag_users where flag_key = $1 and user_id = $2', [KEY, target.id])
+    })
 
     it('is listed and opens', async () => {
       assert.match((await get('/admin/flags', adminCookie)).body, new RegExp(`href="${flag}"`))
