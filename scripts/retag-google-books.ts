@@ -21,24 +21,17 @@
 // backfill-google-books.ts's — that script is a one-off in the same shape, and
 // importing it would run it.
 
-import { Pool, types } from 'pg'
-
-import { createPostgresDatabase } from 'remix/data-table/postgres'
-
 import { BOOK_GENRES, getBookById } from '../app/data/catalog/googleBooks.ts'
 import { runBounded } from '../app/data/imports/csv.ts'
 import { parseMediaMetadata } from '../app/data/mediaMetadata.ts'
 import { mediaItems, type MediaItem } from '../app/data/schema.ts'
-
-types.setTypeParser(types.builtins.INT8, (value) => parseInt(value, 10))
-types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
+import { openScriptDatabase } from './pool.ts'
 
 const APPLY = process.argv.includes('--apply')
 const limitArg = process.argv.find((arg) => arg.startsWith('--limit='))
 const LIMIT = limitArg ? Number(limitArg.slice('--limit='.length)) : undefined
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL })
-const db = createPostgresDatabase(pool)
+const { pool, db } = openScriptDatabase(process.env.DATABASE_URL)
 
 // Google Books' quota is 100 requests/minute/user, and this walks every book row
 // in one go. Same sliding window as backfill-google-books.ts, which measured a

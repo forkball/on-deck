@@ -1,0 +1,105 @@
+import type { Handle, RemixNode } from 'remix/component'
+import { css } from 'remix/component'
+
+import { routes } from '../../../../routes.ts'
+import { Button, type ButtonVariant } from '../../../../ui/shared/form-controls.tsx'
+import { card } from '../../../../ui/shared/card.ts'
+
+// The pieces every review card is built from: its frame, the poster, how a
+// rating and a date read, and the row of answers under it.
+
+export function Card(handle: Handle<{ children?: RemixNode; attention?: boolean; id?: string }>) {
+  return () => {
+    const { children, attention, id } = handle.props
+
+    return (
+      <div
+        id={id}
+        mix={css({
+          scrollMarginTop: '12px',
+          ...card({ padding: 'tight', tone: attention ? 'attention' : 'plain' }),
+          marginBottom: '8px',
+        })}
+      >
+        {children}
+      </div>
+    )
+  }
+}
+
+// The looks a resolve or picker button takes on this page.
+type ReviewButtonVariant = Extract<ButtonVariant, 'primary' | 'link' | 'checkline'>
+
+// Posts in place (InPlaceForms); without JS, `anchor` is where the redirect lands.
+export function ResolveForm(
+  handle: Handle<{
+    batchId: string
+    rowId: number
+    action: string
+    label: RemixNode
+    variant?: ReviewButtonVariant
+    selected?: boolean
+    anchor?: string
+    // For `repoint`: the catalog entry to point the row at.
+    externalId?: string
+  }>,
+) {
+  return () => {
+    const { batchId, rowId, action, label, variant, selected, anchor, externalId } = handle.props
+
+    return (
+      <form
+        method="post"
+        action={routes.profile.imports.resolve.href({ batchId, rowId: String(rowId) })}
+        data-in-place
+      >
+        <input type="hidden" name="action" value={action} />
+        {anchor && <input type="hidden" name="anchor" value={anchor} />}
+        {externalId && <input type="hidden" name="external_id" value={externalId} />}
+        <Button type="submit" variant={variant} ticked={selected}>
+          {label}
+        </Button>
+      </form>
+    )
+  }
+}
+
+// Opens the page's one picker on this row.
+export function PickerButton(
+  handle: Handle<{ rowId: number; label: string; variant?: ReviewButtonVariant }>,
+) {
+  return () => {
+    const { rowId, label, variant } = handle.props
+
+    return (
+      <Button type="button" data-import-picker={String(rowId)} variant={variant}>
+        {label}
+      </Button>
+    )
+  }
+}
+
+// `fill`: on a phone the buttons share the card's width, and the last child
+// (a text link) takes its own line under them.
+const fillOnPhone = css({
+  '@media (max-width: 719px)': {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    '& > form:not(:last-child) button': { width: '100%' },
+    '& > :last-child': { gridColumn: '1 / -1' },
+  },
+})
+
+const actionsStyle = css({
+  display: 'flex',
+  gap: '8px 12px',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  marginTop: '8px',
+})
+
+export function Actions(handle: Handle<{ fill?: boolean; children?: RemixNode }>) {
+  return () => (
+    <div mix={handle.props.fill ? [actionsStyle, fillOnPhone] : actionsStyle}>{handle.props.children}</div>
+  )
+}

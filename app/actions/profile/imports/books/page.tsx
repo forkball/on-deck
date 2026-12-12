@@ -1,10 +1,10 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { routes } from '../../../routes.ts'
-import { LetterboxdImportForm } from '../../../browser/letterboxd-import-form.tsx'
-import { Page } from '../../../ui/components/page.tsx'
-import { Link } from '../../../ui/shared/form-controls.tsx'
+import { routes } from '../../../../routes.ts'
+import { LetterboxdImportForm } from '../../../../browser/letterboxd-import-form.tsx'
+import { Page } from '../../../../ui/components/page.tsx'
+import { Link } from '../../../../ui/shared/form-controls.tsx'
 
 export interface GoodreadsImportPageProps {
   displayName: string

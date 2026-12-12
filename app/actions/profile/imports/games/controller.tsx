@@ -3,18 +3,18 @@ import { Auth } from 'remix/middleware/auth'
 import { redirect } from 'remix/response/redirect'
 import { createController } from 'remix/router'
 
-import { INTERACTION_SOURCES, users, type User } from '../../../data/schema.ts'
-import { activeBatch, createBatch } from '../../../data/imports/batches.ts'
-import { steamRows } from '../../../data/imports/steam.ts'
-import { fetchSteamLibrary, fetchSteamPersona } from '../../../data/imports/steamApi.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
-import type { AuthedControllerContext } from '../../../middleware/context.ts'
-import { displayLabel } from '../../../data/users.ts'
-import { routes } from '../../../routes.ts'
+import { INTERACTION_SOURCES, users, type User } from '../../../../data/schema.ts'
+import { activeBatch, createBatch } from '../../../../data/imports/batches.ts'
+import { steamRows } from '../../../../data/imports/steam.ts'
+import { fetchSteamLibrary, fetchSteamPersona } from '../../../../data/imports/steamApi.ts'
+import { requireAuth } from '../../../../middleware/auth.ts'
+import type { AuthedControllerContext } from '../../../../middleware/context.ts'
+import { displayLabel } from '../../../../data/users.ts'
+import { routes } from '../../../../routes.ts'
 import { stagedBatchHref } from '../file-import-actions.tsx'
 import { SteamImportPage } from './page.tsx'
 
-// Like import-movies and import-books, but the source is a linked account
+// Like letterboxd-upload and books, but the source is a linked account
 // rather than an uploaded file. Linking it is settings' job — the sign-in
 // outcome and its wording land there, not here; this page only imports.
 //

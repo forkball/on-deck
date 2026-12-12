@@ -44,10 +44,10 @@ import {
 import { parseInteractionStatus } from '../../interactionStatus.ts'
 import { followListPage } from '../../ui/pages/follow-list-page.tsx'
 import { PROFILE_TABS } from './edit/page.tsx'
-import { ImportPage } from './import-page.tsx'
+import { ImportPage } from './imports/import-page.tsx'
 import { TITLES_TAB } from '../../ui/components/credit-tiles.tsx'
 import { PROFILE_TABS_FRAME, ProfilePage, ProfileTabs, WAIT_PARAM } from './page.tsx'
-import { loadWaitingImports } from './waiting-imports.tsx'
+import { loadWaitingImports } from './imports/waiting-imports.tsx'
 import { ProfileWatchedPage } from './watched-page.tsx'
 import { formReturnPath, withSearchParams } from '../../ui/back-link.ts'
 
@@ -299,7 +299,7 @@ export default createController(routes.profile, {
 
       // Counted through the same filter, or the last page of a filtered list
       // pages past its own end.
-      const [totalWatched, movieLog] = await Promise.all([
+      const [totalWatched, mediaLog] = await Promise.all([
         countUserMediaLog(db, auth.identity.id, filter),
         listUserMediaLog(db, auth.identity.id, {
           ...filter,
@@ -310,7 +310,7 @@ export default createController(routes.profile, {
 
       return context.render(
         <ProfileWatchedPage
-          movieLog={movieLog}
+          mediaLog={mediaLog}
           mediaType={mediaType}
           status={status}
           page={page}

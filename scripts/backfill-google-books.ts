@@ -41,10 +41,6 @@
 // Deliberately its own pool rather than the app's (app/data/db.ts) — see
 // db/migrate.ts for why.
 
-import { Pool, types } from 'pg'
-
-import { createPostgresDatabase } from 'remix/data-table/postgres'
-
 import { rematchMediaItem } from '../app/data/mediaItems.ts'
 import {
   fieldedBookQuery,
@@ -56,9 +52,7 @@ import type { TmdbSearchResult as CatalogSearchResult } from '../app/data/catalo
 import { runBounded } from '../app/data/imports/csv.ts'
 import { normalizeName, titleWordsFitInside, titlesNameSameWork } from '../app/data/titles.ts'
 import { parseMediaMetadata } from '../app/data/mediaMetadata.ts'
-
-types.setTypeParser(types.builtins.INT8, (value) => parseInt(value, 10))
-types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
+import { openScriptDatabase } from './pool.ts'
 
 // Shared by the row selection and the already-settled count, so the two cannot drift
 // and report a tally for a different set than the one being worked on.
@@ -106,8 +100,7 @@ const MAX_REQUESTS = numericFlag('max-requests')
 const PRODUCTION = process.argv.includes('--production')
 const CONNECTION = PRODUCTION ? process.env.PRODUCTION_DATABASE_URL : process.env.DATABASE_URL
 
-const pool = new Pool({ connectionString: CONNECTION })
-const db = createPostgresDatabase(pool)
+const { pool, db } = openScriptDatabase(CONNECTION)
 
 // Google Books' quota is 100 requests/minute/user — measured live, a plain
 // run at concurrency 5 with no throttle blew through it and lost ~95 of 299

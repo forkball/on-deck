@@ -116,99 +116,142 @@ function creditsFrom(names: string[]): { creator: string | null; creators: strin
   return { creator: names.length > 0 ? names.join(', ') : null, creators: names }
 }
 
-interface TmdbSearchResponse {
-  results: {
-    id: number
-    title: string
-    release_date: string
-    genre_ids?: number[]
-    poster_path: string | null
-    popularity: number
-    overview: string
-  }[]
-}
+// TMDB answers movies and shows in the same shape apart from these names, and
+// numbers their genres differently. Everything that differs between the two
+// lives here so each lookup below is written once.
+const KINDS = {
+  movie: {
+    genres: GENRE_ID_TO_NAME,
+    titleField: 'title',
+    dateField: 'release_date',
+    searchFailure: 'TMDB search failed',
+    lookupFailure: 'TMDB movie lookup failed',
+  },
+  tv: {
+    genres: TV_GENRE_ID_TO_NAME,
+    titleField: 'name',
+    dateField: 'first_air_date',
+    searchFailure: 'TMDB TV search failed',
+    lookupFailure: 'TMDB TV lookup failed',
+  },
+} as const
 
-export async function searchMovies(query: string): Promise<TmdbSearchResult[]> {
+type TmdbKind = keyof typeof KINDS
+
+// A GET against TMDB with the key added. Null for a 404 when the caller says
+// that means "no such thing"; anything else not ok throws, with `failure` as
+// the lead of the message.
+async function tmdbGet<T>(
+  path: string,
+  params: Record<string, string>,
+  failure: string,
+  options: { signal?: AbortSignal; notFoundIsNull: true },
+): Promise<T | null>
+async function tmdbGet<T>(
+  path: string,
+  params: Record<string, string>,
+  failure: string,
+  options?: { signal?: AbortSignal },
+): Promise<T>
+async function tmdbGet<T>(
+  path: string,
+  params: Record<string, string>,
+  failure: string,
+  options: { signal?: AbortSignal; notFoundIsNull?: boolean } = {},
+): Promise<T | null> {
   const apiKey = process.env.TMDB_API_KEY
   if (!apiKey) {
     throw new Error('TMDB_API_KEY is required')
   }
 
-  const url = new URL(`${TMDB_API_BASE}/search/movie`)
+  const url = new URL(`${TMDB_API_BASE}${path}`)
   url.searchParams.set('api_key', apiKey)
-  url.searchParams.set('query', query)
-  url.searchParams.set('include_adult', 'false')
+  for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
 
-  const response = await fetch(url)
+  const response = await fetch(url, { signal: options.signal })
+  if (options.notFoundIsNull && response.status === 404) return null
   if (!response.ok) {
-    throw new Error(`TMDB search failed: ${response.status} ${await response.text()}`)
+    throw new Error(`${failure}: ${response.status} ${await response.text()}`)
   }
-
-  const data = (await response.json()) as TmdbSearchResponse
-
-  return data.results.map((r) => ({
-    externalId: String(r.id),
-    title: r.title,
-    releaseYear: yearOf(r.release_date),
-    // TMDB occasionally omits genre_ids on sparse/placeholder entries.
-    tags: (r.genre_ids ?? []).map((id) => GENRE_ID_TO_NAME[id]).filter((t): t is string => Boolean(t)),
-    posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : null,
-    popularity: r.popularity,
-    overview: r.overview?.trim() || null,
-    runtimeMinutes: null,
-  }))
+  return (await response.json()) as T
 }
 
-interface TmdbTvSearchResponse {
-  results: {
-    id: number
-    name: string
-    first_air_date: string
-    genre_ids?: number[]
-    poster_path: string | null
-    popularity: number
-    overview: string
-  }[]
-}
-
-export async function searchTv(query: string): Promise<TmdbSearchResult[]> {
-  const apiKey = process.env.TMDB_API_KEY
-  if (!apiKey) {
-    throw new Error('TMDB_API_KEY is required')
-  }
-
-  const url = new URL(`${TMDB_API_BASE}/search/tv`)
-  url.searchParams.set('api_key', apiKey)
-  url.searchParams.set('query', query)
-  url.searchParams.set('include_adult', 'false')
-
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`TMDB TV search failed: ${response.status} ${await response.text()}`)
-  }
-
-  const data = (await response.json()) as TmdbTvSearchResponse
-
-  return data.results.map((r) => ({
-    externalId: String(r.id),
-    title: r.name,
-    releaseYear: yearOf(r.first_air_date),
-    tags: (r.genre_ids ?? []).map((id) => TV_GENRE_ID_TO_NAME[id]).filter((t): t is string => Boolean(t)),
-    posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : null,
-    popularity: r.popularity,
-    overview: r.overview?.trim() || null,
-    runtimeMinutes: null,
-  }))
-}
-
-interface TmdbMovieDetailResponse {
+// The title and date fields differ by kind (`title`/`release_date` against
+// `name`/`first_air_date`); the rest of a record is common to both.
+interface TmdbRecordBase {
   id: number
-  title: string
-  release_date: string
-  genres: { id: number; name: string }[]
   poster_path: string | null
   popularity: number
   overview: string
+  [field: string]: unknown
+}
+
+function titleAndYear(kind: TmdbKind, r: TmdbRecordBase) {
+  const { titleField, dateField } = KINDS[kind]
+  return {
+    externalId: String(r.id),
+    title: r[titleField] as string,
+    releaseYear: yearOf(r[dateField] as string),
+    posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : null,
+    popularity: r.popularity,
+    overview: r.overview?.trim() || null,
+  }
+}
+
+interface TmdbSearchResponse {
+  results: (TmdbRecordBase & { genre_ids?: number[] })[]
+}
+
+async function searchKind(kind: TmdbKind, query: string): Promise<TmdbSearchResult[]> {
+  const { genres, searchFailure } = KINDS[kind]
+  const data = await tmdbGet<TmdbSearchResponse>(
+    `/search/${kind}`,
+    { query, include_adult: 'false' },
+    searchFailure,
+  )
+
+  return data.results.map((r) => ({
+    ...titleAndYear(kind, r),
+    // TMDB occasionally omits genre_ids on sparse/placeholder entries.
+    tags: (r.genre_ids ?? []).map((id) => genres[id]).filter((t): t is string => Boolean(t)),
+    runtimeMinutes: null,
+  }))
+}
+
+export function searchMovies(query: string): Promise<TmdbSearchResult[]> {
+  return searchKind('movie', query)
+}
+
+export function searchTv(query: string): Promise<TmdbSearchResult[]> {
+  return searchKind('tv', query)
+}
+
+// A detail lookup's common fields, over the record TMDB returns for either kind.
+async function getDetail<T extends TmdbRecordBase & { genres: { name: string }[] }>(
+  kind: TmdbKind,
+  externalId: string,
+  appendToResponse: string,
+): Promise<{ record: T; base: TmdbSearchResult } | null> {
+  const record = await tmdbGet<T>(
+    `/${kind}/${encodeURIComponent(externalId)}`,
+    // The search endpoint has no credits at all, hence by-id only.
+    { append_to_response: appendToResponse },
+    KINDS[kind].lookupFailure,
+    { notFoundIsNull: true },
+  )
+  if (!record) return null
+  return {
+    record,
+    base: {
+      ...titleAndYear(kind, record),
+      tags: record.genres.map((g) => g.name.toLowerCase()),
+      runtimeMinutes: null,
+    },
+  }
+}
+
+interface TmdbMovieDetailResponse extends TmdbRecordBase {
+  genres: { id: number; name: string }[]
   runtime: number | null
   tagline?: string | null
   credits?: {
@@ -226,32 +269,12 @@ function movieCastOf(r: TmdbMovieDetailResponse): CastMember[] {
 }
 
 export async function getMovieById(externalId: string): Promise<TmdbSearchResult | null> {
-  const apiKey = process.env.TMDB_API_KEY
-  if (!apiKey) {
-    throw new Error('TMDB_API_KEY is required')
-  }
-
-  const url = new URL(`${TMDB_API_BASE}/movie/${encodeURIComponent(externalId)}`)
-  url.searchParams.set('api_key', apiKey)
-  // The search endpoint has no director at all, hence by-id only.
-  url.searchParams.set('append_to_response', 'credits')
-
-  const response = await fetch(url)
-  if (response.status === 404) return null
-  if (!response.ok) {
-    throw new Error(`TMDB movie lookup failed: ${response.status} ${await response.text()}`)
-  }
-
-  const r = (await response.json()) as TmdbMovieDetailResponse
+  const found = await getDetail<TmdbMovieDetailResponse>('movie', externalId, 'credits')
+  if (!found) return null
+  const { record: r, base } = found
 
   return {
-    externalId: String(r.id),
-    title: r.title,
-    releaseYear: yearOf(r.release_date),
-    tags: r.genres.map((g) => g.name.toLowerCase()),
-    posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : null,
-    popularity: r.popularity,
-    overview: r.overview?.trim() || null,
+    ...base,
     runtimeMinutes: r.runtime ?? null,
     ...creditsFrom(namesOf(r.credits?.crew?.filter((member) => member.job === 'Director'))),
     cast: movieCastOf(r),
@@ -259,14 +282,8 @@ export async function getMovieById(externalId: string): Promise<TmdbSearchResult
   }
 }
 
-interface TmdbTvDetailResponse {
-  id: number
-  name: string
-  first_air_date: string
+interface TmdbTvDetailResponse extends TmdbRecordBase {
   genres: { id: number; name: string }[]
-  poster_path: string | null
-  popularity: number
-  overview: string
   // Mostly empty on modern entries in favour of per-episode runtime, but still
   // present on older ones.
   episode_run_time: number[]
@@ -305,31 +322,12 @@ function tvCastOf(r: TmdbTvDetailResponse): CastMember[] {
 }
 
 export async function getTvShowById(externalId: string): Promise<TmdbSearchResult | null> {
-  const apiKey = process.env.TMDB_API_KEY
-  if (!apiKey) {
-    throw new Error('TMDB_API_KEY is required')
-  }
-
-  const url = new URL(`${TMDB_API_BASE}/tv/${encodeURIComponent(externalId)}`)
-  url.searchParams.set('api_key', apiKey)
-  url.searchParams.set('append_to_response', 'aggregate_credits')
-
-  const response = await fetch(url)
-  if (response.status === 404) return null
-  if (!response.ok) {
-    throw new Error(`TMDB TV lookup failed: ${response.status} ${await response.text()}`)
-  }
-
-  const r = (await response.json()) as TmdbTvDetailResponse
+  const found = await getDetail<TmdbTvDetailResponse>('tv', externalId, 'aggregate_credits')
+  if (!found) return null
+  const { record: r, base } = found
 
   return {
-    externalId: String(r.id),
-    title: r.name,
-    releaseYear: yearOf(r.first_air_date),
-    tags: r.genres.map((g) => g.name.toLowerCase()),
-    posterUrl: r.poster_path ? `https://image.tmdb.org/t/p/w200${r.poster_path}` : null,
-    popularity: r.popularity,
-    overview: r.overview?.trim() || null,
+    ...base,
     runtimeMinutes: r.episode_run_time[0] ?? r.last_episode_to_air?.runtime ?? null,
     seasonCount: r.number_of_seasons ?? null,
     episodeCount: r.number_of_episodes ?? null,
@@ -410,21 +408,13 @@ export async function getWatchProviders(
   externalId: string,
   signal?: AbortSignal,
 ): Promise<WatchProvidersByRegion | null> {
-  const apiKey = process.env.TMDB_API_KEY
-  if (!apiKey) {
-    throw new Error('TMDB_API_KEY is required')
-  }
-
-  const url = new URL(`${TMDB_API_BASE}/${kind}/${encodeURIComponent(externalId)}/watch/providers`)
-  url.searchParams.set('api_key', apiKey)
-
-  const response = await fetch(url, { signal })
-  if (response.status === 404) return null
-  if (!response.ok) {
-    throw new Error(`TMDB watch providers lookup failed: ${response.status} ${await response.text()}`)
-  }
-
-  const data = (await response.json()) as TmdbWatchProvidersResponse
+  const data = await tmdbGet<TmdbWatchProvidersResponse>(
+    `/${kind}/${encodeURIComponent(externalId)}/watch/providers`,
+    {},
+    'TMDB watch providers lookup failed',
+    { signal, notFoundIsNull: true },
+  )
+  if (!data) return null
   return Object.fromEntries(
     Object.entries(data.results ?? {}).map(([region, entry]) => [
       region,

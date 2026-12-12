@@ -17,6 +17,9 @@ export interface WatchedListProps {
   // Rendered beside each row. Your own log offers an edit modal here; someone
   // else's offers nothing, which is the only difference between the two lists.
   actions?: (entry: LogEntries[number]) => RemixNode
+  // Shown in place of the list when it is empty. Omit it on a page that words
+  // its own empty state.
+  empty?: RemixNode
 }
 
 // The log itself, shared by your own watched page and by someone else's.
@@ -31,8 +34,10 @@ export interface WatchedListProps {
 // so the browser can append a page of rows to a list already on screen.
 export function WatchedList(handle: Handle<WatchedListProps>) {
   return () => {
-    const { log, mediaType, returnTo, actions } = handle.props
+    const { log, mediaType, returnTo, actions, empty } = handle.props
     const ui = MEDIA_TYPE_UI[mediaType]
+
+    if (log.length === 0 && empty) return empty
 
     return (
       <ul

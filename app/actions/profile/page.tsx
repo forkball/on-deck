@@ -4,7 +4,6 @@ import { css, Frame } from 'remix/component'
 import type { MediaSummaries } from '../../data/mediaSummary.ts'
 import type { TasteProfileSettings } from '../../data/recommendations/tasteProfile.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
-import type { listUserMediaLog } from '../../data/mediaItems.ts'
 import { DisclosureChevron } from '../../ui/shared/collapsible.tsx'
 import { Toast } from '../../ui/components/toast.tsx'
 import { PART_NAMES } from '../../data/profileTitles/catalog.ts'
@@ -14,14 +13,12 @@ import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
 import { MediaTabs } from '../../ui/components/media-tabs.tsx'
 import { MediaLogEditModal } from '../../ui/components/media-log-edit-modal.tsx'
-import { WatchedListItem } from '../../ui/components/watched-list-item.tsx'
-import { withReturnTo } from '../../ui/back-link.ts'
-import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
+import { WatchedList } from '../../ui/components/watched-list.tsx'
+import { WaitingImports, type WaitingImport } from './imports/waiting-imports.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { formatDay } from '../../ui/components/dates.ts'
 import { ListSpinner } from '../../ui/shared/spinner.tsx'
-
-type MediaLog = Awaited<ReturnType<typeof listUserMediaLog>>
 
 export interface ProfilePageProps {
   // This same page's URL, which the tabs' frame loads — see PROFILE_TABS_FRAME.
@@ -134,8 +131,8 @@ function TasteProfileSummary(
                     color: 'var(--muted)',
                   })}
                 >
-                  Written from {source}, as your log stood on {new Date(updatedAt).toLocaleDateString()}. It's
-                  rewritten next time you generate, if you've logged anything since.
+                  Written from {source}, as your log stood on {formatDay(updatedAt)}. It's rewritten next time
+                  you generate, if you've logged anything since.
                 </p>
               )}
             </>
@@ -201,59 +198,6 @@ function TasteProfileSummary(
           </form>
         </div>
       </details>
-    )
-  }
-}
-
-function LoggedList(
-  handle: Handle<{
-    log: MediaLog
-    detailHref: (mediaItemId: number) => string
-    emptyHref: string
-    emptyLabel: string
-    returnTo: string
-    mediaType: ActiveMediaType
-  }>,
-) {
-  return () => {
-    const { log, detailHref, emptyHref, emptyLabel, returnTo, mediaType } = handle.props
-
-    if (log.length === 0) {
-      return (
-        <p>
-          Nothing logged yet — <Link href={emptyHref}>{emptyLabel}</Link> to get started.
-        </p>
-      )
-    }
-
-    return (
-      <ul
-        mix={css({
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        })}
-      >
-        {log.map(({ interaction, item }) => (
-          <WatchedListItem
-            key={interaction.id}
-            interaction={interaction}
-            item={item}
-            detailHref={item ? detailHref(item.id) : '#'}
-            actions={
-              <MediaLogEditModal
-                interaction={interaction}
-                title={item?.title ?? 'Unknown title'}
-                returnTo={returnTo}
-                mediaType={mediaType}
-              />
-            }
-          />
-        ))}
-      </ul>
     )
   }
 }
@@ -349,14 +293,25 @@ export function ProfileTabs(handle: Handle<ProfileTabsProps>) {
               <>What I've {ui.pastParticiple}</>
             )}
           </h2>
-          <LoggedList
+          <WatchedList
             log={log}
-            // Carries the tab, so "back" returns to the one you left.
-            detailHref={(id) => withReturnTo(ui.hrefs.show(id), tabHref(type))}
-            emptyHref={ui.hrefs.search()}
-            emptyLabel={`search for a ${ui.itemNoun}`}
-            returnTo={savedReturnTo}
             mediaType={type}
+            // Carries the tab, so "back" returns to the one you left.
+            returnTo={tabHref(type)}
+            empty={
+              <p>
+                Nothing logged yet — <Link href={ui.hrefs.search()}>search for a {ui.itemNoun}</Link> to get
+                started.
+              </p>
+            }
+            actions={({ interaction, item }) => (
+              <MediaLogEditModal
+                interaction={interaction}
+                title={item?.title ?? 'Unknown title'}
+                returnTo={savedReturnTo}
+                mediaType={type}
+              />
+            )}
           />
           {/* Under the log: what you've logged is what you come here for, and the
                 profile written from it is something to check now and then. */}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { describeSync } from '../app/actions/profile/letterboxd/controller.tsx'
+import { describeSync } from '../app/actions/profile/imports/letterboxd-feed/controller.tsx'
 
 // What Sync now puts on the page. The counts are the point: someone presses
 // this because they want to know whether the feed carries an entry, and a

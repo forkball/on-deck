@@ -16,48 +16,12 @@ import { Field } from '../shared/field.tsx'
 import { Button, Link } from '../shared/form-controls.tsx'
 import { withReturnTo } from '../back-link.ts'
 import { card } from '../shared/card.ts'
+import { Poster } from '../shared/poster.tsx'
 
 // The frame every card in a result list shares, marked down its left edge in the
 // media type's colour.
 function cardFrame(hue: string) {
   return css(card({ edge: hue }))
-}
-
-const COVER_WIDTH = '60px'
-
-// A card's cover, or an empty frame of the same size when the catalog has none,
-// so the text beside it lines up either way. A link to the detail page when given
-// one.
-function CardCover(handle: Handle<{ src: string | null; alt: string; href?: string; lazy?: boolean }>) {
-  return () => {
-    const { src, alt, href, lazy } = handle.props
-    const place = css({ flex: '0 0 auto', alignSelf: 'flex-start' })
-    if (!src) {
-      return (
-        <div
-          mix={[
-            place,
-            css({ width: COVER_WIDTH, height: '90px', border: '1px solid var(--rule)', borderRadius: '4px' }),
-          ]}
-        />
-      )
-    }
-    const img = (
-      <img
-        src={src}
-        alt={alt}
-        loading={lazy ? 'lazy' : undefined}
-        mix={[css({ width: COVER_WIDTH, borderRadius: '4px', display: 'block' }), ...(href ? [] : [place])]}
-      />
-    )
-    return href ? (
-      <Link variant="wrap" href={href} mix={place}>
-        {img}
-      </Link>
-    ) : (
-      img
-    )
-  }
 }
 
 function capitalize(tag: string): string {
@@ -151,7 +115,14 @@ export function MediaItemCard(
           css({ display: 'flex', flexWrap: 'wrap', gap: '12px' }),
         ]}
       >
-        <CardCover src={posterUrl} alt={`${item.title} poster`} href={detailHref} lazy={lazyImage} />
+        <Poster
+          src={posterUrl}
+          size="card"
+          alt={`${item.title} poster`}
+          href={detailHref}
+          lazy={lazyImage}
+          mix={css({ alignSelf: 'flex-start' })}
+        />
         <div mix={css({ flex: '1 1 0', minWidth: 0 })}>
           <div mix={css({ display: 'flex', gap: '12px' })}>
             <div mix={css({ flex: '1 1 0', minWidth: 0 })}>

@@ -1,13 +1,13 @@
 import { createController } from 'remix/router'
 
-import { parseLetterboxdUpload } from '../../../data/imports/letterboxd.ts'
-import type { User } from '../../../data/schema.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
-import { routes } from '../../../routes.ts'
+import { parseLetterboxdUpload } from '../../../../data/imports/letterboxd.ts'
+import type { User } from '../../../../data/schema.ts'
+import { requireAuth } from '../../../../middleware/auth.ts'
+import { routes } from '../../../../routes.ts'
 import { createFileImportActions } from '../file-import-actions.tsx'
 import { LetterboxdImportPage } from './page.tsx'
 
-// The upload flow itself is createFileImportActions — see import-books for the
+// The upload flow itself is createFileImportActions — see ../books for the
 // other one. Only the parser, the page and the wording are per source.
 //
 // The export and the feed answer one question at two timescales, but a feed
