@@ -1,6 +1,6 @@
 import { clientEntry, css, on } from 'remix/component'
 
-import { FriendPicker, type FriendOption } from './friend-picker.tsx'
+import { FriendPicker, membersInRun, newFriendSelection, type FriendOption } from './friend-picker.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
 
@@ -24,20 +24,14 @@ export type DrawLuckyFormProps = {
 // to skip past.
 export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, function DrawLuckyForm(handle) {
   let submitting = false
-  let mode: 'self' | 'group' = 'self'
-  let search = ''
-  let page = 1
-  const selectedFriends = new Set<number>()
+  const selection = newFriendSelection()
 
   return () => {
     const { friends, viewerLoggedTypes, mediaType, itemNoun, drawHref, findPeopleHref } = handle.props
 
-    const membersInRun = [
-      { label: 'You', loggedTypes: viewerLoggedTypes },
-      ...(mode === 'group' ? friends.filter((friend) => selectedFriends.has(friend.id)) : []),
-    ]
-    const blockedBy = membersInRun.filter((member) => !member.loggedTypes.includes(mediaType))
-    const noFriendsPicked = mode === 'group' && membersInRun.length === 1
+    const members = membersInRun(selection, friends, viewerLoggedTypes)
+    const blockedBy = members.filter((member) => !member.loggedTypes.includes(mediaType))
+    const noFriendsPicked = selection.mode === 'group' && members.length === 1
     const disabled = submitting || noFriendsPicked || blockedBy.length > 0
 
     return (
@@ -60,28 +54,8 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
       >
         <FriendPicker
           friends={friends}
-          mode={mode}
-          onModeChange={(next) => {
-            mode = next
-            handle.update()
-          }}
-          selectedFriendIds={selectedFriends}
-          onToggleFriend={(id, checked) => {
-            if (checked) selectedFriends.add(id)
-            else selectedFriends.delete(id)
-            handle.update()
-          }}
-          search={search}
-          onSearchChange={(value) => {
-            search = value
-            page = 1
-            handle.update()
-          }}
-          page={page}
-          onPageChange={(next) => {
-            page = next
-            handle.update()
-          }}
+          selection={selection}
+          onChange={() => handle.update()}
           findPeopleHref={findPeopleHref}
         />
 

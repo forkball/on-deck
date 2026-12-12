@@ -4,7 +4,7 @@ import { css, Frame } from 'remix/component'
 import type { MediaSummaries } from '../../data/mediaSummary.ts'
 import type { TasteProfileSettings } from '../../data/recommendations/tasteProfile.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
-import { DisclosureChevron } from '../../ui/shared/collapsible.tsx'
+import { Collapsible } from '../../ui/shared/collapsible.tsx'
 import { Toast } from '../../ui/components/toast.tsx'
 import { PART_NAMES } from '../../data/profileTitles/catalog.ts'
 import { CreditGroups, TITLES_TAB, type Credit } from '../../ui/components/credit-tiles.tsx'
@@ -16,7 +16,6 @@ import { MediaLogEditModal } from '../../ui/components/media-log-edit-modal.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
 import { WaitingImports, type WaitingImport } from './imports/waiting-imports.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
-import { card } from '../../ui/shared/card.ts'
 import { formatDay } from '../../ui/components/dates.ts'
 import { ListSpinner } from '../../ui/shared/spinner.tsx'
 
@@ -114,36 +113,11 @@ function TasteProfileSummary(
     const source = describeProfileSource(settings, mediaType)
 
     return (
-      <details mix={css({ marginTop: '24px' })}>
-        <summary class="disclosure">
-          <h2 mix={css({ margin: 0 })}>{label}</h2>
-          <DisclosureChevron />
-        </summary>
-        <div mix={css({ ...card(), marginTop: '12px' })}>
-          {summary ? (
-            <>
-              <p mix={css({ margin: 0 })}>{summary}</p>
-              {updatedAt && (
-                <p
-                  mix={css({
-                    margin: '8px 0 0',
-                    fontSize: '12px',
-                    color: 'var(--muted)',
-                  })}
-                >
-                  Written from {source}, as your log stood on {formatDay(updatedAt)}. It's rewritten next time
-                  you generate, if you've logged anything since.
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-                Nothing yet — <Link href={routes.recommendations.index.href()}>get recommendations</Link> to
-                have one written from what you've logged.
-              </p>
-              {/* Said in the future tense here, because there's nothing yet to
-                  describe — but it's still what the button below would read. */}
+      <Collapsible summary={label} heading boxed mix={css({ marginTop: '24px' })}>
+        {summary ? (
+          <>
+            <p mix={css({ margin: 0 })}>{summary}</p>
+            {updatedAt && (
               <p
                 mix={css({
                   margin: '8px 0 0',
@@ -151,53 +125,72 @@ function TasteProfileSummary(
                   color: 'var(--muted)',
                 })}
               >
-                It'll be written from {source}.
+                Written from {source}, as your log stood on {formatDay(updatedAt)}. It's rewritten next time
+                you generate, if you've logged anything since.
               </p>
-            </>
-          )}
+            )}
+          </>
+        ) : (
+          <>
+            <p mix={css({ margin: 0, color: 'var(--soft)' })}>
+              Nothing yet — <Link href={routes.recommendations.index.href()}>get recommendations</Link> to
+              have one written from what you've logged.
+            </p>
+            {/* Said in the future tense here, because there's nothing yet to
+                  describe — but it's still what the button below would read. */}
+            <p
+              mix={css({
+                margin: '8px 0 0',
+                fontSize: '12px',
+                color: 'var(--muted)',
+              })}
+            >
+              It'll be written from {source}.
+            </p>
+          </>
+        )}
 
-          {/* On a touch screen the link's tap area reaches 15px around it,
+        {/* On a touch screen the link's tap area reaches 15px around it,
               2px more than the gap down to Rebuild below. Padding, because a
               margin here would only merge with the form's own. */}
-          <p
-            mix={css({
-              margin: '8px 0 0',
-              fontSize: '12px',
-              '@media (pointer: coarse)': { paddingBottom: '4px' },
-            })}
-          >
-            <Link href={routes.profile.edit.index.href()} tapArea>
-              Change what it's written from →
-            </Link>
-          </p>
+        <p
+          mix={css({
+            margin: '8px 0 0',
+            fontSize: '12px',
+            '@media (pointer: coarse)': { paddingBottom: '4px' },
+          })}
+        >
+          <Link href={routes.profile.edit.index.href()} tapArea>
+            Change what it's written from →
+          </Link>
+        </p>
 
-          <form
-            method="post"
-            action={routes.profile.rebuild.href({ mediaType })}
-            mix={css({
-              marginTop: '12px',
-              display: 'flex',
-              gap: '10px',
-              alignItems: 'baseline',
-            })}
-          >
-            {/* The action refuses both of these too. This only saves someone
+        <form
+          method="post"
+          action={routes.profile.rebuild.href({ mediaType })}
+          mix={css({
+            marginTop: '12px',
+            display: 'flex',
+            gap: '10px',
+            alignItems: 'baseline',
+          })}
+        >
+          {/* The action refuses both of these too. This only saves someone
                 spending a click, and a rebuild, on finding that out. */}
-            <Button type="submit" disabled={nothingLogged || outOfRebuilds}>
-              Rebuild now
-            </Button>
-            {(nothingLogged || rebuildsLeft != null) && (
-              <span mix={css({ fontSize: '12px', color: 'var(--muted)' })}>
-                {nothingLogged
-                  ? `Nothing logged to write one from`
-                  : outOfRebuilds
-                    ? 'No rebuilds left today'
-                    : `${rebuildsLeft} rebuild${rebuildsLeft === 1 ? '' : 's'} left today`}
-              </span>
-            )}
-          </form>
-        </div>
-      </details>
+          <Button type="submit" disabled={nothingLogged || outOfRebuilds}>
+            Rebuild now
+          </Button>
+          {(nothingLogged || rebuildsLeft != null) && (
+            <span mix={css({ fontSize: '12px', color: 'var(--muted)' })}>
+              {nothingLogged
+                ? `Nothing logged to write one from`
+                : outOfRebuilds
+                  ? 'No rebuilds left today'
+                  : `${rebuildsLeft} rebuild${rebuildsLeft === 1 ? '' : 's'} left today`}
+            </span>
+          )}
+        </form>
+      </Collapsible>
     )
   }
 }
