@@ -38,95 +38,92 @@ export const SEARCH_FROM_PLACEHOLDER = '__SEARCH_FROM__'
 // selecting one goes straight to pickHrefTemplate rather than resubmitting
 // the search — which cost two catalog calls and could resolve to a different
 // item.
-export const SearchForm = clientEntry<SearchFormProps>(
-  import.meta.url,
-  function SearchForm(handle) {
-    let submitting = false
-    let query = handle.props.query
-    let suggestState: SuggestState = EMPTY_SUGGEST_STATE
+export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function SearchForm(handle) {
+  let submitting = false
+  let query = handle.props.query
+  let suggestState: SuggestState = EMPTY_SUGGEST_STATE
 
-    const fetcher = createSuggestionFetcher({
-      suggestHref: handle.props.suggestHref,
-      signal: handle.signal,
-      onChange: (state) => {
-        suggestState = state
-        handle.update()
-      },
-    })
+  const fetcher = createSuggestionFetcher({
+    suggestHref: handle.props.suggestHref,
+    signal: handle.signal,
+    onChange: (state) => {
+      suggestState = state
+      handle.update()
+    },
+  })
 
-    function selectSuggestion(suggestion: Suggestion) {
-      const { pickHrefTemplate, searchHref, query: initialQuery } = handle.props
-      const from = `${searchHref}?q=${encodeURIComponent(query || initialQuery)}`
-      window.location.href = pickHrefTemplate
-        .replace(SUGGESTION_KEY_PLACEHOLDER, encodeURIComponent(suggestion.key))
-        .replace(SEARCH_FROM_PLACEHOLDER, encodeURIComponent(from))
-    }
+  function selectSuggestion(suggestion: Suggestion) {
+    const { pickHrefTemplate, searchHref, query: initialQuery } = handle.props
+    const from = `${searchHref}?q=${encodeURIComponent(query || initialQuery)}`
+    window.location.href = pickHrefTemplate
+      .replace(SUGGESTION_KEY_PLACEHOLDER, encodeURIComponent(suggestion.key))
+      .replace(SEARCH_FROM_PLACEHOLDER, encodeURIComponent(from))
+  }
 
-    return () => {
-      const { searchHref, label, placeholder } = handle.props
+  return () => {
+    const { searchHref, label, placeholder } = handle.props
 
-      return (
-        <form
-          method="get"
-          action={searchHref}
+    return (
+      <form
+        method="get"
+        action={searchHref}
+        mix={[
+          css({ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }),
+          on('submit', () => {
+            submitting = true
+            handle.update()
+          }),
+        ]}
+      >
+        <div
           mix={[
-            css({ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }),
-            on('submit', () => {
-              submitting = true
-              handle.update()
+            css({ position: 'relative' }),
+            ref((node, signal) => {
+              document.addEventListener(
+                'click',
+                (event) => {
+                  if (!(event.target instanceof Node) || node.contains(event.target)) return
+                  suggestState = EMPTY_SUGGEST_STATE
+                  handle.update()
+                },
+                { signal },
+              )
             }),
           ]}
         >
-          <div
-            mix={[
-              css({ position: 'relative' }),
-              ref((node, signal) => {
-                document.addEventListener(
-                  'click',
-                  (event) => {
-                    if (!(event.target instanceof Node) || node.contains(event.target)) return
-                    suggestState = EMPTY_SUGGEST_STATE
-                    handle.update()
-                  },
-                  { signal },
-                )
-              }),
-            ]}
-          >
-            <Field label={label} labelHidden>
-              <TextInput
-                name="q"
-                value={query}
-                autocomplete="off"
-                placeholder={placeholder}
-                mix={[
-                  on('input', (event) => {
-                    query = (event.target as HTMLInputElement).value
-                    fetcher.query(query)
-                    handle.update()
-                  }),
-                  on('keydown', (event) => {
-                    if (event.key !== 'Escape') return
-                    suggestState = EMPTY_SUGGEST_STATE
-                    handle.update()
-                  }),
-                ]}
-              />
-            </Field>
-            {suggestState.open && <SuggestionDropdown state={suggestState} onSelect={selectSuggestion} />}
-          </div>
+          <Field label={label} labelHidden>
+            <TextInput
+              name="q"
+              value={query}
+              autocomplete="off"
+              placeholder={placeholder}
+              mix={[
+                on('input', (event) => {
+                  query = (event.target as HTMLInputElement).value
+                  fetcher.query(query)
+                  handle.update()
+                }),
+                on('keydown', (event) => {
+                  if (event.key !== 'Escape') return
+                  suggestState = EMPTY_SUGGEST_STATE
+                  handle.update()
+                }),
+              ]}
+            />
+          </Field>
+          {suggestState.open && <SuggestionDropdown state={suggestState} onSelect={selectSuggestion} />}
+        </div>
 
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={submitting}
-            mix={css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' })}
-          >
-            {submitting && <Spinner />}
-            {submitting ? 'Searching…' : 'Search'}
-          </Button>
-        </form>
-      )
-    }
-  },
-)
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={submitting}
+          mix={css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' })}
+        >
+          {submitting && <Spinner />}
+          {submitting ? 'Searching…' : 'Search'}
+        </Button>
+      </form>
+    )
+  }
+})

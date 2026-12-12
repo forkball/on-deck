@@ -8,7 +8,11 @@ import { MediaTabLinks } from '../components/media-tab-links.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { LazyList } from '../../browser/lazy-list.tsx'
-import { SEARCH_FROM_PLACEHOLDER, SearchForm, SUGGESTION_KEY_PLACEHOLDER } from '../../browser/search-form.tsx'
+import {
+  SEARCH_FROM_PLACEHOLDER,
+  SearchForm,
+  SUGGESTION_KEY_PLACEHOLDER,
+} from '../../browser/search-form.tsx'
 import { Toast } from '../components/toast.tsx'
 import { Page } from '../components/page.tsx'
 import { MediaItemCard } from '../components/media-item-card.tsx'
