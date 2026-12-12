@@ -1,7 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { PROFILE_HREF_PLACEHOLDER, UserSearchForm } from '../../browser/user-search-form.tsx'
+import { SearchForm, SUGGESTION_KEY_PLACEHOLDER } from '../../browser/search-form.tsx'
 import type { User } from '../../data/schema.ts'
 import { routes } from '../../routes.ts'
 import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
@@ -32,11 +32,13 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
           hrefFor={(type) => MEDIA_TYPE_UI[type].hrefs.search()}
           peopleHref={routes.users.search.href()}
         />
-        <UserSearchForm
+        <SearchForm
           query={query}
           searchHref={routes.users.search.href()}
           suggestHref={routes.users.suggest.href()}
-          profileHrefTemplate={routes.users.show.href({ userId: PROFILE_HREF_PLACEHOLDER })}
+          pickHrefTemplate={routes.users.show.href({ userId: SUGGESTION_KEY_PLACEHOLDER })}
+          label="Search people"
+          placeholder="Search for a person…"
         />
 
         {query && results.length === 0 && <p>No one found for "{query}".</p>}
