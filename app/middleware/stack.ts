@@ -26,8 +26,7 @@ const BROTLI_QUALITY = 5
 // and the controllers import context.ts, so typing the context off router.ts
 // would be a cycle.
 export const appMiddleware = createMiddleware(
-  // Before everything, so a request on an old address — static files included —
-  // is redirected rather than served.
+  // First, so static files on an old address are redirected too.
   canonicalHost(),
   // Ahead of the rest, so it wraps everything after it: pages, and the static files —
   // UIkit's stylesheet is ~280KB raw and ~31KB compressed.
