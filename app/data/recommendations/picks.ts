@@ -236,10 +236,9 @@ export interface PicksResult {
 
 // The whole message the picks call sends, built from the profiles and the levers.
 //
-// Exported because nothing used to check that a lever reached the prompt at all: the
-// clauses were assembled inside the request and only a live call could show what was
-// sent. A filter that never made it into the text would look exactly like a model
-// ignoring it. test/picks-prompt.test.ts walks every lever the form can set.
+// Exported so test/picks-prompt.test.ts can walk every lever the form can set and
+// check it reached the text: a filter that never made it in would look exactly like
+// a model ignoring it.
 export function buildPicksPrompt(
   profiles: MemberProfile[] | MultiSourceMemberProfile[],
   excluded: ExcludedTitles,

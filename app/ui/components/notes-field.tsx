@@ -5,10 +5,10 @@ import { routes } from '../../routes.ts'
 import { Field, hintStyle } from '../shared/field.tsx'
 import { Link, Textarea } from '../shared/form-controls.tsx'
 
-// The note field, wherever something is logged — four places now, which is why
-// the control and the line under it live together rather than being spelled out
-// at each one. It sits in ui/components because none of those four owns it (see
-// AGENTS.md) and it reaches `routes`, which ui/shared may not.
+// The note field, wherever something is logged. The control and the line under
+// it live together rather than being spelled out at each place. It sits in
+// ui/components because none of those places owns it (see AGENTS.md) and it
+// reaches `routes`, which ui/shared may not.
 //
 // The hint is a sibling of Field rather than its `hint` prop: that slot renders
 // inside the <label>, and a <label> may hold no interactive content besides its
@@ -19,10 +19,9 @@ import { Link, Textarea } from '../shared/form-controls.tsx'
 // instead of above the pair.
 //
 // Deliberately not conditional on the reader's own `profile_use_notes`: making
-// it so would thread that flag through all four surfaces, and the wording is
-// true whether notes are on or off. The bio field carries the opposite hint —
-// see profile/edit — and until now the field that does reach a model was the one
-// saying nothing.
+// it so would thread that flag through every surface, and the wording is true
+// whether notes are on or off. The bio field carries the opposite hint — see
+// profile/edit.
 export function NotesField(handle: Handle<{ defaultValue?: string | null }>) {
   return () => (
     <div>

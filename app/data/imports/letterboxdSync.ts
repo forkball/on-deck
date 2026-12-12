@@ -252,9 +252,8 @@ const MAX_SHRINK = 10
 // exactly the one that may have been deleted.
 //
 // Null when the feed carries no dated diary entry at all: a member who cleared
-// their diary, or a feed that is all lists. That is the case a naive diff reads
-// as "everything was deleted", so it has to be a refusal rather than a floor of
-// zero.
+// their diary, or a feed that is all lists. A naive diff would read that as
+// "everything was deleted", so it is a refusal rather than a floor of zero.
 export function feedCoverage(
   entries: LetterboxdEntry[],
   previous: PreviousFeed = { floor: null, items: null },

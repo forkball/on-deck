@@ -619,9 +619,9 @@ export function filterByGenre(
   )
 }
 
-// The length lever as a predicate, for the two places that ask it: filterByLength,
-// which drops what doesn't match, and chooseMatch, which prefers an edition that
-// does. Spelled once so the two can't come to disagree about the same lever.
+// The length lever as a predicate, shared by filterByLength, which drops what
+// doesn't match, and chooseMatch, which prefers an edition that does. Spelled
+// once so the two can't come to disagree about the same lever.
 export function matchesLengthFor(
   mediaType: MediaType,
   length: LengthBucket,
@@ -698,9 +698,8 @@ function sameWork(mediaType: MediaType, pick: Pick, metadata: MediaMetadata): bo
 // text, so skipping the provider would skip the only check that catches a wrong match.
 // Only 230 of those 832 rows carry one, which caps what this can do.
 //
-// Titles are compared here rather than in the query. The rule then has one spelling
-// instead of two — it used to be written again as SQL, kept in step with the
-// TypeScript by hand — and it can use titlesMatchOutright, so a stored "The Night
+// Titles are compared here rather than in the query. The rule then has one
+// spelling, and it can use titlesMatchOutright, so a stored "The Night
 // Circus: A Novel" answers a pick for "The Night Circus", which string equality in
 // SQL never could. The cost is one extra round trip and the titles for one media type
 // on the wire: 23 kB for books, 26 kB for movies, against a table with no index on

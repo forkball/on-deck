@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 
 import { logger, withLogContext } from '../app/log.ts'
 
-// The lines were readable before this; what they could not say is which run they came
-// from. A generation run makes up to 18 catalog searches, and when Google Books
-// answered 503 eleven times the only way to tie that to the run it emptied was to
-// compare timestamps against the job table by hand.
+// A line says which run it came from. A generation run makes up to 18 catalog
+// searches, and without the run on the line, tying eleven Google Books 503s to the
+// run they emptied meant comparing timestamps against the job table by hand.
 describe('logger', () => {
   const written: string[] = []
   const real = { info: console.info, warn: console.warn, error: console.error }

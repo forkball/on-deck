@@ -53,8 +53,8 @@ describe('classifyMatch', () => {
     assert.equal(verdict.reason, 'title_differs')
   })
 
-  // These used to be flagged for review. The card had no way to show which
-  // rival film it meant, so it asked a question it gave no means to answer.
+  // Not flagged for review: the card has no way to show which rival film it
+  // meant, so it would ask a question it gives no means to answer.
   it('trusts an exact match even when several results tie on it', () => {
     const results = [film('Drive', 2011, 'a'), film('Drive', 2011, 'b')]
     const verdict = classifyMatch({ title: 'Drive', year: 2011 }, results[0])

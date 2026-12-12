@@ -9,8 +9,8 @@ import { clientEntry, ref } from 'remix/component'
 //
 // It exists because a radio cannot be unchecked by clicking it — the browser
 // treats a click on an already-selected radio as a no-op, and no CSS changes
-// that. The picker is otherwise script-free, so this is the one behaviour that
-// needs one: without it a rating could be changed but never taken back.
+// that. The picker is otherwise script-free; without this a rating could be
+// changed but never taken back.
 //
 // Intercepted at capture, before the label forwards activation to its input.
 // `checked` is still the pre-click state there, so a click landing on the

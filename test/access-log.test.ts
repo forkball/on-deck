@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test'
 
 import { accessLog } from '../app/middleware/accessLog.ts'
 
-// An app serving pages used to log nothing at all, which reads exactly like a broken
-// log pipeline — and was mistaken for one. A request that isn't a search, a run or a
-// failure now leaves one line saying what it was.
+// A request that isn't a search, a run or a failure still leaves one line saying what
+// it was: an app serving pages that logs nothing reads exactly like a broken log
+// pipeline.
 describe('accessLog', () => {
   const written: string[] = []
   const real = { info: console.info, error: console.error }

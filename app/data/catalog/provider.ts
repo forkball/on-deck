@@ -370,11 +370,9 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
 //
 // `fromDetailLookup` says which kind of payload this is, and only the caller
 // knows: a by-id result carries credits and a runtime, a search result carries
-// neither. It was hardcoded true back when both callers did their own by-id
-// lookup, and the four added since do not — an import, a Steam sync or a
-// recommendation run stamped its search results as fully enriched, which is the
-// one thing that stops the detail page ever fetching the real record. Defaulting
-// to false keeps a caller that says nothing from making that claim.
+// neither. Stamping a search result as fully enriched is the one thing that
+// stops the detail page ever fetching the real record, so this defaults to
+// false: a caller that says nothing doesn't make that claim.
 export async function upsertCatalogItem(
   db: Db,
   type: MediaType,

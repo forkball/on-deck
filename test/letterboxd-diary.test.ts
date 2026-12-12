@@ -128,7 +128,7 @@ describe('syncing a diary that changed', { skip: skipWithoutDatabase }, () => {
   })
 })
 
-// The bottom of the window, where the watermark used to eat itself: deleting
+// The bottom of the window, where the watermark could eat itself: deleting
 // the oldest entry the feed shows raises the line past the row that just went.
 //
 // Both directions matter and they look identical in the current fetch — the

@@ -16,11 +16,10 @@ import {
 } from '../app/data/imports/batches.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
-// saveBatch used to mark a batch saving in one statement and write the log row
-// by row after it, outside a transaction. Two submits could both pass the
-// controller's status check and save twice, and a save that threw part-way
-// left the batch in `saving` for good — not listed, not discardable, never
-// resumed. The claim, the writes and `done` now commit together or not at all.
+// The claim, the writes and `done` commit together or not at all. Otherwise two
+// submits could both pass the controller's status check and save twice, and a
+// save that threw part-way would leave the batch in `saving` for good — not
+// listed, not discardable, never resumed.
 describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
   let userId: number
   const itemIds: number[] = []
@@ -135,9 +134,9 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
     assert.equal((await loadBatch(db, batch.id, userId))?.status, 'done')
   })
 
-  // A decision made while a save runs used to land on rows the save had already
-  // read (or was about to), so the page showed it applied and the log did not
-  // have it. Decisions now only write to a batch that is still in review.
+  // Decisions only write to a batch that is still in review. One landing while a
+  // save runs would hit rows the save had already read, so the page would show it
+  // applied and the log would not have it.
   describe('row decisions on a batch that is no longer in review', () => {
     async function rowState(batchId: string, rowIndex: number): Promise<string | undefined> {
       return (await loadRows(db, batchId)).find((row) => row.row_index === rowIndex)?.state

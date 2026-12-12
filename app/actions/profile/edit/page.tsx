@@ -71,8 +71,7 @@ function TasteProfileSettingsForm(handle: Handle<{ settings: TasteProfileSetting
   return () => {
     const { settings } = handle.props
 
-    // No top margin of its own any more: the tab bar above supplies the
-    // separation this used to need from the form it sat under.
+    // No top margin: the tab bar above supplies the separation.
     return (
       <section mix={css({ maxWidth: '480px' })}>
         <h2>What my taste profiles are written from</h2>

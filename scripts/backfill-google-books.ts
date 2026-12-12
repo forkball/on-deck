@@ -1,7 +1,7 @@
 // One-off backfill: re-points existing book media_items rows from Open
 // Library onto Google Books, in place (same row id, so interactions stay
-// attached), now that the book provider has switched (see
-// app/data/catalog/provider.ts). Without this, re-searching an
+// attached). Books are now searched on Google Books (see
+// app/data/catalog/provider.ts), so without this, re-searching an
 // already-logged book creates a second row under the new source instead of
 // finding the old one.
 //
@@ -33,14 +33,10 @@
 // fails the title check and leaves the row untouched though Google holds the
 // French edition too.
 //
-// Pass --production to run it against production. That is the only way this
-// reaches production: without it the connection is DATABASE_URL, so a run with a
-// flag forgotten touches development rather than everyone's rows. Same reasoning
-// as scripts/prod-query.ts, which reads PRODUCTION_DATABASE_URL and never
-// DATABASE_URL — a script that touches production should say so rather than
-// inherit whatever the ambient environment points at. `npm run
-// prod:backfill-books` is that spelling, and the narrow capability the settings
-// can allow.
+// Pass --production to run it against production; without it the connection is
+// DATABASE_URL, so a forgotten flag touches development rather than everyone's
+// rows (the same rule as scripts/prod-query.ts). `npm run prod:backfill-books`
+// is that spelling, and the narrow capability the settings can allow.
 //
 // Deliberately its own pool rather than the app's (app/data/db.ts) — see
 // db/migrate.ts for why.

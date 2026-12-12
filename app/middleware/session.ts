@@ -21,11 +21,10 @@ export const sessionCookie = createCookie('session', {
 // than one machine. Anything disk-backed is visible to only one of them.
 export const sessionStorage = createCookieSessionStorage()
 
-// Remix 3.4 began wrapping the session in the cookie with its expiry —
-// `{ value, expires }` — and starts a fresh session for a cookie without one,
-// which is every cookie issued before the upgrade: deploying it would have
-// logged every member out at once. This wraps such a cookie before session()
-// reads it, with a full 30 days from now, so it reads as it did before.
+// Remix 3.4 wraps the session in the cookie with its expiry — `{ value, expires }`
+// — and starts a fresh session for a cookie without one, which is every cookie
+// issued before the upgrade. This wraps such a cookie before session() reads it,
+// with a full 30 days from now, so the upgrade doesn't log anyone out.
 //
 // Only a cookie our own secret signed gets this far (parse() checks the
 // signature), so nothing is trusted that wasn't already. The browser keeps the

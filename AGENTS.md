@@ -15,12 +15,10 @@ npm run check   # before every push: format, typecheck, tests — what CI runs
 Run `npm run check` before pushing, every time, and fix what it finds rather
 than pushing for CI to find it. It is CI's `verify` job minus the release
 step: `format:check` (oxfmt), `typecheck` (tsc, the bundle check, knip,
-jscpd), then the tests. Run `npm run format` to fix formatting; formatting is
-the check most often skipped and the one CI fails first.
+jscpd), then the tests. `npm run format` fixes formatting.
 
-Without `DATABASE_URL`, a quarter of the suite (the database-backed tests)
-skips and `npm run check` still passes, so a green local run says nothing about
-them. CI runs them against Postgres. A change that touches `app/data`, a
+Without `DATABASE_URL`, the database-backed tests skip and `npm run check`
+still passes, so a green local run says nothing about them. CI runs them against Postgres. A change that touches `app/data`, a
 controller or a migration needs them run locally first: `npm run db:up && npm
 run db:migrate` with Docker, or any Postgres 17 with `DATABASE_URL` pointed at
 it. Say which you ran when you report a change as tested.
@@ -87,10 +85,8 @@ import checker can't see — a table read only by name in raw SQL — which take
 `npm run typecheck` also fails on copied code: `jscpd` (`.jscpd.json`) on any
 block of 8 or more lines repeated across `app/` or `scripts/`. Don't raise its
 thresholds or exclude a file to get past it. Fold the copy into one shared
-piece, per "Duplication becomes a component or a function" below. It catches
-the copy after it is written, so search before writing: `Collapsible` already
-had a `boxed` option "matching the one on the profile" while both profile
-pages wrote that disclosure out by hand.
+piece, per "Duplication becomes a component or a function" below. It only
+catches a copy after it is written, so search for the shared piece first.
 
 Server modules importing a client entry (`nav.tsx` rendering
 `<NotificationBell/>`) is normal and expected: that is how one gets placed on a
@@ -301,19 +297,14 @@ does nothing on its own.
   several are, `app/ui/shared` when a client entry needs it too — in a
   module named for what it holds, per the next point. When a change touches
   a copy that already exists, fold it into the shared piece in the same
-  change rather than editing both. The same frame retyped thirty times and
-  three copies of one noun table are what this rule is for.
+  change rather than editing both.
 - A module past about 500 lines usually holds several things. Split it by
-  what each piece is before adding to it: the import review page reached
-  1,380 lines and some 25 components in one file before it became
-  `profile/imports/review/`, one file per card. A table of data
-  (`profileTitles/catalog.ts`) is the exception.
+  what each piece is before adding to it, as `profile/imports/review/` is
+  split one file per card. A table of data (`profileTitles/catalog.ts`) is
+  the exception.
 - A feature's routes live under one folder named for it, one subfolder per
-  source or step, not as sibling folders of the area around it: the import
-  pages had spread across `import-books/`, `import-games/`, `import-movies/`
-  (which held the Letterboxd upload), `letterboxd/`, `steam/` and `imports/`
-  before they were gathered under `profile/imports/`. A folder is named for
-  what it holds, not for what it held when it was made.
+  source or step, not as sibling folders of the area around it, as the import
+  pages live under `profile/imports/`. A folder is named for what it holds.
 - A one-off script in `scripts/` (a backfill, a retag) is deleted once it
   has run in production, in its own change that says so. A script that stays
   has an `npm run` entry in `package.json`, which is how a reader tells the
@@ -321,16 +312,15 @@ does nothing on its own.
 - Every date on a page is formatted by `app/ui/components/dates.ts`
   (`formatDay`, `formatDayRange`), pinned to `en-GB` and UTC. Don't call
   `toLocaleDateString` or `Intl.DateTimeFormat` anywhere else, and don't pass
-  `undefined` for a locale. On the server that means the server's locale,
+  `undefined` for a locale: on the server that means the server's locale,
   not the viewer's.
 - Avoid generic dumping-ground directories like `app/lib/`, `app/utils/` or
   `app/components/`. Name a directory for what is in it; if you can't, the
   grouping is probably wrong.
 - Before adding a per-type lookup table (nouns, labels, verbs), check
-  `app/mediaTypes.ts` — it almost certainly already has the field. Three separate
-  copies of the plural-noun table had accumulated before they were folded back in.
-  Code holding a `MediaType` off a database row wants `mediaTypeUiFor`, since the
-  row types widen the column to `string`.
+  `app/mediaTypes.ts` — it almost certainly already has the field. Code holding
+  a `MediaType` off a database row wants `mediaTypeUiFor`, since the row types
+  widen the column to `string`.
 - `media_items` rows are shared by everyone who logged that work, so anything that
   rewrites one changes other people's logs — `rematchMediaItem` repoints the row
   and can merge two of them, which is why the route calling it is admin-only.
@@ -375,14 +365,12 @@ does nothing on its own.
   `roomy`; `space` in `app/ui/shared/spacing.ts`), `tone` is what the card is
   saying (`notice`, `attention`, `danger`) and `edge` is a left stripe in a
   media type's hue. A heading inside a card is `CARD_HEADING`; a page's
-  section headings are plain `<h2>`s at UIkit's size. The same border
-  and corner had been retyped some thirty times, each with its own padding.
-  Chips, pills and poster placeholders are not cards.
+  section headings are plain `<h2>`s at UIkit's size. Chips, pills and poster
+  placeholders are not cards.
 - Colours come from the custom properties at the top of `public/app.css`
   (`var(--muted)`, `var(--rule)`, `var(--accent)`…), not hex literals at call
-  sites. That is how ~50 copies of `#888`, which fails contrast on the paper,
-  had accumulated. A media type's colour is `MEDIA_TYPE_UI[type].hue`, for marking a card or
-  the `MediaTypeTag`; tabs stay one colour. The four are a shared placeholder
+  sites: `#888` fails contrast on the paper. A media type's colour is
+  `MEDIA_TYPE_UI[type].hue`, for marking a card or the `MediaTypeTag`; tabs stay one colour. The four are a shared placeholder
   in `app.css` until real ones are chosen.
 - Tests live in `test/`, usually one file per module under test
   (`import-review.test.ts` covers `data/imports/review.ts`), though a few cover
@@ -398,3 +386,24 @@ does nothing on its own.
   message names the two commands that make the tests runnable, and half the
   suite telling you a different way to run the other half is the failure this
   prevents.
+
+## Comments
+
+A comment says why the code is the way it is, never what it does. If the code
+or a name already says it, leave the comment out.
+
+- No history. Don't write "used to", "no longer", "any more", "now", "before
+  this" or "the fix": a comment describes the code as it stands, and what it
+  replaced goes in the commit message or the PR.
+- No counts of callers or copies ("four places now"). They go stale the
+  moment someone adds one.
+- Keep it to a line or two. A comment that needs a paragraph usually means a
+  name or a function should be clearer.
+- The exception is the reason behind a surprising decision, where a measured
+  result is the justification — a provider's behaviour, a failure that was
+  observed. State the finding, with the date if it can change, in a few
+  sentences.
+- A scheduled removal (`Delete after <date>, once …`) is welcome: it says
+  when the code stops being needed.
+- A comment that points at another file or folder names it as it is now. When
+  a rename moves one, search for the old name in comments too.

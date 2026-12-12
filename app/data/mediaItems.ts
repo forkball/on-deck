@@ -516,11 +516,10 @@ interface FollowingLogRow extends LogRow {
 // viewer already follows — so the join *is* the check. Rejections are excluded,
 // the same way they are everywhere else a log is shown.
 //
-// One query rather than a log read per followed account: the interesting rows
-// are the newest few across everyone, so fetching each person's log and merging
-// in JS reads whole logs to throw nearly all of them away.
+// One query rather than a log read per followed account, which would read whole
+// logs to throw nearly all of them away.
 //
-// The lateral is what keeps that true in SQL as well. A plain join reaches the
+// The lateral keeps that true in SQL as well. A plain join reaches the
 // same rows, but the only plan for it is to walk every interaction of everyone
 // you follow and sort the lot to take `limit` — work that grows with your
 // friends' whole libraries, which this app imports wholesale. Per followed

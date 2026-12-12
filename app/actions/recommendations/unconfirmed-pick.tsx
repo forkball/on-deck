@@ -13,8 +13,7 @@ const REASON_NOTE =
 
 // One look for every pick no catalog entry stands behind — the run page's
 // "Also suggested" section, an unconfirmed run, an unconfirmed lucky draw — so the
-// three can't drift apart the way they had, as a numbered list in two places and a
-// card in the third.
+// three can't drift apart.
 //
 // The confirmed pick's card with what can't be honest here taken out: no cover, no
 // log button, no detail link, since each would imply a catalog entry. A search of

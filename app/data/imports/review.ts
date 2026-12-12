@@ -340,7 +340,7 @@ export function buildReview(
 
 // Rows that resolved to the same catalog entry. The log keeps one entry per
 // film, so without a decision the second write would silently overwrite the
-// first — which is how a mis-matched row used to eat a real one.
+// first.
 function findDuplicates(rows: StagedRow[], items: Map<number, CatalogEntry>): DuplicateEntry[] {
   const byItem = new Map<number, StagedRow[]>()
 

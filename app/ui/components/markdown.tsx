@@ -16,7 +16,7 @@ import { Link } from '../shared/form-controls.tsx'
 //
 // One deliberate departure: a single newline inside a paragraph is a line break,
 // not a space. The other providers' plain-text descriptions put their line
-// breaks there meaning them, and the page kept them before this existed.
+// breaks there meaning them.
 
 export type MarkdownInline =
   | { type: 'text'; value: string }

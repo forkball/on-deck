@@ -16,10 +16,9 @@ import { Link } from '../shared/form-controls.tsx'
 // `href` is the exception inside a bar: see TabDefinition. Your profile gives
 // every tab one, and loads each into a frame: see `frame` below.
 //
-// Extracted from media-tabs.tsx, which now renders through this and keeps only
-// what is specific to media types. The technique is fiddly enough — the
-// selector construction, the single-object styling below — that having two of
-// it would mean fixing anything twice.
+// The technique is fiddly enough — the selector construction, the
+// single-object styling below — to live in one place: media-tabs.tsx renders
+// through this and keeps only what is specific to media types.
 //
 // What a screen reader is told depends on what the tabs are:
 //
