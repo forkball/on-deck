@@ -85,7 +85,7 @@ does nothing on its own.
     `follows`, `notifications`, `mediaSummary`, `watchProviders`, `watchRegion`,
     `titles`. `titles` is how a title or a person's name is compared, for every
     caller — the recommendation matcher, the CSV and Steam importers, IGDB's
-    relevance ranking, the book search page's editions and the backfill script.
+    relevance ranking and the book search page's editions.
     It holds the comparisons (`normalizeTitle`, `sameWorkKey`, `normalizeName`,
     `surnameKey`…) and the strippers, each named for the one thing it takes off
     a title: a subtitle (one separator rule for everyone), bracketed asides, a
@@ -190,8 +190,7 @@ does nothing on its own.
     under the name is plain text. Every credit has a `group` ("Horror",
     "Films", "Social"), which that tab's CSS-only filter reads.
     `unlocks` runs its SQL through the `db` it is handed rather than the app's
-    pool, which is what lets `scripts/backfill-titles.ts`
-    (`npm run prod:backfill-titles`) reuse it. `/admin/credits` shows how many
+    pool, so a script can reuse it. `/admin/credits` shows how many
     members hold and wear each credit, counts only
   - `app/data/featureFlags/` — one system for gating a feature by member.
     `catalog` defines every flag in code, so a check names a key tsc knows;
