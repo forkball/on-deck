@@ -22,19 +22,13 @@
 // Deliberately its own pool rather than the app's (app/data/db.ts) — see
 // db/migrate.ts for why. unlocks.ts takes the database it is handed for this.
 
-import { Pool, types } from 'pg'
-
-import { createPostgresDatabase } from 'remix/data-table/postgres'
-
 import { earnedTitleKeys, titleByKey } from '../app/data/profileTitles/catalog.ts'
 import {
   checkTitleUnlocks,
   loadTitleStats,
   loadUnlockedTitleKeys,
 } from '../app/data/profileTitles/unlocks.ts'
-
-types.setTypeParser(types.builtins.INT8, (value) => parseInt(value, 10))
-types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
+import { openScriptDatabase } from './pool.ts'
 
 const APPLY = process.argv.includes('--apply')
 const QUIET = process.argv.includes('--quiet')
@@ -44,8 +38,7 @@ const ONLY_USER = userArg ? userArg.slice('--user='.length) : undefined
 
 const CONNECTION = PRODUCTION ? process.env.PRODUCTION_DATABASE_URL : process.env.DATABASE_URL
 
-const pool = new Pool({ connectionString: CONNECTION })
-const db = createPostgresDatabase(pool)
+const { pool, db } = openScriptDatabase(CONNECTION)
 
 function words(keys: string[]): string {
   return keys.map((key) => titleByKey(key)?.word ?? key).join(', ')
