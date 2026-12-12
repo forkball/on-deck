@@ -10,6 +10,7 @@ import type { ImportBatch } from '../../../../data/schema.ts'
 import { mediaTypeUiFor } from '../../../../mediaTypes.ts'
 import type { MediaType } from '../../../../data/mediaItems.ts'
 import { routes } from '../../../../routes.ts'
+import { HeadingCount } from '../../../../ui/components/heading-count.tsx'
 import { Page } from '../../../../ui/components/page.tsx'
 import { Collapsible } from '../../../../ui/shared/collapsible.tsx'
 import { count } from '../../../../ui/shared/count.ts'
@@ -41,11 +42,6 @@ const ROW_TOKEN = '__row__'
 // Every row is rendered; LazyList hides the tail until you scroll to it.
 const CONFLICTS_VISIBLE = 10
 const ROWS_VISIBLE = 25
-
-// The count beside a section's <h2>: "Worth a look (12)".
-function HeadingCount(handle: Handle<{ count: number }>) {
-  return () => <span mix={css({ color: 'var(--muted)', fontSize: '14px' })}>({handle.props.count})</span>
-}
 
 function Flag(handle: Handle<{ title: string; count: number; children?: RemixNode }>) {
   return () => {
@@ -313,10 +309,7 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
                       mix={css({ marginBottom: '18px', scrollMarginTop: '12px' })}
                     >
                       <h3 mix={css({ margin: '14px 0 2px', fontSize: '16px' })}>
-                        {group.title}{' '}
-                        <span mix={css({ color: 'var(--muted)', fontSize: '13px', fontWeight: 400 })}>
-                          ({group.entries.length})
-                        </span>
+                        {group.title} <HeadingCount count={group.entries.length} small />
                       </h3>
                       {group.blurb && (
                         <p mix={css({ fontSize: '13px', color: 'var(--muted)', margin: '0 0 8px' })}>
