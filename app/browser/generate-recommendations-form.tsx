@@ -3,7 +3,13 @@ import { clientEntry, css, on } from 'remix/component'
 import { Field } from '../ui/shared/field.tsx'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
 import { SEEN_BY_OPTIONS, type SeenBy } from '../ui/shared/seen-by.ts'
-import { FriendPicker, membersInRun, newFriendSelection, type FriendOption } from './friend-picker.tsx'
+import {
+  FriendPicker,
+  membersInRun,
+  newFriendSelection,
+  nothingToDrawFrom,
+  type FriendOption,
+} from './friend-picker.tsx'
 import {
   Button,
   CheckboxOption,
@@ -23,6 +29,8 @@ export type GenerateRecommendationsFormProps = {
   mediaTypeLabel: string
   // Singular noun for one of them — "movie", "TV show", "book", "game".
   itemNoun: string
+  // "movies", "TV shows", "books", "games".
+  pluralNoun: string
   sources: { value: string; label: string }[]
   genres: string[]
   lengthOptions: { value: string; label: string }[]
@@ -105,6 +113,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         mediaType,
         mediaTypeLabel,
         itemNoun,
+        pluralNoun,
         sources,
         genres,
         lengthOptions,
@@ -448,9 +457,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
           {isLucky
             ? luckyBlockedBy.length > 0 && (
                 <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
-                  {luckyBlockedBy.map((member) => member.label).join(', ')}{' '}
-                  {luckyBlockedBy.length === 1 && luckyBlockedBy[0].label === 'You' ? 'have' : 'has'} nothing{' '}
-                  {mediaTypeLabel} logged to draw from.
+                  {nothingToDrawFrom(luckyBlockedBy, pluralNoun)}
                 </p>
               )
             : (!hasSource || blockedBy.length > 0) && (
