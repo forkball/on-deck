@@ -14,7 +14,7 @@ import { routes } from '../../../../routes.ts'
 import { stagedBatchHref } from '../file-import-actions.tsx'
 import { SteamImportPage } from './page.tsx'
 
-// Like import-movies and import-books, but the source is a linked account
+// Like letterboxd-upload and books, but the source is a linked account
 // rather than an uploaded file. Linking it is settings' job — the sign-in
 // outcome and its wording land there, not here; this page only imports.
 //
