@@ -209,7 +209,7 @@ const NOT_FORM_FIELDS: Array<{ file: string; marker: string; why: string }> = [
   },
   { file: 'app/ui/components/modal.tsx', marker: 'modal-toggle', why: 'whether the modal is open' },
   { file: 'app/ui/components/expandable-text.tsx', marker: 'type="checkbox"', why: '"more" / "less"' },
-  { file: 'app/actions/profile/imports/review-page.tsx', marker: 'drawer-check', why: 'the review drawer' },
+  { file: 'app/actions/profile/imports/review/drawer.tsx', marker: 'drawer-check', why: 'the review drawer' },
   {
     file: 'app/browser/letterboxd-import-form.tsx',
     marker: 'type="file"',
