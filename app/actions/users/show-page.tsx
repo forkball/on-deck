@@ -5,7 +5,6 @@ import { DisclosureChevron } from '../../ui/shared/collapsible.tsx'
 
 import type { MediaSummaries } from '../../data/mediaSummary.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
-import type { listUserMediaLog } from '../../data/mediaItems.ts'
 import type { User } from '../../data/schema.ts'
 import { displayLabel } from '../../data/users.ts'
 import { routes } from '../../routes.ts'
@@ -14,12 +13,9 @@ import { CreditGroups, TITLES_TAB, type Credit } from '../../ui/components/credi
 import { UserTitle } from '../../ui/components/user-title.tsx'
 import { composeTitle } from '../../data/profileTitles/catalog.ts'
 import { MediaTabs } from '../../ui/components/media-tabs.tsx'
-import { WatchedListItem } from '../../ui/components/watched-list-item.tsx'
-import { withReturnTo } from '../../ui/back-link.ts'
+import { WatchedList } from '../../ui/components/watched-list.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
-
-type MediaLog = Awaited<ReturnType<typeof listUserMediaLog>>
 
 export interface UserProfilePageProps {
   user: User
@@ -62,41 +58,6 @@ function TasteProfileSummary(handle: Handle<{ label: string; summary: string }>)
           )}
         </div>
       </details>
-    )
-  }
-}
-
-function LoggedList(
-  handle: Handle<{
-    log: MediaLog
-    detailHref: (mediaItemId: number) => string
-  }>,
-) {
-  return () => {
-    const { log, detailHref } = handle.props
-
-    if (log.length === 0) return <p>Nothing logged yet.</p>
-
-    return (
-      <ul
-        mix={css({
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        })}
-      >
-        {log.map(({ interaction, item }) => (
-          <WatchedListItem
-            key={interaction.id}
-            interaction={interaction}
-            item={item}
-            detailHref={item ? detailHref(item.id) : '#'}
-          />
-        ))}
-      </ul>
     )
   }
 }
@@ -213,9 +174,11 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
                           </>
                         )}
                       </h2>
-                      <LoggedList
+                      <WatchedList
                         log={log}
-                        detailHref={(id) => withReturnTo(ui.hrefs.show(id), tabHref(type))}
+                        mediaType={type}
+                        returnTo={tabHref(type)}
+                        empty={<p>Nothing logged yet.</p>}
                       />
                       <TasteProfileSummary
                         label={`${label}'s ${ui.attributive} taste profile`}
