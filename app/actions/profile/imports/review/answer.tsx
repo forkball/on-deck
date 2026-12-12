@@ -7,6 +7,18 @@ import { normalizeTitle } from '../../../../data/titles.ts'
 // How an answered row reads in one line, in the answered list and in the
 // drawer's record of the latest answer.
 
+// The ✓, ✕ or ○ at the start of a line: green once it's done, muted otherwise.
+export function Mark(handle: Handle<{ symbol: string; done: boolean }>) {
+  return () => {
+    const { symbol, done } = handle.props
+    return (
+      <span aria-hidden="true" mix={css({ width: '1em', color: done ? 'var(--success)' : 'var(--muted)' })}>
+        {symbol}
+      </span>
+    )
+  }
+}
+
 // "Title → 1994", "Title → 1994 · as last time" or "Title · left out".
 export function Answer(handle: Handle<{ entry: ReviewRow }>) {
   return () => {

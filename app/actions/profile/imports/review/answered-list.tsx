@@ -3,7 +3,7 @@ import { css } from 'remix/component'
 
 import type { ReviewRow, SectionKey } from '../../../../data/imports/review.ts'
 import { Collapsible } from '../../../../ui/shared/collapsible.tsx'
-import { Answer } from './answer.tsx'
+import { Answer, Mark } from './answer.tsx'
 import { BulkAccept, type DrawerSection } from './drawer.tsx'
 import { NotFoundCard } from './not-found-card.tsx'
 import { UncertainCard } from './uncertain-card.tsx'
@@ -50,12 +50,7 @@ export function AnsweredList(
                         '&::-webkit-details-marker': { display: 'none' },
                       })}
                     >
-                      <span
-                        aria-hidden="true"
-                        mix={css({ width: '1em', color: dropped ? 'var(--muted)' : 'var(--success)' })}
-                      >
-                        {dropped ? '✕' : '✓'}
-                      </span>
+                      <Mark symbol={dropped ? '✕' : '✓'} done={!dropped} />
                       <span mix={css({ flex: '1 1 auto', minWidth: 0 })}>
                         <Answer entry={entry} />
                       </span>

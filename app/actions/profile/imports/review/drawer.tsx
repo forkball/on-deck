@@ -9,7 +9,7 @@ import { count } from '../../../../ui/shared/count.ts'
 import { Button, Link, ToggleLabel } from '../../../../ui/shared/form-controls.tsx'
 import { DiscardImport } from '../discard-import.tsx'
 import { groupAnchor, rowAnchor, SAVE_ANCHOR } from './anchors.ts'
-import { Answer } from './answer.tsx'
+import { Answer, Mark } from './answer.tsx'
 
 // The pinned drawer: a checklist of the sections and the one Save, which asks
 // first only when something would go in unchecked or be left out. CSS-only: a
@@ -122,12 +122,7 @@ function LastLine(handle: Handle<{ batchId: string; last: LastAction }>) {
           borderBottom: '1px solid var(--rule-soft)',
         })}
       >
-        <span
-          aria-hidden="true"
-          mix={css({ width: '1em', color: mark === '✓' ? 'var(--success)' : 'var(--muted)' })}
-        >
-          {mark}
-        </span>
+        <Mark symbol={mark} done={mark === '✓'} />
         <span
           mix={css({
             flex: '1 1 auto',
@@ -203,12 +198,7 @@ export function ReviewDrawer(
                   borderBottom: '1px solid var(--rule-soft)',
                 })}
               >
-                <span
-                  aria-hidden="true"
-                  mix={css({ width: '1em', color: section.open ? 'var(--muted)' : 'var(--success)' })}
-                >
-                  {section.open ? '○' : '✓'}
-                </span>
+                <Mark symbol={section.open ? '○' : '✓'} done={!section.open} />
                 {section.open ? (
                   <Link href={section.href} mix={css({ flex: '1 1 auto' })}>
                     {section.title}
