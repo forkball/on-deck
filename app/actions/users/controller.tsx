@@ -235,7 +235,7 @@ export default createController(routes.users, {
         heading: `Who ${label} follows`,
         emptyMessage: `${label} isn't following anyone yet.`,
       }),
-      routes.users.following.href,
+      (params) => routes.users.following.href(params),
     ),
 
     followers: followListAction(
@@ -245,7 +245,7 @@ export default createController(routes.users, {
         heading: `${label}'s followers`,
         emptyMessage: `No one follows ${label} yet.`,
       }),
-      routes.users.followers.href,
+      (params) => routes.users.followers.href(params),
     ),
 
     async follow(context) {
