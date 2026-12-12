@@ -11,6 +11,7 @@ import { session } from 'remix/middleware/session'
 import { assetServer } from '../assets.ts'
 import { loadDatabase } from '../data/db.ts'
 import { accessLog } from './accessLog.ts'
+import { canonicalHost } from './canonicalHost.ts'
 import { loadAuth } from './auth.ts'
 import { inPlace } from './inPlace.ts'
 import { sessionCookie, sessionStorage, upgradeLegacySessionCookie } from './session.ts'
@@ -25,7 +26,9 @@ const BROTLI_QUALITY = 5
 // and the controllers import context.ts, so typing the context off router.ts
 // would be a cycle.
 export const appMiddleware = createMiddleware(
-  // First, so it wraps everything after it: pages, and the static files —
+  // First, so static files on an old address are redirected too.
+  canonicalHost(),
+  // Ahead of the rest, so it wraps everything after it: pages, and the static files —
   // UIkit's stylesheet is ~280KB raw and ~31KB compressed.
   //
   // A page is flushed a chunk at a time, as it is rendered. Left to itself the
