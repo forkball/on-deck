@@ -36,7 +36,7 @@ export const SEARCH_FROM_PLACEHOLDER = '__SEARCH_FROM__'
 // Also drives the autosuggest dropdown (debounced request to suggestHref).
 // Because the suggest endpoint already resolved a pick to an exact id,
 // selecting one goes straight to pickHrefTemplate rather than resubmitting
-// the search — which cost two catalog calls and could resolve to a different
+// the search — which would cost two catalog calls and could resolve to a different
 // item.
 export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function SearchForm(handle) {
   let submitting = false

@@ -4,9 +4,8 @@
 //
 // The locale and time zone are pinned. These run on the server, where
 // `undefined` means the server's own locale and zone, not the viewer's: the
-// format would change with the machine (US-style on one box, British on
-// another) and a test would pass or fail by where it ran. UTC is what
-// production runs in already; en-GB is the "12 Dec 2026" above.
+// format would change with the machine and a test would pass or fail by where
+// it ran. UTC is what production runs in already.
 const LOCALE = 'en-GB'
 const DAY = { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' } as const
 const DAY_NO_YEAR = { month: 'short', day: 'numeric', timeZone: 'UTC' } as const

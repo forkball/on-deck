@@ -17,8 +17,8 @@ export interface WatchedListProps {
   // Rendered beside each row. Your own log offers an edit modal here; someone
   // else's offers nothing, which is the only difference between the two lists.
   actions?: (entry: LogEntries[number]) => RemixNode
-  // Shown in place of the list when there is nothing in it. Left out, an empty
-  // log renders an empty list, for a page that words its own empty state.
+  // Shown in place of the list when it is empty. Omit it on a page that words
+  // its own empty state.
   empty?: RemixNode
 }
 

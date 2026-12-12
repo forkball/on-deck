@@ -4,7 +4,7 @@
 //
 // Importing this sets the parsers, which is process-wide, so every script that
 // opens a pool through it gets them. It is deliberately not the app's pool
-// (app/data/db.ts) — see db/migrate.ts for why. It runs nothing on import; the
+// (app/data/db.ts) — see db/migrate.ts for why. It opens no connection on import; the
 // scripts call openScriptDatabase themselves.
 
 import { Pool, types } from 'pg'
