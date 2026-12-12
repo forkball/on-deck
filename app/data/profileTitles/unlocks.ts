@@ -10,8 +10,8 @@ const log = logger('titles')
 
 // Everything the catalog's rules read, for one member. Aggregates and a join the
 // table API can't express, hence raw SQL — through the `db` handed in rather
-// than the app's pool, so scripts/backfill-titles.ts can run this same code over
-// a connection of its own.
+// than the app's pool, so a script can run this same code over a connection of
+// its own.
 export async function loadTitleStats(db: Db, userId: number): Promise<TitleStats> {
   const [consumed, [row]] = await Promise.all([
     rowsOf<{ type: string; metadata: unknown; popularity_score: number | null }>(
@@ -89,13 +89,7 @@ export interface TitleCheck {
 // follow, a run finishing — and on the pages that show titles, which is what
 // catches the writes nothing calls this after (a Letterboxd feed sync, say).
 // Cheap enough for that: two queries over one member's rows.
-//
-// `notify: false` records without telling anyone — the backfill's --quiet.
-export async function checkTitleUnlocks(
-  db: Db,
-  userId: number,
-  options: { notify?: boolean } = {},
-): Promise<TitleCheck> {
+export async function checkTitleUnlocks(db: Db, userId: number): Promise<TitleCheck> {
   const [stats, existing] = await Promise.all([
     loadTitleStats(db, userId),
     db.findMany(userTitles, { where: { user_id: userId } }),
@@ -124,7 +118,7 @@ export async function checkTitleUnlocks(
     // The starter title isn't an achievement, so it isn't announced: being told
     // you've earned "Newborn" for having signed up is a strange welcome.
     const announced = newlyUnlocked.filter((key) => !titleByKey(key)?.starter)
-    if (options.notify !== false && announced.length > 0) {
+    if (announced.length > 0) {
       await createTitleNotification(db, userId, announced)
     }
     // Somebody's first words go straight on, each in its own slot — which, as

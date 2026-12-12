@@ -142,15 +142,10 @@ const circuit = createProviderCircuit('Google Books', 3, CIRCUIT_COOLDOWN_MS)
 
 const SEARCH_MAX_RESULTS = 20
 
-// Exported for the backfill, which must never accept an Open Library answer:
-// its whole job is moving rows off Open Library, so a fallback hit there is a
-// row "upgraded" to where it already was.
-//
-// It also keeps the backfill out of the circuit below. That circuit is a module
-// singleton shared with the live app, so a long run failing its way through
-// hundreds of rows would open it and push real searches to the fallback while
-// it worked.
-export async function searchGoogleBooksOnly(query: string): Promise<CatalogSearchResult[]> {
+// One request to Google Books, with no Open Library fallback and no circuit of
+// its own: searchBooks tries each phrasing through this inside one circuit.run,
+// and falls back once for all of them.
+async function searchGoogleBooksOnly(query: string): Promise<CatalogSearchResult[]> {
   const apiKey = requireApiKey()
 
   const url = new URL(`${GOOGLE_BOOKS_BASE}/volumes`)

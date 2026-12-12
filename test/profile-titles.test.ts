@@ -269,29 +269,11 @@ describe('title unlocks', { skip: skipWithoutDatabase }, () => {
     )
   })
 
-  it('records without notifying when asked to be quiet', async () => {
-    const quietId = (await insertUser('titles-quiet')).id
-    try {
-      await pool.query(
-        `insert into user_media_interactions (user_id, media_item_id, status, created_at, updated_at)
-         values ($1, $2, 'consumed', $3, $3)`,
-        [quietId, itemIds[0], Date.now()],
-      )
-      const check = await checkTitleUnlocks(db, quietId, { notify: false })
-      assert.deepEqual(check.newlyUnlocked, ['newborn', 'baby', 'rookie'])
-      assert.deepEqual(await listNotifications(db, quietId), [])
-      // Still put on: quiet is about the bell, not the title.
-      assert.deepEqual(await loadWornTitle(db, quietId), { adjective: 'newborn', noun: 'baby' })
-    } finally {
-      await deleteUsers([quietId])
-    }
-  })
-
   it('tallies who holds and wears each credit', async () => {
     const before = await loadCreditTallies(db)
     const otherId = (await insertUser('titles-tally')).id
     try {
-      await checkTitleUnlocks(db, otherId, { notify: false })
+      await checkTitleUnlocks(db, otherId)
       await pool.query(`update users set title_adjective = null where id = $1`, [otherId])
       const after = await loadCreditTallies(db)
       assert.equal(after.members, before.members + 1)

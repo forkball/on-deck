@@ -1,7 +1,6 @@
 // How a title is compared, and how a person's name is, everywhere either is
 // compared: the recommendation matcher, the CSV and Steam importers, IGDB's
-// relevance ranking, the book search page's editions and the Google Books
-// backfill script.
+// relevance ranking and the book search page's editions.
 //
 // Two kinds of rule live here. The comparisons — normalizeTitle and what is
 // built on it — say when two spellings are one title. The strippers each take
