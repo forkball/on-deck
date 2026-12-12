@@ -11,9 +11,9 @@ import {
 } from '../app/data/recommendations/runs.ts'
 import { skipWithoutDatabase } from './support/db.ts'
 
-// These functions used to issue a query per run to build its group label, and
-// listRecommendationRuns returned every media type for the caller to discard.
-// The counts below are the point of the change, so they are asserted.
+// Building a run's group label costs no query per run, and
+// listRecommendationRuns returns only the media type asked for. The counts below
+// are the point, so they are asserted.
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
 describe('recommendation run listings', { skip: skipWithoutDatabase }, () => {

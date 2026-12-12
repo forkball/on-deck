@@ -7,7 +7,7 @@ export interface BackLink {
 //
 // Spelled once, and next to the function that reads it back: a list writes it
 // and this module reads it, so the two ends agreeing is the whole of the
-// contract. Eight call sites used to write the name out by hand.
+// contract.
 export const RETURN_TO_PARAM = 'from'
 
 // A link to `href` that carries the list it was opened from, so the page it

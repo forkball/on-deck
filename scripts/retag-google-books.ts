@@ -2,13 +2,12 @@
 // *search* hit.
 //
 // A search hit carries the top-level BISAC category and nothing under it —
-// "Fiction" for Dune — so the genres derived from it come out empty, and until
-// the change this script ships with it also carried a fabricated "standalone",
-// built from a seriesInfo field the API no longer returns for any volume. Both
-// reach the genre filter through resolveFromCatalog, which hands a stored row's
-// tags over as though they were an answer. filterByGenre now pays for a by-id
-// lookup when a row can't answer; this is what stops it paying for these same
-// rows on every run.
+// "Fiction" for Dune — so the genres derived from it come out empty, and rows
+// stored earlier also carry a fabricated "standalone", built from a seriesInfo
+// field the API no longer returns for any volume. Both reach the genre filter
+// through resolveFromCatalog, which hands a stored row's tags over as though
+// they were an answer. filterByGenre pays for a by-id lookup when a row can't
+// answer; this is what stops it paying for these same rows on every run.
 //
 // Dry run by default — prints what it would write without writing. Pass --apply
 // to write, --limit=N to try a handful first. Re-runnable: a row already holding

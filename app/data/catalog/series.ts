@@ -3,10 +3,10 @@
 //
 // Google Books has no series to give: it files each issue as a volume. When a
 // search answers with a series' issues and nothing that binds them
-// (groupSingleIssues), the search page used to show an entry for the series that
-// could only be opened, never logged. This gives that entry a media_items row of
-// its own, under a source no catalog owns, so it logs, shows and counts like any
-// other book — and the issues still fold out under it, as they do under a volume.
+// (groupSingleIssues), the series would be an entry that could only be opened,
+// never logged. This gives it a media_items row of its own, under a source no
+// catalog owns, so it logs, shows and counts like any other book — and the
+// issues fold out under it, as they do under a volume.
 //
 // The row is made the way search makes every row: when the search that needs it
 // runs. Its metadata comes from the issues, so it fills in further as later

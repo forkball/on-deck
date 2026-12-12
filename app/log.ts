@@ -2,11 +2,10 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 
 // What the app writes to stdout, and who it was for.
 //
-// The lines were readable already. What they could not say is which run they belonged
-// to: a generation run makes up to 18 catalog searches across two providers, and when
-// Google Books answered 503 eleven times in a row the only way to tie that to the run
-// it emptied was to compare timestamps by hand against the job table. Two runs at once
-// and even that stops working.
+// A line says which run it belonged to. A generation run makes up to 18 catalog
+// searches across two providers, and tying eleven Google Books 503s to the run they
+// emptied by comparing timestamps against the job table breaks down with two runs
+// at once.
 //
 // So a line carries its context: the job, and whatever else the caller put in scope.
 // Async-local rather than threaded through every signature, because the calls that

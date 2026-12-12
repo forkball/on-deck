@@ -8,8 +8,8 @@ import { get, ORIGIN, post, sessionCookieFrom } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
 // What the boundary refuses before anything reaches the database: an id in the
-// path that isn't one, and a form value no form of ours can send. Each of these
-// used to go through as NaN or be quietly ignored.
+// path that isn't one, and a form value no form of ours can send. Unchecked,
+// each would go through as NaN or be quietly ignored.
 describe('request validation', { skip: skipWithoutDatabase, concurrency: true }, () => {
   const PASSWORD = 'correct-horse-battery'
   let me: TestUser

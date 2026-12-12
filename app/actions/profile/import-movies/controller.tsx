@@ -10,10 +10,9 @@ import { LetterboxdImportPage } from './page.tsx'
 // The upload flow itself is createFileImportActions — see import-books for the
 // other one. Only the parser, the page and the wording are per source.
 //
-// The feed connection used to live on this page too, on the reasoning that the
-// export and the feed answer one question at two timescales. They do, but a
+// The export and the feed answer one question at two timescales, but a feed
 // connection is account state that outlives any import, so it is managed in
-// settings now; what stays here is the sentence explaining the division of
+// settings; this page only carries the sentence explaining the division of
 // labour.
 export default createController(routes.profile.importMovies, {
   middleware: [requireAuth<User>()],

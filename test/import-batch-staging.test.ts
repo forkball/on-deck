@@ -6,7 +6,7 @@ import { createBatch, discardBatch, loadBatch, loadRows } from '../app/data/impo
 import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // The batch and its rows are written in one transaction: a worker polling in
-// between used to claim the batch empty and send it to review with every row
+// between would claim the batch empty and send it to review with every row
 // pending. From outside, the batch arrives whole, unclaimed and ready to match.
 describe('staging an import batch', { skip: skipWithoutDatabase }, () => {
   let userId: number

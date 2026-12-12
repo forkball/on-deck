@@ -382,10 +382,9 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
 
 // Two runs of one title the store tagged neither of. Snyder's Batman and King's
 // both open with a #1, and with no year tag both are plain "Batman" — so when an
-// issue number turns up twice under one untagged title (printings were folded
-// together before this, so it is two issues, not two copies of one), the issues
-// are parted by credit: those sharing a credited name, directly or through a
-// third, are one run. Only then: credits are what Google Books gets wrong, an
+// issue number turns up twice under one untagged title, the issues are parted
+// by credit: those sharing a credited name, directly or through a third, are
+// one run. Only then: credits are what Google Books gets wrong, an
 // issue credited to its artist alone on one and its writer on the next, and
 // used on every series they would break one run into several.
 //

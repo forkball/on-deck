@@ -8,10 +8,8 @@ import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 import { formatDay } from '../../../ui/components/dates.ts'
 
 // The accounts On Deck reads from, on the page where the rest of the account
-// lives. They used to sit on their own import pages — beside the uploader that
-// backfills the same library — which put a standing connection inside a flow
-// that is over the moment a file is read, and left no way to correct a
-// Letterboxd username short of disconnecting and starting again.
+// lives: a standing connection doesn't belong inside an import flow that is
+// over the moment a file is read.
 //
 // Both are rendered here even though only one is a real sign-in: what they have
 // in common is that On Deck keeps reading them after you walk away, which is
