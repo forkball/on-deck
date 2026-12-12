@@ -21,15 +21,9 @@
 // Dry run by default. --apply writes, --limit=N caps the rows, --production reads
 // PRODUCTION_DATABASE_URL rather than DATABASE_URL.
 
-import { Pool, types } from 'pg'
-
-import { createPostgresDatabase } from 'remix/data-table/postgres'
-
 import { getWorkById } from '../app/data/catalog/openLibrary.ts'
 import { upsertCatalogItem } from '../app/data/catalog/provider.ts'
-
-types.setTypeParser(types.builtins.INT8, (value) => parseInt(value, 10))
-types.setTypeParser(types.builtins.NUMERIC, (value) => parseFloat(value))
+import { openScriptDatabase } from './pool.ts'
 
 const APPLY = process.argv.includes('--apply')
 const PRODUCTION = process.argv.includes('--production')
@@ -38,8 +32,7 @@ const LIMIT = limitArg ? Number(limitArg.slice('--limit='.length)) : undefined
 
 const CONNECTION = PRODUCTION ? process.env.PRODUCTION_DATABASE_URL : process.env.DATABASE_URL
 
-const pool = new Pool({ connectionString: CONNECTION })
-const db = createPostgresDatabase(pool)
+const { pool, db } = openScriptDatabase(CONNECTION)
 
 // Open Library asks anonymous callers to stay under 1 request/second and identified
 // ones under 3. openLibrary.ts sends a contact address, so this takes the 3 and leaves
