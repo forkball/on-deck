@@ -1,0 +1,9 @@
+{
+  "path": ["app", "scripts"],
+  "format": ["typescript", "tsx"],
+  "minLines": 8,
+  "minTokens": 70,
+  "exitCode": 1,
+  "reporters": ["console"],
+  "gitignore": true
+}
