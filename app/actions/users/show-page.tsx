@@ -1,7 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { DisclosureChevron } from '../../ui/shared/collapsible.tsx'
+import { Collapsible } from '../../ui/shared/collapsible.tsx'
 
 import type { MediaSummaries } from '../../data/mediaSummary.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
@@ -15,7 +15,6 @@ import { composeTitle } from '../../data/profileTitles/catalog.ts'
 import { MediaTabs } from '../../ui/components/media-tabs.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
-import { card } from '../../ui/shared/card.ts'
 
 export interface UserProfilePageProps {
   user: User
@@ -45,19 +44,13 @@ function TasteProfileSummary(handle: Handle<{ label: string; summary: string }>)
     const { label, summary } = handle.props
 
     return (
-      <details mix={css({ marginTop: '24px' })}>
-        <summary class="disclosure">
-          <h2 mix={css({ margin: 0 })}>{label}</h2>
-          <DisclosureChevron />
-        </summary>
-        <div mix={css({ ...card(), marginTop: '12px' })}>
-          {summary ? (
-            <p mix={css({ margin: 0 })}>{summary}</p>
-          ) : (
-            <p mix={css({ margin: 0, color: 'var(--soft)' })}>Nothing written yet.</p>
-          )}
-        </div>
-      </details>
+      <Collapsible summary={label} heading boxed mix={css({ marginTop: '24px' })}>
+        {summary ? (
+          <p mix={css({ margin: 0 })}>{summary}</p>
+        ) : (
+          <p mix={css({ margin: 0, color: 'var(--soft)' })}>Nothing written yet.</p>
+        )}
+      </Collapsible>
     )
   }
 }
