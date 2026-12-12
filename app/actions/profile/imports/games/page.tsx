@@ -1,9 +1,9 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { routes } from '../../../routes.ts'
-import { Page } from '../../../ui/components/page.tsx'
-import { Button, Link } from '../../../ui/shared/form-controls.tsx'
+import { routes } from '../../../../routes.ts'
+import { Page } from '../../../../ui/components/page.tsx'
+import { Button, Link } from '../../../../ui/shared/form-controls.tsx'
 
 export interface SteamImportPageProps {
   displayName: string

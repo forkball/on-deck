@@ -1,14 +1,14 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 
-import type { ActiveMediaType } from '../../mediaTypes.ts'
-import { routes } from '../../routes.ts'
-import { MediaTypeTag } from '../../ui/components/media-type-tag.tsx'
-import { Page } from '../../ui/components/page.tsx'
-import { ButtonLink, Link } from '../../ui/shared/form-controls.tsx'
-import { PROFILE_TABS } from './edit/page.tsx'
+import type { ActiveMediaType } from '../../../mediaTypes.ts'
+import { routes } from '../../../routes.ts'
+import { MediaTypeTag } from '../../../ui/components/media-type-tag.tsx'
+import { Page } from '../../../ui/components/page.tsx'
+import { ButtonLink, Link } from '../../../ui/shared/form-controls.tsx'
+import { PROFILE_TABS } from '../edit/page.tsx'
 import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
-import { card, CARD_HEADING } from '../../ui/shared/card.ts'
+import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 
 // Whether the source behind a medium is already wired up. Two of the three
 // importers sit behind a connection, and which door to offer depends on it.

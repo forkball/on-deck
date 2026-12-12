@@ -21,6 +21,7 @@ import type { UnconfirmedRunDetail } from '../../data/recommendations/unconfirme
 import { MEDIA_TYPE_UI, mediaTypeUiFor, type ActiveMediaType } from '../../mediaTypes.ts'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { formatDay } from '../../ui/components/dates.ts'
 
 export interface RecommendationsPageProps {
   runs: RecommendationRunSummary[]
@@ -107,7 +108,7 @@ function UnconfirmedSection(handle: Handle<{ runs: UnconfirmedRunDetail[] }>) {
             </Link>
             <span mix={css({ color: 'var(--muted)', fontSize: '13px' })}>
               {' — '}
-              {new Date(run.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+              {formatDay(run.createdAt, { year: false })}
             </span>
           </li>
         ))}
@@ -135,8 +136,8 @@ function DuplicateNotice(handle: Handle<{ duplicate: NonNullable<Recommendations
         </p>
         <p mix={css({ margin: '0 0 12px', color: 'var(--soft)' })}>
           Those exact settings produced <Link href={href}>{duplicate.name || 'an earlier run'}</Link> on{' '}
-          {new Date(duplicate.createdAt).toLocaleDateString()}, and you haven't logged anything from it yet.
-          Generating again will replace it with a different set of picks.
+          {formatDay(duplicate.createdAt)}, and you haven't logged anything from it yet. Generating again will
+          replace it with a different set of picks.
         </p>
         <form method="post" action={routes.recommendations.generate.href()}>
           {duplicate.fields.map(([name, value], index) => (

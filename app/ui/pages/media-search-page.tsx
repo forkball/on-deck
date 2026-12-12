@@ -8,13 +8,18 @@ import { MediaTabLinks } from '../components/media-tab-links.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { LazyList } from '../../browser/lazy-list.tsx'
-import { MovieSearchForm } from '../../browser/movie-search-form.tsx'
+import {
+  SEARCH_FROM_PLACEHOLDER,
+  SearchForm,
+  SUGGESTION_KEY_PLACEHOLDER,
+} from '../../browser/search-form.tsx'
 import { Toast } from '../components/toast.tsx'
 import { Page } from '../components/page.tsx'
 import { MediaItemCard } from '../components/media-item-card.tsx'
 import { markdownToPlainText } from '../components/markdown.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
 import { withSearchParams } from '../back-link.ts'
+import { HeadingCount } from '../components/heading-count.tsx'
 
 // A result, with the single issues it collects when it has any: a volume's
 // (arrangeBookResults), or a series' own (data/catalog/series.ts).
@@ -99,21 +104,19 @@ export function MediaSearchPage(handle: Handle<MediaSearchPageProps>) {
           hrefFor={(type) => MEDIA_TYPE_UI[type].hrefs.search()}
           peopleHref={routes.users.search.href()}
         />
-        <MovieSearchForm
+        <SearchForm
           query={query}
           searchHref={ui.hrefs.search()}
           suggestHref={ui.hrefs.suggest()}
-          importHref={ui.hrefs.import()}
+          pickHrefTemplate={`${ui.hrefs.import()}?externalId=${SUGGESTION_KEY_PLACEHOLDER}&from=${SEARCH_FROM_PLACEHOLDER}`}
+          label="Search"
           placeholder={ui.searchPlaceholder}
         />
 
         {results.length > 0 && (
           <section>
             <h2>
-              Results{' '}
-              <span mix={css({ fontSize: '14px', fontWeight: 400, color: 'var(--muted)' })}>
-                ({results.length})
-              </span>
+              Results <HeadingCount count={results.length} />
             </h2>
             <ul id="search-results" mix={stack('16px')}>
               {results.map(({ result, issues }) => (

@@ -166,7 +166,7 @@ does nothing on its own.
     profile); anything else thrown is logged and the page gets a generic line —
     the rule `GenerationError` holds for recommendation runs. A Steam failure
     is not thrown: `steamApi` returns it as an outcome, worded the same way.
-    A Steam library is staged the same way (`import-games` reads it from
+    A Steam library is staged the same way (`profile/imports/games` reads it from
     `steamApi` and calls `createBatch`), but matched by a strategy of its own,
     chosen in `matcher` by the batch's source: no year to settle on, so exact
     title over a few search variants or `not_found`, and editions that land on
@@ -247,6 +247,16 @@ does nothing on its own.
   controller renders lives beside it (`app/actions/profile/page.tsx`).
 - A page rendered by more than one route area goes in `app/ui/pages/`, not
   `app/actions/`. That is the only thing separating the two locations.
+- Everything import-related under the profile lives in
+  `app/actions/profile/imports/`: the shared flow at its root (`controller`
+  for the staged batch routes `routes.profile.imports`, `matching-page`,
+  `review-page`, `discard-import`, `import-page` for the source picker,
+  `file-import-actions` for the upload flow, `waiting-imports`) and a folder
+  per source, each holding the controller for a route key in `app/routes.ts`:
+  `books` (`importBooks`), `games` (`importGames`, a Steam library),
+  `letterboxd-upload` (`importMovies`, the CSV export), `letterboxd-feed`
+  (`letterboxd`, naming a diary to follow) and `steam` (`steam`, linking the
+  account). The folder names are on-disk only; the URLs stay as they are.
 
 ## Build-Out Notes
 

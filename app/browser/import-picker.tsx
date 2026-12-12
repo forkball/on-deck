@@ -4,6 +4,7 @@ import { count } from '../ui/shared/count.ts'
 import { postInPlace } from './shared/submit-in-place.ts'
 import { Button, TextInput } from '../ui/shared/form-controls.tsx'
 import { Field } from '../ui/shared/field.tsx'
+import { Poster } from '../ui/shared/poster.tsx'
 
 export type ImportPickerProps = {
   // Hrefs are built on the server so the route contract stays the one source of
@@ -275,28 +276,7 @@ export const ImportPicker = clientEntry<ImportPickerProps>(import.meta.url, func
                     ]}
                   >
                     <span mix={css({ position: 'relative', display: 'block' })}>
-                      {candidate.posterUrl ? (
-                        <img
-                          src={candidate.posterUrl}
-                          alt=""
-                          mix={css({
-                            width: '100%',
-                            aspectRatio: '2 / 3',
-                            objectFit: 'cover',
-                            borderRadius: '3px',
-                          })}
-                        />
-                      ) : (
-                        <span
-                          mix={css({
-                            display: 'block',
-                            width: '100%',
-                            aspectRatio: '2 / 3',
-                            background: 'var(--paper-sunk)',
-                            borderRadius: '3px',
-                          })}
-                        />
-                      )}
+                      <Poster src={candidate.posterUrl} size="fill" placeholder="sunk" />
                       <span
                         mix={css({
                           position: 'absolute',

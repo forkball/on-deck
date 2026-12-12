@@ -76,6 +76,28 @@ export function DislikedDisplay() {
   )
 }
 
+// The rating as it reads in a log line: a score, an explicit dislike, or
+// nothing at all — three different things, and "unrated" is not zero stars.
+// The schema keeps a score and a dislike apart, so at most one is set.
+// `showValue` puts the number after the stars: "★★★½☆ (3.5)".
+export function Rated(
+  handle: Handle<{ values: { rating: number | null; disliked: boolean | null }; showValue?: boolean }>,
+) {
+  return () => {
+    const { values, showValue } = handle.props
+    const { rating, disliked } = values
+
+    if (disliked) return <DislikedDisplay />
+    if (rating == null) return <span mix={css({ color: 'var(--muted)' })}>unrated</span>
+    return (
+      <>
+        <StarRatingDisplay value={rating} />
+        {showValue && ` (${rating})`}
+      </>
+    )
+  }
+}
+
 const STEPS = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5]
 
 // The opt-out, styled as a chip. Its radio is hidden outright, so the label

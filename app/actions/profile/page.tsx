@@ -14,9 +14,10 @@ import { Page } from '../../ui/components/page.tsx'
 import { MediaTabs } from '../../ui/components/media-tabs.tsx'
 import { MediaLogEditModal } from '../../ui/components/media-log-edit-modal.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
-import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
+import { WaitingImports, type WaitingImport } from './imports/waiting-imports.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { formatDay } from '../../ui/components/dates.ts'
 import { ListSpinner } from '../../ui/shared/spinner.tsx'
 
 export interface ProfilePageProps {
@@ -130,8 +131,8 @@ function TasteProfileSummary(
                     color: 'var(--muted)',
                   })}
                 >
-                  Written from {source}, as your log stood on {new Date(updatedAt).toLocaleDateString()}. It's
-                  rewritten next time you generate, if you've logged anything since.
+                  Written from {source}, as your log stood on {formatDay(updatedAt)}. It's rewritten next time
+                  you generate, if you've logged anything since.
                 </p>
               )}
             </>

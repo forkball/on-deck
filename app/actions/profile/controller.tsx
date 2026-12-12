@@ -44,10 +44,10 @@ import {
 import { parseInteractionStatus } from '../../interactionStatus.ts'
 import { followListPage } from '../../ui/pages/follow-list-page.tsx'
 import { PROFILE_TABS } from './edit/page.tsx'
-import { ImportPage } from './import-page.tsx'
+import { ImportPage } from './imports/import-page.tsx'
 import { TITLES_TAB } from '../../ui/components/credit-tiles.tsx'
 import { PROFILE_TABS_FRAME, ProfilePage, ProfileTabs, WAIT_PARAM } from './page.tsx'
-import { loadWaitingImports } from './waiting-imports.tsx'
+import { loadWaitingImports } from './imports/waiting-imports.tsx'
 import { ProfileWatchedPage } from './watched-page.tsx'
 import { formReturnPath, withSearchParams } from '../../ui/back-link.ts'
 
