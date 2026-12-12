@@ -10,7 +10,7 @@ import {
   stagedBatchHref,
   type ImportPageProps,
   type ParsedUpload,
-} from '../app/actions/profile/file-import-actions.tsx'
+} from '../app/actions/profile/imports/file-import-actions.tsx'
 import { ImportError } from '../app/data/imports/importError.ts'
 import { parseLetterboxdUpload } from '../app/data/imports/letterboxd.ts'
 import type { AuthedControllerContext } from '../app/middleware/context.ts'

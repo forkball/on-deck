@@ -1,12 +1,12 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { routes } from '../../../routes.ts'
+import { routes } from '../../../../routes.ts'
 import type { ImportPageProps } from '../file-import-actions.tsx'
-import { LetterboxdImportForm } from '../../../browser/letterboxd-import-form.tsx'
-import { Page } from '../../../ui/components/page.tsx'
-import { Link } from '../../../ui/shared/form-controls.tsx'
-import { card } from '../../../ui/shared/card.ts'
+import { LetterboxdImportForm } from '../../../../browser/letterboxd-import-form.tsx'
+import { Page } from '../../../../ui/components/page.tsx'
+import { Link } from '../../../../ui/shared/form-controls.tsx'
+import { card } from '../../../../ui/shared/card.ts'
 
 // What explains why an upload is still worth doing alongside the feed: the
 // feed can't reach back past ~50 films.

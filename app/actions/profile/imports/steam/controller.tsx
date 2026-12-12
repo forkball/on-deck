@@ -3,11 +3,15 @@ import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
-import { buildSteamLoginUrl, fetchSteamPersona, verifySteamCallback } from '../../../data/imports/steamApi.ts'
-import { users, type User } from '../../../data/schema.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
-import { routes } from '../../../routes.ts'
-import { PROFILE_TABS } from '../edit/page.tsx'
+import {
+  buildSteamLoginUrl,
+  fetchSteamPersona,
+  verifySteamCallback,
+} from '../../../../data/imports/steamApi.ts'
+import { users, type User } from '../../../../data/schema.ts'
+import { requireAuth } from '../../../../middleware/auth.ts'
+import { routes } from '../../../../routes.ts'
+import { PROFILE_TABS } from '../../edit/page.tsx'
 import { externalOrigin } from './request-origin.ts'
 
 // Every outcome lands back on the Connections tab, with what happened.

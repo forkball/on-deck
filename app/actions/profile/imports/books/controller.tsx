@@ -1,9 +1,9 @@
 import { createController } from 'remix/router'
 
-import { parseGoodreadsLibrary } from '../../../data/imports/goodreads.ts'
-import type { User } from '../../../data/schema.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
-import { routes } from '../../../routes.ts'
+import { parseGoodreadsLibrary } from '../../../../data/imports/goodreads.ts'
+import type { User } from '../../../../data/schema.ts'
+import { requireAuth } from '../../../../middleware/auth.ts'
+import { routes } from '../../../../routes.ts'
 import { createFileImportActions } from '../file-import-actions.tsx'
 import { GoodreadsImportPage } from './page.tsx'
 

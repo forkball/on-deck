@@ -5,19 +5,19 @@ import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
-import { memberFacingMessage } from '../../../data/imports/importError.ts'
-import { fetchLetterboxdFeed, normalizeLetterboxdUsername } from '../../../data/imports/letterboxdFeed.ts'
+import { memberFacingMessage } from '../../../../data/imports/importError.ts'
+import { fetchLetterboxdFeed, normalizeLetterboxdUsername } from '../../../../data/imports/letterboxdFeed.ts'
 import {
   syncLetterboxdInBackground,
   syncLetterboxdNow,
   type LetterboxdSyncResult,
-} from '../../../data/imports/letterboxdSync.ts'
-import { users, type User } from '../../../data/schema.ts'
-import { requireAuth } from '../../../middleware/auth.ts'
-import { routes } from '../../../routes.ts'
-import { logger } from '../../../log.ts'
-import { count } from '../../../ui/shared/count.ts'
-import { PROFILE_TABS } from '../edit/page.tsx'
+} from '../../../../data/imports/letterboxdSync.ts'
+import { users, type User } from '../../../../data/schema.ts'
+import { requireAuth } from '../../../../middleware/auth.ts'
+import { routes } from '../../../../routes.ts'
+import { logger } from '../../../../log.ts'
+import { count } from '../../../../ui/shared/count.ts'
+import { PROFILE_TABS } from '../../edit/page.tsx'
 
 const log = logger('letterboxd')
 
