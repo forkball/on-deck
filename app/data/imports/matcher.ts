@@ -1,9 +1,9 @@
 // Looks every staged row up in the catalog, then resolves the batch as a whole.
 //
-// This is the phase that used to run inside the upload request. At the bound
-// below, 400 rows is ~50 sequential rounds of one search plus a few database
-// round trips — tens of seconds, which is survivable in a request but loses the
-// whole import to any timeout, and gives the person nothing to come back to.
+// This runs in the background, not in the upload request. At the bound below,
+// 400 rows is ~50 sequential rounds of one search plus a few database round
+// trips — tens of seconds, which in a request would lose the whole import to
+// any timeout and give the person nothing to come back to.
 
 import { IGDB_MAX_CONCURRENCY } from '../catalog/igdb.ts'
 import {

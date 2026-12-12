@@ -46,10 +46,9 @@ const connectSchema = f.object({ username: f.field(s.defaulted(s.string(), '')) 
 // Exported for its own test: it is the whole of what the button communicates,
 // and it needs no database to demonstrate.
 export function describeSync(result: LetterboxdSyncResult): string {
-  // Neither of these is an error, and they used to read the same. Once
-  // connecting stopped backfilling, "nothing written" became the ordinary
-  // state of a fresh connection to a busy diary — so saying Letterboxd wasn't
-  // publishing anything was both wrong and the first thing a new member saw.
+  // Neither of these is an error. Connecting doesn't backfill, so "nothing
+  // written" is the ordinary state of a fresh connection to a busy diary; only
+  // an empty feed means Letterboxd isn't publishing anything.
   if (result.logged === 0 && result.unresolved === 0) {
     return result.carried === 0
       ? "Read your feed — Letterboxd isn't publishing any diary entries for that name yet."
