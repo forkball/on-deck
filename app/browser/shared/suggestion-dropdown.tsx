@@ -5,8 +5,7 @@ import type { SuggestState, Suggestion } from './suggestions.ts'
 import { Spinner } from '../../ui/shared/spinner.tsx'
 import { Button } from '../../ui/shared/form-controls.tsx'
 
-// Rendered inside the two autosuggest forms (movie-search-form.tsx,
-// user-search-form.tsx) — a plain nested component, not its own hydration
+// Rendered inside the autosuggest form (search-form.tsx) — a plain nested component, not its own hydration
 // root, so it can freely take a function prop (onSelect) despite living
 // under a clientEntry boundary that otherwise only accepts serializable
 // props at its own root.
