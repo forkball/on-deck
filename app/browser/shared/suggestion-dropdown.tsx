@@ -4,6 +4,7 @@ import { css, on } from 'remix/component'
 import type { SuggestState, Suggestion } from './suggestions.ts'
 import { Spinner } from '../../ui/shared/spinner.tsx'
 import { Button } from '../../ui/shared/form-controls.tsx'
+import { Poster } from '../../ui/shared/poster.tsx'
 
 // Rendered inside the autosuggest form (search-form.tsx) — a plain nested component, not its own hydration
 // root, so it can freely take a function prop (onSelect) despite living
@@ -61,19 +62,7 @@ export function SuggestionDropdown(
                 on('click', () => onSelect(suggestion)),
               ]}
             >
-              {suggestion.imageUrl && (
-                <img
-                  src={suggestion.imageUrl}
-                  alt=""
-                  mix={css({
-                    width: '28px',
-                    height: '42px',
-                    objectFit: 'cover',
-                    borderRadius: '3px',
-                    flex: '0 0 auto',
-                  })}
-                />
-              )}
+              <Poster src={suggestion.imageUrl} size="tiny" placeholder="none" />
               <span mix={css({ flex: '1 1 auto', minWidth: 0 })}>
                 {suggestion.label}
                 {suggestion.sublabel && (

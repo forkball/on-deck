@@ -19,6 +19,7 @@ import { withReturnTo } from '../../ui/back-link.ts'
 import { WaitingImports, type WaitingImport } from './waiting-imports.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { formatDay } from '../../ui/components/dates.ts'
 import { ListSpinner } from '../../ui/shared/spinner.tsx'
 
 type MediaLog = Awaited<ReturnType<typeof listUserMediaLog>>
@@ -134,8 +135,8 @@ function TasteProfileSummary(
                     color: 'var(--muted)',
                   })}
                 >
-                  Written from {source}, as your log stood on {new Date(updatedAt).toLocaleDateString()}. It's
-                  rewritten next time you generate, if you've logged anything since.
+                  Written from {source}, as your log stood on {formatDay(updatedAt)}. It's rewritten next time
+                  you generate, if you've logged anything since.
                 </p>
               )}
             </>

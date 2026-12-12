@@ -8,6 +8,7 @@ import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { UserCard } from '../../ui/components/user-card.tsx'
+import { HeadingCount } from '../../ui/components/heading-count.tsx'
 
 export interface UserSearchPageProps {
   query: string
@@ -47,10 +48,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
         {results.length > 0 && (
           <section>
             <h2>
-              Results{' '}
-              <span mix={css({ fontSize: '14px', fontWeight: 400, color: 'var(--muted)' })}>
-                ({results.length})
-              </span>
+              Results <HeadingCount count={results.length} />
             </h2>
             <ul
               mix={css({

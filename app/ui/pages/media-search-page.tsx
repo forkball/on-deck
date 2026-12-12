@@ -19,6 +19,7 @@ import { MediaItemCard } from '../components/media-item-card.tsx'
 import { markdownToPlainText } from '../components/markdown.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
 import { withSearchParams } from '../back-link.ts'
+import { HeadingCount } from '../components/heading-count.tsx'
 
 // A result, with the single issues it collects when it has any: a volume's
 // (arrangeBookResults), or a series' own (data/catalog/series.ts).
@@ -115,10 +116,7 @@ export function MediaSearchPage(handle: Handle<MediaSearchPageProps>) {
         {results.length > 0 && (
           <section>
             <h2>
-              Results{' '}
-              <span mix={css({ fontSize: '14px', fontWeight: 400, color: 'var(--muted)' })}>
-                ({results.length})
-              </span>
+              Results <HeadingCount count={results.length} />
             </h2>
             <ul id="search-results" mix={stack('16px')}>
               {results.map(({ result, issues }) => (
