@@ -351,3 +351,24 @@ does nothing on its own.
   message names the two commands that make the tests runnable, and half the
   suite telling you a different way to run the other half is the failure this
   prevents.
+
+## Comments
+
+A comment says why the code is the way it is, never what it does. If the code
+or a name already says it, leave the comment out.
+
+- No history. Don't write "used to", "no longer", "any more", "now", "before
+  this" or "the fix": a comment describes the code as it stands, and what it
+  replaced goes in the commit message or the PR.
+- No counts of callers or copies ("four places now"). They go stale the
+  moment someone adds one.
+- Keep it to a line or two. A comment that needs a paragraph usually means a
+  name or a function should be clearer.
+- The exception is the reason behind a surprising decision, where a measured
+  result is the justification — a provider's behaviour, a failure that was
+  observed. State the finding, with the date if it can change, in a few
+  sentences.
+- A scheduled removal (`Delete after <date>, once …`) is welcome: it says
+  when the code stops being needed.
+- A comment that points at another file or folder names it as it is now. When
+  a rename moves one, search for the old name in comments too.
