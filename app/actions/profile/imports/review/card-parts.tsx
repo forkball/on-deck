@@ -10,11 +10,6 @@ import { card } from '../../../../ui/shared/card.ts'
 // The pieces every review card is built from: its frame, the poster, how a
 // rating and a date read, and the row of answers under it.
 
-export function formatDate(at: number | null): string {
-  if (at == null) return 'no date'
-  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 // The rating as it reads in a log line: a score, an explicit dislike, or
 // nothing at all — three different things, and "unrated" is not zero stars.
 export function Rated(handle: Handle<{ values: LogValues }>) {

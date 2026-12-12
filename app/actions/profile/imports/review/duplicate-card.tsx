@@ -2,7 +2,8 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import type { DuplicateEntry } from '../../../../data/imports/review.ts'
-import { Actions, Card, formatDate, PickerButton, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, PickerButton, ResolveForm } from './card-parts.tsx'
+import { formatDay } from '../../../../ui/components/dates.ts'
 import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // The accent line under a card's choices, saying what the choice will do.
@@ -86,13 +87,13 @@ export function DuplicateCard(
               `Row ${verdict.keep.index}`,
               verdict.keep.title,
               verdict.keep.year,
-              formatDate(verdict.keep.consumedAt),
+              formatDay(verdict.keep.consumedAt),
             )}
             {pair(
               `Row ${verdict.drop.index}`,
               verdict.drop.title,
               verdict.drop.year,
-              formatDate(verdict.drop.consumedAt),
+              formatDay(verdict.drop.consumedAt),
             )}
             <p mix={verdictNote}>
               Same title and year in both rows, so this looks like one {singular} logged twice — a rewatch,
@@ -103,14 +104,14 @@ export function DuplicateCard(
                 batchId={batchId}
                 rowId={verdict.drop.id}
                 action="skip"
-                label={`Keep the ${formatDate(verdict.keep.consumedAt)} watch`}
+                label={`Keep the ${formatDay(verdict.keep.consumedAt)} watch`}
                 variant="primary"
               />
               <ResolveForm
                 batchId={batchId}
                 rowId={verdict.keep.id}
                 action="skip"
-                label={`Keep the ${formatDate(verdict.drop.consumedAt)} ${pastParticiple}`}
+                label={`Keep the ${formatDay(verdict.drop.consumedAt)} ${pastParticiple}`}
               />
             </Actions>
           </>

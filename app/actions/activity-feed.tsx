@@ -7,6 +7,7 @@ import { mediaTypeUiFor } from '../mediaTypes.ts'
 import { routes } from '../routes.ts'
 import { RunListItem } from '../ui/components/run-list.tsx'
 import { WatchedListItem } from '../ui/components/watched-list-item.tsx'
+import { formatDayRange } from '../ui/components/dates.ts'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
 
 // The id the list is reached by. The auto-loader appends to it from the browser
@@ -39,12 +40,6 @@ function FeedRow(handle: Handle<{ item: FeedItem }>) {
   }
 }
 
-// The viewer's locale, as every other date on the page. formatRange rather than
-// two formatted dates joined by a dash: it drops what the ends share, so a
-// burst within one month reads "Sep 5 – 24, 2026" and one within a day reads
-// as that day alone.
-const RANGE_FORMAT = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-
 // What the divider says about the rows behind it: who, what, and over what
 // stretch of time. Each of those is shared by every row in the group — that is
 // what groupKeyOf guarantees — so the sentence is true of all of them. (How
@@ -66,7 +61,7 @@ function groupSummary(items: FeedItem[]): { who: string; what: string; when: str
   }
 
   // Newest first, so the oldest is last.
-  const when = RANGE_FORMAT.formatRange(new Date(items.at(-1)!.at), new Date(first.at))
+  const when = formatDayRange(items.at(-1)!.at, first.at)
   return { who, what, when }
 }
 

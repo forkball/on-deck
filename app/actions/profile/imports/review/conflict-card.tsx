@@ -4,7 +4,8 @@ import { css } from 'remix/component'
 import type { LogValues } from '../../../../data/imports/classify.ts'
 import type { ConflictEntry } from '../../../../data/imports/review.ts'
 import { rowAnchor } from './anchors.ts'
-import { Actions, Card, formatDate, Rated, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, Rated, ResolveForm } from './card-parts.tsx'
+import { formatDay } from '../../../../ui/components/dates.ts'
 import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // A row the log already has, set beside what the import says, the fields that
@@ -37,7 +38,7 @@ export function ConflictCard(
             <Rated values={values} />
           </span>
           {` · ${pastParticiple} `}
-          <span mix={highlight('watched')}>{formatDate(values.consumedAt)}</span>
+          <span mix={highlight('watched')}>{formatDay(values.consumedAt)}</span>
           {values.notes ? (
             <span mix={highlight('notes')}> · has a note</span>
           ) : (
