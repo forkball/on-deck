@@ -14,7 +14,7 @@ import { Button, Select } from '../../ui/shared/form-controls.tsx'
 import { SubmitOnChange } from '../../browser/submit-on-change.tsx'
 
 export interface ProfileWatchedPageProps {
-  movieLog: Awaited<ReturnType<typeof listUserMediaLog>>
+  mediaLog: Awaited<ReturnType<typeof listUserMediaLog>>
   mediaType: ActiveMediaType
   // Which status the list is filtered to; null shows all of them.
   status: InteractionStatus | null
@@ -25,7 +25,7 @@ export interface ProfileWatchedPageProps {
 
 export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
   return () => {
-    const { movieLog, mediaType, status, page, totalPages, displayName } = handle.props
+    const { mediaLog, mediaType, status, page, totalPages, displayName } = handle.props
     const ui = MEDIA_TYPE_UI[mediaType]
     // Everything that has to survive a page change. Built in one place so the
     // pagination links and the "back to here" the edit modal posts can't
@@ -79,7 +79,7 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
         {/* A spinner in the list's place while a new filter loads. */}
         <SubmitOnChange form="log-filter" results="log-filter-results" />
         <div id="log-filter-results">
-          {movieLog.length === 0 && (
+          {mediaLog.length === 0 && (
             <p mix={css({ color: 'var(--soft)' })}>
               Nothing in your {ui.attributive} log
               {status ? ` under "${statusLabelsFor(mediaType)[status]}"` : ''}.
@@ -88,7 +88,7 @@ export function ProfileWatchedPage(handle: Handle<ProfileWatchedPageProps>) {
 
           {/* Your own log, so every row can be edited in place. */}
           <WatchedList
-            log={movieLog}
+            log={mediaLog}
             mediaType={mediaType}
             returnTo={returnTo}
             actions={({ interaction, item }) => (

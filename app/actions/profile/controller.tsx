@@ -299,7 +299,7 @@ export default createController(routes.profile, {
 
       // Counted through the same filter, or the last page of a filtered list
       // pages past its own end.
-      const [totalWatched, movieLog] = await Promise.all([
+      const [totalWatched, mediaLog] = await Promise.all([
         countUserMediaLog(db, auth.identity.id, filter),
         listUserMediaLog(db, auth.identity.id, {
           ...filter,
@@ -310,7 +310,7 @@ export default createController(routes.profile, {
 
       return context.render(
         <ProfileWatchedPage
-          movieLog={movieLog}
+          mediaLog={mediaLog}
           mediaType={mediaType}
           status={status}
           page={page}

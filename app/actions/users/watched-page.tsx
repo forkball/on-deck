@@ -11,7 +11,7 @@ import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 
 export interface UserWatchedPageProps {
   user: User
-  movieLog: Awaited<ReturnType<typeof listUserMediaLog>>
+  mediaLog: Awaited<ReturnType<typeof listUserMediaLog>>
   mediaType: ActiveMediaType
   page: number
   totalPages: number
@@ -20,7 +20,7 @@ export interface UserWatchedPageProps {
 
 export function UserWatchedPage(handle: Handle<UserWatchedPageProps>) {
   return () => {
-    const { user, movieLog, mediaType, page, totalPages, displayName } = handle.props
+    const { user, mediaLog, mediaType, page, totalPages, displayName } = handle.props
     const label = displayLabel(user)
     const ui = MEDIA_TYPE_UI[mediaType]
     // The type is always named: a URL without one opens on the viewer's first tab.
@@ -34,7 +34,7 @@ export function UserWatchedPage(handle: Handle<UserWatchedPageProps>) {
     return (
       <Page heading={heading} displayName={displayName}>
         {/* No actions: this is someone else's log, not yours to edit. */}
-        <WatchedList log={movieLog} mediaType={mediaType} returnTo={returnTo} />
+        <WatchedList log={mediaLog} mediaType={mediaType} returnTo={returnTo} />
 
         {totalPages > 1 && <Pagination page={page} totalPages={totalPages} pageHref={pageHref} />}
       </Page>

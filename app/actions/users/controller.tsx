@@ -178,7 +178,7 @@ export default createController(routes.users, {
       // they turned down is a note to themselves, not something to browse.
       const filter = { type: mediaType, statuses: CONSUMPTION_STATUSES }
       const totalWatched = await countUserMediaLog(db, userId, filter)
-      const movieLog = await listUserMediaLog(db, userId, {
+      const mediaLog = await listUserMediaLog(db, userId, {
         ...filter,
         limit: PAGE_SIZE,
         offset: (page - 1) * PAGE_SIZE,
@@ -187,7 +187,7 @@ export default createController(routes.users, {
       return context.render(
         <UserWatchedPage
           user={target}
-          movieLog={movieLog}
+          mediaLog={mediaLog}
           mediaType={mediaType}
           page={page}
           totalPages={Math.max(1, Math.ceil(totalWatched / PAGE_SIZE))}
