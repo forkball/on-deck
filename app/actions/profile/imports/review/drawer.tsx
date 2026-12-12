@@ -253,7 +253,6 @@ export function ReviewDrawer(
               and you can import again.
             </DiscardImport>
             {needsConfirm ? (
-              // Opens the Modal below.
               <ToggleLabel for={CONFIRM_TOGGLE} variant="primary">
                 {saveLabel}
               </ToggleLabel>
