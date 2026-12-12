@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import { hasImportedLibrary } from '../app/data/imports/batches.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { deleteImportData, deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // What the connections panel asks before telling somebody their history isn't
 // here. Provenance, not size: the question is whether a library was ever
@@ -27,7 +27,7 @@ describe('has a library been imported', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await pool.query('delete from import_batches where user_id = $1', [userId])
+    await deleteImportData([userId])
     await deleteUsers([userId])
     await pool.end()
   })

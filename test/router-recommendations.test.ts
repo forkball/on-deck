@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
-import { hashPassword } from '../app/actions/auth/password.ts'
 import { db, pool } from '../app/data/db.ts'
 import { followUser } from '../app/data/follows.ts'
-import { post, sessionCookieFrom } from './support/router.ts'
+import { loginAs, post } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
 // Who a run may be built from. The friend picker only offers people you follow,
@@ -16,22 +15,19 @@ import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './s
 // stops at "has no movies logged" and names who it would have included. That is
 // how these tell a friend kept from a friend dropped without starting a run.
 describe('friends in a run', { skip: skipWithoutDatabase, concurrency: true }, () => {
-  const PASSWORD = 'correct-horse-battery'
   let friend: TestUser
   let stranger: TestUser
   let userIds: number[] = []
   let cookie: string
 
   before(async () => {
-    const me = await insertUser('router-runs', await hashPassword(PASSWORD))
+    const login = await loginAs('router-runs')
+    const me = login.user
+    cookie = login.cookie
     friend = await insertUser('router-runs-friend')
     stranger = await insertUser('router-runs-stranger')
     userIds = [me.id, friend.id, stranger.id]
     await followUser(db, me.id, friend.id)
-
-    const login = await post('/auth/login', { identifier: me.email, password: PASSWORD })
-    cookie = sessionCookieFrom(login)!
-    assert.ok(cookie, 'expected the login to start a session')
   })
 
   after(async () => {

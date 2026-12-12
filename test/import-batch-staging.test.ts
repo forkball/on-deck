@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import { createBatch, discardBatch, loadBatch, loadRows } from '../app/data/imports/batches.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { deleteImportData, deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // The batch and its rows are written in one transaction: a worker polling in
 // between would claim the batch empty and send it to review with every row
@@ -21,8 +21,7 @@ describe('staging an import batch', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await pool.query('delete from import_rows where batch_id = $1', [batchId])
-    await pool.query('delete from import_batches where user_id = $1', [userId])
+    await deleteImportData([userId])
     await deleteUsers([userId])
     await pool.end()
   })

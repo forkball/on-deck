@@ -50,3 +50,14 @@ export async function deleteUsers(userIds: number[]): Promise<void> {
     await pool.query('delete from users where id = $1', [id])
   }
 }
+
+// Deletes the import batches (and their rows) of these users, and any media
+// items the test made, ahead of deleteUsers.
+export async function deleteImportData(userIds: number[], mediaItemIds: number[] = []): Promise<void> {
+  await pool.query(
+    'delete from import_rows where batch_id in (select id from import_batches where user_id = any($1))',
+    [userIds],
+  )
+  await pool.query('delete from import_batches where user_id = any($1)', [userIds])
+  if (mediaItemIds.length) await pool.query('delete from media_items where id = any($1)', [mediaItemIds])
+}

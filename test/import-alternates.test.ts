@@ -3,7 +3,7 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import { createBatch, loadBatch, loadReview, loadRows, recordMatch } from '../app/data/imports/batches.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { deleteImportData, deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // The namesakes matching keeps for a no-year row, written to a jsonb column and
 // read back onto the review model. A round trip through the real database,
@@ -22,8 +22,7 @@ describe('import row alternates', { skip: skipWithoutDatabase }, () => {
   })
 
   after(async () => {
-    await pool.query('delete from import_rows where batch_id = $1', [batchId])
-    await pool.query('delete from import_batches where user_id = $1', [userId])
+    await deleteImportData([userId])
     await deleteUsers([userId])
     await pool.end()
   })

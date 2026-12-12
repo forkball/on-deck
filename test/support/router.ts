@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 
+import { hashPassword } from '../../app/actions/auth/password.ts'
 import { router } from '../../app/router.ts'
 import { sessionCookie } from '../../app/middleware/session.ts'
+import { insertUser, type TestUser } from './db.ts'
 
 // Drives the real router in process: the same middleware stack, controllers and
 // route map server.ts serves, minus the socket. `router.fetch` is what the
@@ -84,4 +86,20 @@ export async function logIn(identifier: string, password: string): Promise<strin
   const cookie = sessionCookieFrom(await post('/auth/login', { identifier, password }))
   assert.ok(cookie, 'expected the login to start a session')
   return cookie
+}
+
+// The password every test user that logs in is given.
+export const TEST_PASSWORD = 'correct-horse-battery'
+
+// A user who can log in with TEST_PASSWORD, for a test that drives the login
+// form itself. Most tests want loginAs.
+export async function insertLoginUser(tag: string): Promise<TestUser> {
+  return insertUser(tag, await hashPassword(TEST_PASSWORD))
+}
+
+// A new user already signed in: the user and the session cookie to send with
+// their requests.
+export async function loginAs(tag: string): Promise<{ user: TestUser; cookie: string }> {
+  const user = await insertLoginUser(tag)
+  return { user, cookie: await logIn(user.email, TEST_PASSWORD) }
 }

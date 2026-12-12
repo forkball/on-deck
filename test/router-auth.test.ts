@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
-import { hashPassword } from '../app/actions/auth/password.ts'
 import { pool } from '../app/data/db.ts'
-import { get, ORIGIN, post, postMultipart, sessionCookieFrom } from './support/router.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { get, insertLoginUser, ORIGIN, post, postMultipart, sessionCookieFrom, TEST_PASSWORD } from './support/router.ts'
+import { deleteUsers, skipWithoutDatabase } from './support/db.ts'
 import { legacySessionCookie } from './support/session.ts'
 
 // The login route at the HTTP boundary, which is where its interesting failures
@@ -17,13 +16,13 @@ import { legacySessionCookie } from './support/session.ts'
 //
 // Concurrent because every test here only reads the one user the hook creates.
 describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => {
-  const PASSWORD = 'correct-horse-battery'
+  const PASSWORD = TEST_PASSWORD
   const userIds: number[] = []
   let email: string
   let displayName: string
 
   before(async () => {
-    const user = await insertUser('router-login', await hashPassword(PASSWORD))
+    const user = await insertLoginUser('router-login')
     userIds.push(user.id)
     email = user.email
     displayName = user.displayName

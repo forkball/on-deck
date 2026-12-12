@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
-import { hashPassword } from '../app/actions/auth/password.ts'
 import { pool } from '../app/data/db.ts'
-import { post, sessionCookieFrom } from './support/router.ts'
+import { loginAs, post } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
 // Every form post that redirects "back" reads where to from its hidden
@@ -15,7 +14,6 @@ import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './s
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
 describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
-  const PASSWORD = 'correct-horse-battery'
   const OFF_SITE = ['//evil.test/path', 'https://evil.test/path', '/\\evil.test/path', 'javascript:alert(1)']
   const SAME_ORIGIN = '/profile/watched?page=2'
 
@@ -25,7 +23,9 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
   let itemId: number
 
   before(async () => {
-    me = await insertUser('router-return-to', await hashPassword(PASSWORD))
+    const login = await loginAs('router-return-to')
+    me = login.user
+    cookie = login.cookie
     other = await insertUser('router-return-to-other')
     // Admin, so the rematch route answers rather than refusing with a 403.
     await pool.query('update users set is_admin = true where id = $1', [me.id])
@@ -37,10 +37,6 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
       [`return-to-${stamp}-${Math.random().toString(36).slice(2, 8)}`, stamp],
     )
     itemId = rows[0]!.id
-
-    const login = await post('/auth/login', { identifier: me.email, password: PASSWORD })
-    cookie = sessionCookieFrom(login)!
-    assert.ok(cookie, 'expected the login to start a session')
   })
 
   after(async () => {

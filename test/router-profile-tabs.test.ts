@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
-import { hashPassword } from '../app/actions/auth/password.ts'
 import { PROFILE_TABS_FRAME } from '../app/actions/profile/page.tsx'
 import { pool } from '../app/data/db.ts'
-import { get, post, sessionCookieFrom } from './support/router.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { get, loginAs } from './support/router.ts'
+import { deleteUsers, skipWithoutDatabase } from './support/db.ts'
 
 // Your profile's tabs load one at a time: the page holds a frame of the tab
 // its URL names, and the other tabs are links that load theirs into it. What
@@ -15,14 +14,13 @@ import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 //
 // Needs a migrated database: `npm run db:up && npm run db:migrate`.
 describe('profile tabs', { skip: skipWithoutDatabase, concurrency: true }, () => {
-  const PASSWORD = 'correct-horse-battery'
   const userIds: number[] = []
   let cookie: string
 
   before(async () => {
-    const user = await insertUser('router-profile-tabs', await hashPassword(PASSWORD))
-    userIds.push(user.id)
-    cookie = sessionCookieFrom(await post('/auth/login', { identifier: user.email, password: PASSWORD }))!
+    const login = await loginAs('router-profile-tabs')
+    userIds.push(login.user.id)
+    cookie = login.cookie
   })
 
   after(async () => {

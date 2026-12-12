@@ -14,7 +14,7 @@ import {
   reopenRow,
 } from '../app/data/imports/batches.ts'
 import { answerKey } from '../app/data/imports/classify.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { deleteImportData, deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // A re-uploaded export shouldn't ask what an earlier saved import already
 // answered: only questions review asked, only from saved imports, only this
@@ -98,12 +98,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
   })
 
   after(async () => {
-    await pool.query(
-      'delete from import_rows where batch_id in (select id from import_batches where user_id = any($1))',
-      [[userId, otherId]],
-    )
-    await pool.query('delete from import_batches where user_id = any($1)', [[userId, otherId]])
-    await pool.query('delete from media_items where id = any($1)', [itemIds])
+    await deleteImportData([userId, otherId], itemIds)
     await deleteUsers([userId, otherId])
   })
 
