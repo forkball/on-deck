@@ -42,6 +42,11 @@ const ROW_TOKEN = '__row__'
 const CONFLICTS_VISIBLE = 10
 const ROWS_VISIBLE = 25
 
+// The count beside a section's <h2>: "Worth a look (12)".
+function HeadingCount(handle: Handle<{ count: number }>) {
+  return () => <span mix={css({ color: 'var(--muted)', fontSize: '14px' })}>({handle.props.count})</span>
+}
+
 function Flag(handle: Handle<{ title: string; count: number; children?: RemixNode }>) {
   return () => {
     const { title, count, children } = handle.props
@@ -54,7 +59,7 @@ function Flag(handle: Handle<{ title: string; count: number; children?: RemixNod
         })}
       >
         <h2 mix={css({ margin: '0 0 4px' })}>
-          {title} <span mix={css({ color: 'var(--muted)', fontSize: '14px' })}>({count})</span>
+          {title} <HeadingCount count={count} />
         </h2>
         {children}
       </section>
@@ -295,10 +300,7 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
               {uncertainGroups.length > 0 && (
                 <>
                   <h2>
-                    Worth a look{' '}
-                    <span mix={css({ color: 'var(--muted)', fontSize: '14px' })}>
-                      ({model.uncertain.length})
-                    </span>
+                    Worth a look <HeadingCount count={model.uncertain.length} />
                   </h2>
                   <p mix={css({ fontSize: '13px', color: 'var(--muted)', marginBottom: '10px' })}>
                     Least certain first. These save as matched unless you say otherwise. Leave out keeps one
@@ -353,10 +355,7 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
                 <>
                   <hr />
                   <h2 id={groupAnchor('not_found')} mix={css({ scrollMarginTop: '12px' })}>
-                    Couldn't find{' '}
-                    <span mix={css({ color: 'var(--muted)', fontSize: '14px' })}>
-                      ({model.notFound.length})
-                    </span>
+                    Couldn't find <HeadingCount count={model.notFound.length} />
                   </h2>
                   <p mix={css({ fontSize: '13px', color: 'var(--muted)', marginBottom: '10px' })}>
                     No catalog result under that name. <b>These won't be saved</b> unless you track them down.
