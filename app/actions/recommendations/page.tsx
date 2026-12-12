@@ -222,6 +222,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
           mediaType={mediaType}
           mediaTypeLabel={ui.attributive}
           itemNoun={ui.singular}
+          pluralNoun={ui.plural}
           shortlistCount={TARGET_COUNT}
           runsLeftLabel={runsLeftLabel(dailyRuns)}
           runsRemaining={!dailyRuns.unlimited && dailyRuns.remaining > 0 ? dailyRuns.remaining : undefined}

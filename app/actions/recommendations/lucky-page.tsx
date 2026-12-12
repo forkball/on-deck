@@ -70,7 +70,7 @@ export function LuckyPickPage(handle: Handle<LuckyPickPageProps>) {
             friends={friends}
             viewerLoggedTypes={viewerLoggedTypes}
             mediaType={mediaType}
-            itemNoun={ui.plural}
+            pluralNoun={ui.plural}
             drawHref={routes.recommendations.lucky.href()}
             findPeopleHref={findPeopleHref}
           />

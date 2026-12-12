@@ -9,6 +9,7 @@ import {
   TextInput,
 } from '../ui/shared/form-controls.tsx'
 import { Field } from '../ui/shared/field.tsx'
+import { joinWithAnd } from '../ui/shared/join-with-and.ts'
 
 export type FriendOption = {
   id: number
@@ -42,6 +43,13 @@ export function membersInRun(
     { label: 'You', loggedTypes: viewerLoggedTypes },
     ...(selection.mode === 'group' ? friends.filter((friend) => selection.friendIds.has(friend.id)) : []),
   ]
+}
+
+// Why a lucky draw can't run: "Ivan has no movies logged to draw from",
+// "You and Ivan have no movies logged to draw from".
+export function nothingToDrawFrom(blockedBy: { label: string }[], pluralNoun: string): string {
+  const have = blockedBy.length > 1 || blockedBy[0]?.label === 'You'
+  return `${joinWithAnd(blockedBy.map((member) => member.label))} ${have ? 'have' : 'has'} no ${pluralNoun} logged to draw from.`
 }
 
 export interface FriendPickerProps {

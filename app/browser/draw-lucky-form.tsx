@@ -1,6 +1,12 @@
 import { clientEntry, css, on } from 'remix/component'
 
-import { FriendPicker, membersInRun, newFriendSelection, type FriendOption } from './friend-picker.tsx'
+import {
+  FriendPicker,
+  membersInRun,
+  newFriendSelection,
+  nothingToDrawFrom,
+  type FriendOption,
+} from './friend-picker.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
 
@@ -13,8 +19,8 @@ export type DrawLuckyFormProps = {
   friends: FriendOption[]
   viewerLoggedTypes: string[]
   mediaType: string
-  // Singular noun for one of them — "movie", "TV show", "book", "game".
-  itemNoun: string
+  // "movies", "TV shows", "books", "games".
+  pluralNoun: string
   drawHref: string
   findPeopleHref: string
 }
@@ -27,7 +33,7 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
   const selection = newFriendSelection()
 
   return () => {
-    const { friends, viewerLoggedTypes, mediaType, itemNoun, drawHref, findPeopleHref } = handle.props
+    const { friends, viewerLoggedTypes, mediaType, pluralNoun, drawHref, findPeopleHref } = handle.props
 
     const members = membersInRun(selection, friends, viewerLoggedTypes)
     const blockedBy = members.filter((member) => !member.loggedTypes.includes(mediaType))
@@ -64,9 +70,7 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
 
         {blockedBy.length > 0 && (
           <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
-            {blockedBy.map((member) => member.label).join(', ')}{' '}
-            {blockedBy.length === 1 && blockedBy[0].label === 'You' ? 'have' : 'has'} nothing {itemNoun}{' '}
-            logged to draw from.
+            {nothingToDrawFrom(blockedBy, pluralNoun)}
           </p>
         )}
 
