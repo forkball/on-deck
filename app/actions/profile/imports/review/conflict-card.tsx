@@ -4,8 +4,9 @@ import { css } from 'remix/component'
 import type { LogValues } from '../../../../data/imports/classify.ts'
 import type { ConflictEntry } from '../../../../data/imports/review.ts'
 import { rowAnchor } from './anchors.ts'
-import { Actions, Card, Rated, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, ResolveForm } from './card-parts.tsx'
 import { formatDay } from '../../../../ui/components/dates.ts'
+import { Rated } from '../../../../ui/components/star-rating.tsx'
 import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // A row the log already has, set beside what the import says, the fields that

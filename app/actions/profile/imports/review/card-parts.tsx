@@ -1,26 +1,12 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 
-import type { LogValues } from '../../../../data/imports/classify.ts'
 import { routes } from '../../../../routes.ts'
-import { StarRatingDisplay } from '../../../../ui/components/star-rating.tsx'
 import { Button, type ButtonVariant } from '../../../../ui/shared/form-controls.tsx'
 import { card } from '../../../../ui/shared/card.ts'
 
 // The pieces every review card is built from: its frame, the poster, how a
 // rating and a date read, and the row of answers under it.
-
-// The rating as it reads in a log line: a score, an explicit dislike, or
-// nothing at all — three different things, and "unrated" is not zero stars.
-export function Rated(handle: Handle<{ values: LogValues }>) {
-  return () => {
-    const { rating, disliked } = handle.props.values
-
-    if (disliked) return <span>Not for me</span>
-    if (rating == null) return <span mix={css({ color: 'var(--muted)' })}>unrated</span>
-    return <StarRatingDisplay value={rating} />
-  }
-}
 
 export function Card(handle: Handle<{ children?: RemixNode; attention?: boolean; id?: string }>) {
   return () => {

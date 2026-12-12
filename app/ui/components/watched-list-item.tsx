@@ -8,7 +8,7 @@ import { statusLabel } from '../../interactionStatus.ts'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { PlatformList } from './platform-list.tsx'
-import { DislikedDisplay, StarRatingDisplay } from './star-rating.tsx'
+import { Rated } from './star-rating.tsx'
 import { Link } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
@@ -76,14 +76,9 @@ export function WatchedListItem(handle: Handle<WatchedListItemProps>) {
             {/* Games only in practice — every other type carries no platforms,
                 and the list renders nothing for an empty one. */}
             <PlatformList platforms={platforms} />
-            {interaction.rating != null && (
+            {(interaction.rating != null || interaction.disliked) && (
               <p mix={css({ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0 0' })}>
-                <StarRatingDisplay value={interaction.rating} /> ({interaction.rating})
-              </p>
-            )}
-            {interaction.disliked && (
-              <p mix={css({ margin: '4px 0 0' })}>
-                <DislikedDisplay />
+                <Rated values={interaction} showValue />
               </p>
             )}
             {interaction.notes && (

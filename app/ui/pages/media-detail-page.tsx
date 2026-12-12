@@ -20,7 +20,7 @@ import { Field } from '../shared/field.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
 import { stripPublisherPromo } from '../../data/catalog/blurb.ts'
 import { catalogPageFor } from '../../data/catalog/links.ts'
-import { DislikedDisplay, StarRatingDisplay, StarRatingInput } from '../components/star-rating.tsx'
+import { Rated, StarRatingInput } from '../components/star-rating.tsx'
 import { backLinkFrom, withReturnTo } from '../back-link.ts'
 import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
@@ -175,14 +175,9 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                     <p mix={css({ margin: 0 })}>
                       <strong>{statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}</strong>
                     </p>
-                    {interaction.rating != null && (
+                    {(interaction.rating != null || interaction.disliked) && (
                       <p mix={css({ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 0' })}>
-                        <StarRatingDisplay value={interaction.rating} /> ({interaction.rating})
-                      </p>
-                    )}
-                    {interaction.disliked && (
-                      <p mix={css({ margin: '8px 0 0' })}>
-                        <DislikedDisplay />
+                        <Rated values={interaction} showValue />
                       </p>
                     )}
                     {interaction.notes && (

@@ -5,8 +5,9 @@ import type { CandidateLike } from '../../../../data/imports/classify.ts'
 import type { ReviewRow } from '../../../../data/imports/review.ts'
 import { rowAnchor } from './anchors.ts'
 import { catalogTitle } from './answer.tsx'
-import { Actions, Card, PickerButton, Rated, ResolveForm } from './card-parts.tsx'
+import { Actions, Card, PickerButton, ResolveForm } from './card-parts.tsx'
 import { formatDay } from '../../../../ui/components/dates.ts'
+import { Rated } from '../../../../ui/components/star-rating.tsx'
 import { Poster } from '../../../../ui/shared/poster.tsx'
 
 // A row matched with less than full confidence: a no-year row asks which of
