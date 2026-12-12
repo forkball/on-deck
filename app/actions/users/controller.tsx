@@ -1,6 +1,6 @@
 import { Database } from 'remix/data-table'
 import { Auth } from 'remix/middleware/auth'
-import { createController } from 'remix/router'
+import { createController, type ContextWithParams } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
 import type { Db } from '../../data/db.ts'
@@ -20,6 +20,7 @@ import { loadMediaSummaries } from '../../data/mediaSummary.ts'
 import { users, type User } from '../../data/schema.ts'
 import { checkTitleUnlocksQuietly, loadUnlockedTitleKeys } from '../../data/profileTitles/unlocks.ts'
 import { requireAuth } from '../../middleware/auth.ts'
+import type { AuthedControllerContext } from '../../middleware/context.ts'
 import { displayLabel, searchUsers } from '../../data/users.ts'
 import { routes } from '../../routes.ts'
 import { openingMediaType, openingTab, parseMediaOrder } from '../../mediaTypes.ts'
@@ -52,6 +53,44 @@ async function requireViewableProfile(db: Db, viewerId: number, userId: number):
     return new Response('This profile is private.', { status: 403 })
   }
   return user
+}
+
+type UserControllerContext = ContextWithParams<AuthedControllerContext, { userId: string }>
+
+// What the sub-pages open with: the `:userId` in the path names a profile the
+// viewer may look at, or the answer is already the 404 or 403. `render` is
+// handed the profile's owner, the viewer and the database.
+async function withViewableProfile(
+  context: UserControllerContext,
+  render: (page: { db: Db; viewer: User; target: User }) => Promise<Response>,
+): Promise<Response> {
+  const viewer = context.get(Auth).identity
+
+  const userId = parseIdParam(context.params.userId)
+  if (userId == null) return notFound()
+  const db = context.get(Database)
+  const target = await requireViewableProfile(db, viewer.id, userId)
+  if (target instanceof Response) return target
+
+  return render({ db, viewer, target })
+}
+
+// The following and followers pages differ only in which people they list and
+// the words around them.
+function followListAction(
+  list: (db: Db, userId: number) => ReturnType<typeof listFollowedUsers>,
+  words: (label: string) => { title: string; heading: string; emptyMessage: string },
+  href: (params: { userId: string }) => string,
+) {
+  return (context: UserControllerContext) =>
+    withViewableProfile(context, async ({ db, viewer, target }) =>
+      context.render(
+        await followListPage(db, viewer, await list(db, target.id), {
+          ...words(displayLabel(target)),
+          returnTo: href({ userId: String(target.id) }),
+        }),
+      ),
+    )
 }
 
 export default createController(routes.users, {
@@ -159,82 +198,55 @@ export default createController(routes.users, {
       )
     },
 
-    async watched(context) {
-      const auth = context.get(Auth)
+    watched: (context) =>
+      withViewableProfile(context, async ({ db, viewer, target }) => {
+        const page = Math.max(1, Number(context.url.searchParams.get('page')) || 1)
+        // The viewer's first tab when the URL names none, as on the profile.
+        const mediaType = openingMediaType(
+          context.url.searchParams.get('type'),
+          parseMediaOrder(viewer.media_order),
+        )
+        // Someone else's log, so no status filter and no declined items — what
+        // they turned down is a note to themselves, not something to browse.
+        const filter = { type: mediaType, statuses: CONSUMPTION_STATUSES }
+        const totalWatched = await countUserMediaLog(db, target.id, filter)
+        const mediaLog = await listUserMediaLog(db, target.id, {
+          ...filter,
+          limit: PAGE_SIZE,
+          offset: (page - 1) * PAGE_SIZE,
+        })
 
-      const userId = parseIdParam(context.params.userId)
-      if (userId == null) return notFound()
-      const db = context.get(Database)
-      const target = await requireViewableProfile(db, auth.identity.id, userId)
-      if (target instanceof Response) return target
+        return context.render(
+          <UserWatchedPage
+            user={target}
+            mediaLog={mediaLog}
+            mediaType={mediaType}
+            page={page}
+            totalPages={Math.max(1, Math.ceil(totalWatched / PAGE_SIZE))}
+            displayName={displayLabel(viewer)}
+          />,
+        )
+      }),
 
-      const page = Math.max(1, Number(context.url.searchParams.get('page')) || 1)
-      // The viewer's first tab when the URL names none, as on the profile.
-      const mediaType = openingMediaType(
-        context.url.searchParams.get('type'),
-        parseMediaOrder(auth.identity.media_order),
-      )
-      // Someone else's log, so no status filter and no declined items — what
-      // they turned down is a note to themselves, not something to browse.
-      const filter = { type: mediaType, statuses: CONSUMPTION_STATUSES }
-      const totalWatched = await countUserMediaLog(db, userId, filter)
-      const mediaLog = await listUserMediaLog(db, userId, {
-        ...filter,
-        limit: PAGE_SIZE,
-        offset: (page - 1) * PAGE_SIZE,
-      })
+    following: followListAction(
+      listFollowedUsers,
+      (label) => ({
+        title: `${label}'s following`,
+        heading: `Who ${label} follows`,
+        emptyMessage: `${label} isn't following anyone yet.`,
+      }),
+      routes.users.following.href,
+    ),
 
-      return context.render(
-        <UserWatchedPage
-          user={target}
-          mediaLog={mediaLog}
-          mediaType={mediaType}
-          page={page}
-          totalPages={Math.max(1, Math.ceil(totalWatched / PAGE_SIZE))}
-          displayName={displayLabel(auth.identity)}
-        />,
-      )
-    },
-
-    async following(context) {
-      const auth = context.get(Auth)
-
-      const userId = parseIdParam(context.params.userId)
-      if (userId == null) return notFound()
-      const db = context.get(Database)
-      const target = await requireViewableProfile(db, auth.identity.id, userId)
-      if (target instanceof Response) return target
-
-      const label = displayLabel(target)
-      return context.render(
-        await followListPage(db, auth.identity, await listFollowedUsers(db, userId), {
-          title: `${label}'s following`,
-          heading: `Who ${label} follows`,
-          emptyMessage: `${label} isn't following anyone yet.`,
-          returnTo: routes.users.following.href({ userId: String(userId) }),
-        }),
-      )
-    },
-
-    async followers(context) {
-      const auth = context.get(Auth)
-
-      const userId = parseIdParam(context.params.userId)
-      if (userId == null) return notFound()
-      const db = context.get(Database)
-      const target = await requireViewableProfile(db, auth.identity.id, userId)
-      if (target instanceof Response) return target
-
-      const label = displayLabel(target)
-      return context.render(
-        await followListPage(db, auth.identity, await listFollowers(db, userId), {
-          title: `${label}'s followers`,
-          heading: `${label}'s followers`,
-          emptyMessage: `No one follows ${label} yet.`,
-          returnTo: routes.users.followers.href({ userId: String(userId) }),
-        }),
-      )
-    },
+    followers: followListAction(
+      listFollowers,
+      (label) => ({
+        title: `${label}'s followers`,
+        heading: `${label}'s followers`,
+        emptyMessage: `No one follows ${label} yet.`,
+      }),
+      routes.users.followers.href,
+    ),
 
     async follow(context) {
       const auth = context.get(Auth)
