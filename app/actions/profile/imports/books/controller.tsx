@@ -7,7 +7,7 @@ import { routes } from '../../../../routes.ts'
 import { createFileImportActions } from '../file-import-actions.tsx'
 import { GoodreadsImportPage } from './page.tsx'
 
-// The upload flow itself is createFileImportActions — see import-movies for the
+// The upload flow itself is createFileImportActions — see ../letterboxd-upload for the
 // other one. Only the parser, the page and the wording are per source.
 export default createController(routes.profile.importBooks, {
   middleware: [requireAuth<User>()],

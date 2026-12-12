@@ -7,7 +7,7 @@ import { routes } from '../../../../routes.ts'
 import { createFileImportActions } from '../file-import-actions.tsx'
 import { LetterboxdImportPage } from './page.tsx'
 
-// The upload flow itself is createFileImportActions — see import-books for the
+// The upload flow itself is createFileImportActions — see ../books for the
 // other one. Only the parser, the page and the wording are per source.
 //
 // The feed connection used to live on this page too, on the reasoning that the
