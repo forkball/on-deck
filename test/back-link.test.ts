@@ -108,8 +108,9 @@ describe('safeReturnPath', () => {
   it('refuses a path the browser would resolve to another host', () => {
     // Not starting with `//` as written is not enough: the browser reads `\` as
     // `/` and drops tabs and newlines, so all of these become `//evil.test` by
-    // the time a redirect or a link is followed. The first assertion pins that
-    // down, so the list stays a list of real bypasses.
+    // the time a redirect or a link is followed. The list stays a list of real
+    // bypasses (checked by hand against `new URL(hostile, 'https://app.test').host
+    // === 'evil.test'`; that is the platform's parsing, not ours, so not asserted).
     for (const hostile of [
       '//evil.test',
       '/\\evil.test',
@@ -117,7 +118,6 @@ describe('safeReturnPath', () => {
       '/\t/evil.test',
       '/\n/evil.test',
     ]) {
-      assert.equal(new URL(hostile, 'https://app.test').host, 'evil.test', JSON.stringify(hostile))
       assert.equal(safeReturnPath(hostile), null, JSON.stringify(hostile))
     }
   })

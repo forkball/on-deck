@@ -104,11 +104,15 @@ describe('selectUnmatchedPicks', () => {
 })
 
 describe('parseUnmatchedPicks', () => {
-  it('reads back what was stored', () => {
-    const stored = [
+  it('keeps the fields it knows and drops the ones it does not', () => {
+    const raw = JSON.stringify([
+      { title: 'Engine Summer', year: 1979, creator: 'John Crowley', reason: 'Quiet and strange.', extra: 1 },
+      { title: 'Bare' },
+    ])
+    assert.deepEqual(parseUnmatchedPicks(raw), [
       { title: 'Engine Summer', year: 1979, creator: 'John Crowley', reason: 'Quiet and strange.' },
-    ]
-    assert.deepEqual(parseUnmatchedPicks(JSON.stringify(stored)), stored)
+      { title: 'Bare', year: null, creator: undefined, reason: '' },
+    ])
   })
 
   it('reads a malformed or missing column as empty', () => {
