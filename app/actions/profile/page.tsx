@@ -42,8 +42,6 @@ export interface ProfilePageProps {
   title: string | null
   // Set when a title was just chosen from the Titles tab.
   titleSaved?: boolean
-  // Adds the way into /admin. Shown to nobody else: the area answers them 404.
-  isAdmin: boolean
 }
 
 // The frame the profile's tabs render in, bar and all. Asked for by name, the
@@ -349,7 +347,6 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
       displayName,
       title,
       titleSaved,
-      isAdmin,
     } = handle.props
 
     return (
@@ -370,19 +367,14 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
           <Link href={routes.profile.following.href()}>{followingCount} following</Link> ·{' '}
           <Link href={routes.profile.followers.href()}>
             {followersCount} follower{followersCount === 1 ? '' : 's'}
-          </Link>
-          {isAdmin && (
-            <>
-              {' '}
-              · <Link href={routes.admin.index.href()}>Admin</Link>
-            </>
-          )}
+          </Link>{' '}
+          · <Link href={routes.profile.edit.index.href()}>Settings</Link>
         </p>
 
         <WaitingImports imports={waitingImports} />
 
         {/* Rendered the way other people see it on users/show-page —
-              editing it lives under Settings in the nav. */}
+              editing it lives under Settings. */}
         {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
 
         <Frame

@@ -35,7 +35,7 @@ export type ButtonVariant =
   // country picker, search suggestions. Borderless, left-aligned, tinted on hover.
   | 'menu-choice'
   // A button in a menu of links, drawn as one of them: the profile menu's Log out,
-  // which has to POST but sits under Media, People, Settings. The links take the
+  // which has to POST but sits under the menu's links. The links take the
   // same `menu-link` class, so all of them share one look.
   | 'menu-link'
   // No frame, padding or background: a button whose look is its content — the

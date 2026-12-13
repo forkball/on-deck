@@ -1,7 +1,10 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
+import { getContext } from 'remix/middleware/async-context'
+
 import { NotificationBell } from '../../browser/notification-bell.tsx'
+import { signedInUser } from '../../middleware/auth.ts'
 import { ProfileMenu } from '../../browser/profile-menu.tsx'
 import { routes } from '../../routes.ts'
 import { Link } from '../shared/form-controls.tsx'
@@ -58,10 +61,9 @@ export function Nav(handle: Handle<{ authed: boolean; displayName?: string }>) {
                     label: 'Recommendations',
                   },
                   { href: routes.profile.index.href(), label: 'Profile' },
-                  // Its own entry rather than something to find behind the
-                  // profile: it holds the connected accounts, and this is the
-                  // only link to it.
-                  { href: routes.profile.edit.index.href(), label: 'Settings' },
+                  ...(signedInUser(getContext())?.is_admin
+                    ? [{ href: routes.admin.index.href(), label: 'Admin' }]
+                    : []),
                 ]}
                 logoutHref={routes.auth.logout.href()}
               />
