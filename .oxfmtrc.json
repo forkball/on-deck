@@ -4,5 +4,16 @@
   "printWidth": 110,
   "tabWidth": 2,
   "trailingComma": "all",
-  "ignorePatterns": ["**/*.md", "public/vendor/**", "package.json", "package-lock.json", "fly.toml"]
+  // Each entry is here because oxfmt does something wrong to that file.
+  "ignorePatterns": [
+    // Rewrites fenced code blocks, including in the .agents/ Remix references this repo only vendors.
+    "**/*.md",
+    // Third-party CSS and SVG, kept as shipped.
+    "public/vendor/**",
+    // Reorders top-level keys; npm owns these.
+    "package.json",
+    "package-lock.json",
+    // Strips the indentation `fly launch` writes.
+    "fly.toml"
+  ]
 }

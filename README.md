@@ -19,14 +19,19 @@ Metadata comes from TMDB (movies, TV), Google Books with an Open Library
 fallback (books), and IGDB (games); recommendations and taste-profile summaries
 come from the Anthropic API.
 
+This README points at the files that hold each fact rather than repeating
+them, so it has nothing to fall behind. `test/readme.test.ts` checks that every
+script, path and CI job it does name still exists.
+
 ## Requirements
 
-Node >= 24.3.0, and Docker for the local Postgres in `docker-compose.yml`.
+Node at the version in `package.json`'s `engines`, and Docker for the local
+Postgres in `docker-compose.yml`.
 
 ## Setup
 
 ```sh
-npm i
+npm i                   # also installs the pre-commit hook
 cp .env.example .env    # then fill it in — see below
 npm run db:up           # starts Postgres in Docker
 npm run db:migrate      # applies pending migrations
@@ -34,57 +39,43 @@ npm run dev
 ```
 
 `.env.example` is the record of which variables the app needs, with a comment
-on each explaining what it is and where to get it. `DATABASE_URL` and
-`SESSION_SECRET` are needed to boot; the provider keys are needed per feature —
-without `TMDB_API_KEY` you can't search movies or TV, without
-`ANTHROPIC_API_KEY` you can't generate recommendations, and so on.
+on each saying what it is, where to get it, and what stops working without it.
 
-Point `DATABASE_URL` at the local container, not the hosted database: every
+Point `DATABASE_URL` at the local container, never the hosted database: every
 process runs a worker that claims recommendation jobs from the queue, so a
 local server pointed at production will execute real users' jobs.
 
-## Commands
+## Before you push
+
+CI (`.github/workflows/ci.yml`) runs a job called `verify`, and `main` only
+accepts a pull request once it passes. The steps in that job are the definition
+of done; run them locally first:
 
 ```sh
-npm run dev             # watch mode
-npm start               # serve (does not migrate — see Deployment)
-npm test
-npm run typecheck       # tsc, then the browser-bundle check
-npm run format          # oxfmt, writes in place
-npm run format:check    # oxfmt, reports instead of writing
-npm run db:up           # start local Postgres
-npm run db:down
-npm run db:migrate
-npm run db:migrate:down
-npm run prod:query      # read-only SELECT against production
+npm run format
+npm run lint
+npm run typecheck
+npm test                # with the database up, or the database tests skip
 ```
 
-`npm test` runs the suite under `test/`. Database-backed tests skip themselves
-unless `DATABASE_URL` is set, so the suite is runnable with no Postgres — it
-just covers less: 254 tests rather than 322. Run `npm run db:up && npm run
-db:migrate` first to include them. CI always does.
+- The pre-commit hook (`simple-git-hooks` and `lint-staged`, configured in
+  `package.json`) lints and formats staged files. Typecheck and tests are left to
+  you and CI.
+- Database-backed tests skip themselves unless `DATABASE_URL` is set, so the
+  suite runs with no Postgres but covers less. CI always runs them.
+- `npm run typecheck` is `tsc`, then `scripts/check-browser-bundle.ts` (no client
+  entry may import server code), then `knip` (no unused exports or files).
+- Every other script is in `package.json`, which is the list.
 
-`npm run typecheck` is two checks: `tsc`, then `scripts/check-browser-bundle.ts`,
-which compiles every client entry through the real asset server and fails if one
-has picked up an import that can't reach the browser.
+## Style and lint
 
-## Formatting
+- `.oxfmtrc.json` configures `oxfmt` and says why each file it skips is skipped.
+- `.oxlintrc.json` configures `oxlint`, run with type information. Rules that
+  are off say why beside them; a rule turned off for one line says why on that
+  line.
 
-`oxfmt` owns code style — `npm run format` writes, `format:check` reports, and
-`.oxfmtrc.json` is the whole configuration. CI runs `format:check`, so a branch
-that skipped `npm run format` fails before it can merge.
-
-`ignorePatterns` is the part that isn't self-explanatory. Each entry is there
-because oxfmt does something wrong to that file:
-
-- `**/*.md` — rewrites fenced code blocks, including in the `.agents/` Remix
-  references this repo only vendors
-- `public/vendor/**` — third-party CSS and SVG, kept as shipped
-- `package.json`, `package-lock.json` — reorders top-level keys; npm owns these
-- `fly.toml` — strips the indentation `fly launch` writes
-
-`.git-blame-ignore-revs` lists the commit that reformatted the tree, so those
-94 files don't answer for lines it only rewrapped:
+`.git-blame-ignore-revs` lists the commit that reformatted the tree, so blame
+skips lines it only rewrapped:
 
 ```sh
 git config blame.ignoreRevsFile .git-blame-ignore-revs
@@ -99,65 +90,56 @@ boundaries sit where they do. In brief:
 - `app/actions/` holds controllers and the pages they own
 - `app/mediaTypes.ts` is the media-type registry: the per-type nouns, copy,
   status verbs and href builders that keep the four types consistent
-- `app/data/` holds persistence and the services on it — `catalog/` for the
-  metadata providers, `imports/` for the staged importers, `recommendations/`
-  for the generation pipeline
+- `app/data/` holds persistence and the services on it — `app/data/catalog/` for
+  the metadata providers, `app/data/imports/` for the staged importers,
+  `app/data/recommendations/` for the generation pipeline
 - `app/browser/` is code that reaches the browser; `app/ui/` is server-rendered
-  UI. The split is enforced by the bundle check above, not by convention
+  UI. The split is enforced by the bundle check, not by convention
 - `db/` holds migrations, `public/` static files served from the app root
 
 ## Deployment (Fly.io)
 
 The app is a plain long-running Node server (`server.ts`) with no build
 step — it runs TypeScript directly at runtime via `remix/node-tsx` — so the
-`Dockerfile` just installs production dependencies and runs `npm start`.
+`Dockerfile` just installs production dependencies and starts it.
+
+Pushing to `main` deploys: the `deploy` job in `.github/workflows/ci.yml` runs
+once `verify` passes. Don't deploy by hand with `fly deploy` — that ships
+without any of the checks.
 
 Migrations are a deploy step, not a boot step: `release_command` in `fly.toml`
-runs `npm run db:migrate` once per deploy. Booting deliberately doesn't migrate
-— the app runs on more than one machine, so migrating from there meant every
-machine racing to apply the same migration on every boot.
+runs once per deploy. Booting deliberately doesn't migrate — the app runs on
+more than one machine, so migrating from there meant every machine racing to
+apply the same migration on every boot.
 
-Pushing to `main` deploys: `.github/workflows/ci.yml` runs `flyctl deploy`
-once its `verify` job passes. The two share a file because `needs:` cannot
-reach across workflows — a deploy that did not wait for its own checks would
-not be a gate.
+The `main` ruleset requires the `verify` check by name. Renaming that job
+without editing the rule leaves every pull request waiting on a check that
+never reports, so change both together.
 
-`verify` is also the name to require in branch protection. The rule matches on
-that string, so renaming this job without editing the rule leaves every pull
-request blocked on a check that no longer reports — change both together.
-
-First-time setup:
+### First-time setup
 
 ```sh
 fly auth login
 fly launch --no-deploy   # rename the app in fly.toml first if "on-deck" is taken
-# DATABASE_URL is the same Postgres (Supabase) instance used locally.
-fly secrets set \
-  SESSION_SECRET=... \
-  DATABASE_URL=... \
-  TMDB_API_KEY=... \
-  ANTHROPIC_API_KEY=... \
-  GOOGLE_BOOKS_API_KEY=... \
-  STEAM_API_KEY=... \
-  TWITCH_CLIENT_ID=... \
-  TWITCH_CLIENT_SECRET=...
-fly deploy
+fly secrets set NAME=value ...
 ```
 
-Subsequent deploys are just `fly deploy`. The database is external
-(Supabase) and isn't managed by Fly — nothing to provision there.
+The secrets are the variables in `.env.example`. Production's `DATABASE_URL` is
+the hosted database — the one `.env.example` keeps locally under
+`PRODUCTION_DATABASE_URL` — and `CANONICAL_HOST` waits for the custom domain
+below. After that, deploys come from CI.
 
 ### Custom domain
 
-The app is served at `whatsondeck.net`. Nothing in the code names its own
-host, so the domain is Fly and DNS configuration plus one secret:
+The domain is Fly and DNS configuration plus one secret; nothing in the code
+names its own host:
 
 ```sh
-fly certs add whatsondeck.net
-fly certs add www.whatsondeck.net
+fly certs add <domain>
+fly certs add www.<domain>
 fly ips list             # A/AAAA for the apex; www is a CNAME to <app>.fly.dev
-fly certs show whatsondeck.net   # wait for "Issued"
-fly secrets set CANONICAL_HOST=whatsondeck.net
+fly certs show <domain>  # wait for "Issued"
+fly secrets set CANONICAL_HOST=<domain>
 ```
 
 `CANONICAL_HOST` turns on `app/middleware/canonicalHost.ts`, which 308s
