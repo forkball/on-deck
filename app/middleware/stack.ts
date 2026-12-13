@@ -7,6 +7,7 @@ import { staticFiles } from 'remix/middleware/static'
 import { formData } from 'remix/middleware/form-data'
 import { methodOverride } from 'remix/middleware/method-override'
 import { session } from 'remix/middleware/session'
+import { asyncContext } from 'remix/middleware/async-context'
 
 import { assetServer } from '../assets.ts'
 import { loadDatabase } from '../data/db.ts'
@@ -55,6 +56,9 @@ export const appMiddleware = createMiddleware(
   session(sessionCookie, sessionStorage),
   loadDatabase(),
   loadAuth(),
+  // So the nav can ask who is signed in (an admin gets the Admin link) without
+  // every page threading it through as a prop.
+  asyncContext(),
 )
 
 function isHtml(response: Response): boolean {

@@ -54,9 +54,14 @@ describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
     assert.equal(await isAdmin(member), false)
   })
 
-  it('links to the area from an admin’s own profile, and only theirs', async () => {
-    assert.match((await get('/profile', adminCookie)).body, /href="\/admin"/)
-    assert.doesNotMatch((await get('/profile', memberCookie)).body, /href="\/admin"/)
+  it('links to the area from the nav for an admin, and only for them', async () => {
+    assert.match((await get('/notifications', adminCookie)).body, /href="\/admin"/)
+    assert.doesNotMatch((await get('/notifications', memberCookie)).body, /href="\/admin"/)
+  })
+
+  it('links to settings from the profile rather than the nav', async () => {
+    assert.match((await get('/profile', memberCookie)).body, /href="\/profile\/edit"/)
+    assert.doesNotMatch((await get('/notifications', memberCookie)).body, /href="\/profile\/edit"/)
   })
 
   it('opens on every admin page', async () => {
