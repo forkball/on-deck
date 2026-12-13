@@ -1,4 +1,4 @@
-import { clientEntry, css, on } from 'remix/component'
+import { clientEntry, css, on, ref } from 'remix/component'
 
 import { Field } from '../ui/shared/field.tsx'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
@@ -79,6 +79,20 @@ const PLAYER_TYPE_LABELS: Record<string, string> = {
 }
 const MULTIPLAYER_TYPE_LABELS: Record<string, string> = { coop: 'Co-op', versus: 'Versus' }
 const SERIES_TYPE_LABELS: Record<string, string> = { series: 'Part of a series', standalone: 'Standalone' }
+
+// Remix (3.4.0) replays a checkbox, radio or text field the browser changed
+// before hydration — a click while the bundle loads, or what it restores on
+// reload or Back — as `change`, but not a select. Without this, the decade,
+// player type and history this form mirrors start from their defaults while
+// the page shows another choice, and the fields that depend on them stay
+// hidden. Delete once Remix replays selects too.
+function replaySelectsChangedBeforeHydration(form: HTMLFormElement) {
+  for (const select of form.querySelectorAll('select')) {
+    if ([...select.options].some((option) => option.selected !== option.defaultSelected)) {
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  }
+}
 
 // The shortlist's caption, which otherwise promises a rule the group just
 // changed. Alone, the default reads the same: one person is "most of you".
@@ -205,6 +219,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               width: '100%',
               ...card({ padding: 'roomy' }),
             }),
+            ref(replaySelectsChangedBeforeHydration),
             on('submit', () => {
               submitting = true
               void handle.update()
