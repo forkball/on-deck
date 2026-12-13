@@ -179,7 +179,7 @@ export function startGenerationWorker(): GenerationWorker {
     if (stopped) return
 
     try {
-      await requeueStaleJobs(db)
+      await requeueStaleJobs()
       const jobs = await claimJobs(db, slots - running)
       for (const job of jobs) void run(job)
     } catch {}

@@ -18,7 +18,7 @@ import { clientEntry, ref } from 'remix/component'
 // re-selecting it, and clearing `checked` leaves the group with nothing
 // selected. The field then submits nothing at all, which the log action reads
 // as the empty string, which is unrated.
-export const StarRatingClearer = clientEntry(import.meta.url, function StarRatingClearer(handle) {
+export const StarRatingClearer = clientEntry(import.meta.url, function StarRatingClearer() {
   return () => (
     <span
       hidden

@@ -8,7 +8,7 @@ import { clientEntry, ref } from 'remix/component'
 //
 // A leaf sentinel like StarRatingClearer: the strip is server-rendered, so this
 // sits inside the group and reaches up to it rather than wrapping it.
-export const TabGroupKeys = clientEntry(import.meta.url, function TabGroupKeys(handle) {
+export const TabGroupKeys = clientEntry(import.meta.url, function TabGroupKeys() {
   return () => (
     <span
       hidden

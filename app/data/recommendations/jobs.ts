@@ -285,7 +285,7 @@ export const MAX_ATTEMPTS = 3
 // coalesce(claimed_at, 0). During a rolling deploy that would let a new-release
 // machine seize a row written by the previous release and run it with nothing to
 // run. Unrecognised rows are left to the TTL sweep.
-export async function requeueStaleJobs(db: Db): Promise<number> {
+export async function requeueStaleJobs(): Promise<number> {
   const { rowCount } = await pool.query(
     `update recommendation_jobs
         set status = case when attempts >= $2 then 'failed' else 'queued' end,

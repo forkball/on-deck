@@ -5,7 +5,7 @@ import { clientEntry, ref } from 'remix/component'
 // client-only bundle can't import or re-render, so this can't take them as
 // props the way ProfileMenu takes its menu links. Instead it reaches up to
 // the <details> that already exists in the server-rendered HTML.
-export const FloatingDropdownCloser = clientEntry(import.meta.url, function FloatingDropdownCloser(handle) {
+export const FloatingDropdownCloser = clientEntry(import.meta.url, function FloatingDropdownCloser() {
   return () => (
     <span
       hidden
