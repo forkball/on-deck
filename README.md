@@ -19,10 +19,6 @@ Metadata comes from TMDB (movies, TV), Google Books with an Open Library
 fallback (books), and IGDB (games); recommendations and taste-profile summaries
 come from the Anthropic API.
 
-This README points at the files that hold each fact rather than repeating
-them, so it has nothing to fall behind. `test/docs.test.ts` checks that every
-script, path and CI job it does name still exists.
-
 ## Requirements
 
 Node at the version in `package.json`'s `engines`, and Docker for the local

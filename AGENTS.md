@@ -27,8 +27,28 @@ Lint findings are fixed, not silenced. `.oxlintrc.json` turns off only rules
 that misread this codebase, each with its reason beside it; a disable for one
 line (`// oxlint-disable-next-line <rule> -- <reason>`) says why on that line.
 
-`test/docs.test.ts` checks that every script and path this file and `README.md`
-name still exists. Renaming one means updating the docs in the same change.
+## Writing Docs
+
+`README.md` is for a person setting the project up; this file is for whoever
+changes it. Both go stale the same way — by holding a copy of something that
+lives somewhere else — so:
+
+- Point at the file that holds a fact; don't repeat it. Scripts are in
+  `package.json`, variables and secrets in `.env.example`, what CI runs in
+  `.github/workflows/ci.yml`, formatter and lint settings in their config files.
+  A list copied out of one of those is wrong the first time someone edits the
+  original.
+- No numbers that change on their own: test counts, file counts, versions,
+  dates, "the three providers". Say what the thing is, not how many there are.
+- A reason goes beside what it explains: why a lint rule is off in
+  `.oxlintrc.json`, why a file is ignored in `.oxfmtrc.json`, why code is shaped
+  the way it is in a comment on it. The docs say where to look, not the reason
+  again.
+- Docs say what the code can't: why a boundary sits where it does, what is
+  dangerous, what was tried and dropped. What the code already shows — the
+  arguments a function takes, the fields a table has — they leave to the code.
+- Renaming or moving something a doc names means updating the doc in the same
+  change. Search both files for the old name before finishing.
 
 ## Building Features
 
