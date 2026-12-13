@@ -43,25 +43,19 @@ local server pointed at production will execute real users' jobs.
 
 ## Before you push
 
-CI (`.github/workflows/ci.yml`) runs a job called `verify`, and `main` only
-accepts a pull request once it passes. The steps in that job are the definition
-of done; run them locally first:
-
 ```sh
-npm run format
-npm run lint
-npm run typecheck
-npm test                # with the database up, or the database tests skip
+npm run check           # what CI runs; with the database up, or its tests skip
+npm run format          # fixes what check's format step finds
 ```
 
-- The pre-commit hook (`simple-git-hooks` and `lint-staged`, configured in
-  `package.json`) lints and formats staged files. Typecheck and tests are left to
-  you and CI.
-- Database-backed tests skip themselves unless `DATABASE_URL` is set, so the
-  suite runs with no Postgres but covers less. CI always runs them.
-- `npm run typecheck` is `tsc`, then `scripts/check-browser-bundle.ts` (no client
-  entry may import server code), then `knip` (no unused exports or files).
-- Every other script is in `package.json`, which is the list.
+`main` accepts a pull request only once CI's `verify` job
+(`.github/workflows/ci.yml`) passes, and `npm run check` is that job minus the
+release step — its definition in `package.json` is the list of what runs. The
+pre-commit hook (`simple-git-hooks` and `lint-staged`, also configured in
+`package.json`) lints and formats staged files; the rest is left to `check` and
+CI. Database-backed tests skip themselves unless `DATABASE_URL` is set, so the
+suite runs with no Postgres but covers less; CI always runs them. `AGENTS.md`
+says what each check catches.
 
 ## Style and lint
 

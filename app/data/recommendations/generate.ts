@@ -1,6 +1,7 @@
 import { inList } from 'remix/data-table'
 
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
+import { joinWithAnd } from '../../ui/shared/join-with-and.ts'
 import { platformFamilies } from '../catalog/igdb.ts'
 import { upsertCatalogItem, type CatalogSearchResult } from '../catalog/provider.ts'
 import type { Db } from '../db.ts'
@@ -78,14 +79,6 @@ export function nothingLeftMessage(filters: RecommendationFilters, mediaType: Me
     `No ${noun} made it through the ${joinWithAnd(set)} ${set.length === 1 ? 'filter' : 'filters'}. ` +
     `Try widening ${set.length === 1 ? 'it' : 'them'} and generating again.`
   )
-}
-
-// "genre", "genre and decade", "genre, decade and length" — no serial comma, as the
-// rest of the copy is written.
-export function joinWithAnd(items: string[]): string {
-  return items.length <= 1
-    ? items.join('')
-    : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
 // Exported so the page can say how many a run comes back with rather than

@@ -70,8 +70,7 @@ export function AdminCreditsPage(handle: Handle<AdminCreditsPageProps>) {
         back={{ href: routes.admin.index.href(), label: '← Admin' }}
       >
         <p mix={css({ margin: '0 0 8px', color: 'var(--soft)' })}>
-          Across all {tallies.members} members. Percentages are of every member, so they only mean much once
-          the backfill has run.
+          Across all {tallies.members} members. Percentages are of every member.
         </p>
         <CreditTable part="adjective" tallies={tallies} />
         <CreditTable part="noun" tallies={tallies} />

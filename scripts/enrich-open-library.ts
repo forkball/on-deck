@@ -13,10 +13,10 @@
 // (recommendations/matching.ts). Without one a row is excluded from both, so 170 rows
 // were sitting in people's shelves unable to take part in anything.
 //
-// Deliberately separate from backfill-google-books.ts, which moves rows to a different
-// provider and spends a quota doing it. This asks Open Library about rows that are
-// already Open Library's, so it costs nothing anyone else is competing for and is
-// worth running whatever happens to those rows later.
+// Not one-off: book search still falls back to Open Library when Google Books
+// answers nothing or is over quota (googleBooks.ts), so new rows without a
+// description keep arriving. Asking Open Library costs nothing anyone else is
+// competing for.
 //
 // Dry run by default. --apply writes, --limit=N caps the rows, --production reads
 // PRODUCTION_DATABASE_URL rather than DATABASE_URL.

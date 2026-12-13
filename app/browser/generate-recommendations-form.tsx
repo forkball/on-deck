@@ -3,7 +3,13 @@ import { clientEntry, css, on } from 'remix/component'
 import { Field } from '../ui/shared/field.tsx'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
 import { SEEN_BY_OPTIONS, type SeenBy } from '../ui/shared/seen-by.ts'
-import { FriendPicker, type FriendOption } from './friend-picker.tsx'
+import {
+  FriendPicker,
+  membersInRun,
+  newFriendSelection,
+  nothingToDrawFrom,
+  type FriendOption,
+} from './friend-picker.tsx'
 import {
   Button,
   CheckboxOption,
@@ -23,6 +29,8 @@ export type GenerateRecommendationsFormProps = {
   mediaTypeLabel: string
   // Singular noun for one of them — "movie", "TV show", "book", "game".
   itemNoun: string
+  // "movies", "TV shows", "books", "games".
+  pluralNoun: string
   sources: { value: string; label: string }[]
   genres: string[]
   lengthOptions: { value: string; label: string }[]
@@ -89,11 +97,8 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
   function GenerateRecommendationsForm(handle) {
     let submitting = false
     let runKind: 'shortlist' | 'lucky' = handle.props.startLucky ? 'lucky' : 'shortlist'
-    let mode: 'self' | 'group' = 'self'
     let seenBy: SeenBy = 'no_one'
-    let search = ''
-    let page = 1
-    const selectedFriends = new Set<number>()
+    const selection = newFriendSelection()
     let playerType = ''
     let decade = ''
     // Tracked rather than left to native <details>: any re-render would
@@ -108,6 +113,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         mediaType,
         mediaTypeLabel,
         itemNoun,
+        pluralNoun,
         sources,
         genres,
         lengthOptions,
@@ -129,15 +135,12 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
       const hasSource = selectedSources.size > 0
       const sourcesAreDefault = selectedSources.size === 1 && selectedSources.has(mediaType)
 
-      const membersInRun = [
-        { label: 'You', loggedTypes: viewerLoggedTypes },
-        ...(mode === 'group' ? friends.filter((friend) => selectedFriends.has(friend.id)) : []),
-      ]
+      const members = membersInRun(selection, friends, viewerLoggedTypes)
       // Who is actually in it, not which radio is set. "With friends" with nobody
       // ticked isn't a group run yet, and can't be submitted.
-      const isGroupRun = membersInRun.length > 1
+      const isGroupRun = members.length > 1
       const sourceLabel = (value: string) => sources.find((source) => source.value === value)?.label ?? value
-      const blockedBy = membersInRun
+      const blockedBy = members
         .map((member) => ({
           label: member.label,
           missing: [...selectedSources].filter((source) => !member.loggedTypes.includes(source)),
@@ -148,10 +151,10 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
       // every lever under Settings, so it needs its own answer to "could this
       // go anywhere".
       const isLucky = runKind === 'lucky'
-      const luckyBlockedBy = membersInRun.filter((member) => !member.loggedTypes.includes(mediaType))
+      const luckyBlockedBy = members.filter((member) => !member.loggedTypes.includes(mediaType))
       // Either kind of run: both read the same picker. The button just stays
       // disabled — nothing ticked is a step not taken yet, not a mistake.
-      const noFriendsPicked = mode === 'group' && !isGroupRun
+      const noFriendsPicked = selection.mode === 'group' && !isGroupRun
       const disabled =
         submitting ||
         noFriendsPicked ||
@@ -259,28 +262,8 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
 
           <FriendPicker
             friends={friends}
-            mode={mode}
-            onModeChange={(next) => {
-              mode = next
-              void handle.update()
-            }}
-            selectedFriendIds={selectedFriends}
-            onToggleFriend={(id, checked) => {
-              if (checked) selectedFriends.add(id)
-              else selectedFriends.delete(id)
-              void handle.update()
-            }}
-            search={search}
-            onSearchChange={(value) => {
-              search = value
-              page = 1
-              void handle.update()
-            }}
-            page={page}
-            onPageChange={(next) => {
-              page = next
-              void handle.update()
-            }}
+            selection={selection}
+            onChange={() => void handle.update()}
             findPeopleHref={findPeopleHref}
           />
 
@@ -474,9 +457,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
           {isLucky
             ? luckyBlockedBy.length > 0 && (
                 <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
-                  {luckyBlockedBy.map((member) => member.label).join(', ')}{' '}
-                  {luckyBlockedBy.length === 1 && luckyBlockedBy[0].label === 'You' ? 'have' : 'has'} nothing{' '}
-                  {mediaTypeLabel} logged to draw from.
+                  {nothingToDrawFrom(luckyBlockedBy, pluralNoun)}
                 </p>
               )
             : (!hasSource || blockedBy.length > 0) && (

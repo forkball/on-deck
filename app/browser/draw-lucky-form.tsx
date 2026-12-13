@@ -1,6 +1,12 @@
 import { clientEntry, css, on } from 'remix/component'
 
-import { FriendPicker, type FriendOption } from './friend-picker.tsx'
+import {
+  FriendPicker,
+  membersInRun,
+  newFriendSelection,
+  nothingToDrawFrom,
+  type FriendOption,
+} from './friend-picker.tsx'
 import { Button } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
 
@@ -13,8 +19,8 @@ export type DrawLuckyFormProps = {
   friends: FriendOption[]
   viewerLoggedTypes: string[]
   mediaType: string
-  // Singular noun for one of them — "movie", "TV show", "book", "game".
-  itemNoun: string
+  // "movies", "TV shows", "books", "games".
+  pluralNoun: string
   drawHref: string
   findPeopleHref: string
 }
@@ -24,20 +30,14 @@ export type DrawLuckyFormProps = {
 // to skip past.
 export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, function DrawLuckyForm(handle) {
   let submitting = false
-  let mode: 'self' | 'group' = 'self'
-  let search = ''
-  let page = 1
-  const selectedFriends = new Set<number>()
+  const selection = newFriendSelection()
 
   return () => {
-    const { friends, viewerLoggedTypes, mediaType, itemNoun, drawHref, findPeopleHref } = handle.props
+    const { friends, viewerLoggedTypes, mediaType, pluralNoun, drawHref, findPeopleHref } = handle.props
 
-    const membersInRun = [
-      { label: 'You', loggedTypes: viewerLoggedTypes },
-      ...(mode === 'group' ? friends.filter((friend) => selectedFriends.has(friend.id)) : []),
-    ]
-    const blockedBy = membersInRun.filter((member) => !member.loggedTypes.includes(mediaType))
-    const noFriendsPicked = mode === 'group' && membersInRun.length === 1
+    const members = membersInRun(selection, friends, viewerLoggedTypes)
+    const blockedBy = members.filter((member) => !member.loggedTypes.includes(mediaType))
+    const noFriendsPicked = selection.mode === 'group' && members.length === 1
     const disabled = submitting || noFriendsPicked || blockedBy.length > 0
 
     return (
@@ -60,28 +60,8 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
       >
         <FriendPicker
           friends={friends}
-          mode={mode}
-          onModeChange={(next) => {
-            mode = next
-            void handle.update()
-          }}
-          selectedFriendIds={selectedFriends}
-          onToggleFriend={(id, checked) => {
-            if (checked) selectedFriends.add(id)
-            else selectedFriends.delete(id)
-            void handle.update()
-          }}
-          search={search}
-          onSearchChange={(value) => {
-            search = value
-            page = 1
-            void handle.update()
-          }}
-          page={page}
-          onPageChange={(next) => {
-            page = next
-            void handle.update()
-          }}
+          selection={selection}
+          onChange={() => void handle.update()}
           findPeopleHref={findPeopleHref}
         />
 
@@ -90,9 +70,7 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
 
         {blockedBy.length > 0 && (
           <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
-            {blockedBy.map((member) => member.label).join(', ')}{' '}
-            {blockedBy.length === 1 && blockedBy[0].label === 'You' ? 'have' : 'has'} nothing {itemNoun}{' '}
-            logged to draw from.
+            {nothingToDrawFrom(blockedBy, pluralNoun)}
           </p>
         )}
 
