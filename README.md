@@ -20,7 +20,7 @@ fallback (books), and IGDB (games); recommendations and taste-profile summaries
 come from the Anthropic API.
 
 This README points at the files that hold each fact rather than repeating
-them, so it has nothing to fall behind. `test/readme.test.ts` checks that every
+them, so it has nothing to fall behind. `test/docs.test.ts` checks that every
 script, path and CI job it does name still exists.
 
 ## Requirements

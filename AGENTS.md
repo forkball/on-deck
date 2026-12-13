@@ -4,12 +4,31 @@ This app was scaffolded with `remix new`. Use these conventions when continuing 
 
 ## Commands
 
+Every script is in `package.json`; setup is in `README.md`. Work is done when
+it passes what CI's `verify` job runs (`.github/workflows/ci.yml`), which
+`main` requires before it accepts a pull request:
+
 ```sh
-npm i
-npm run start
-npm test
+npm run format
+npm run lint
 npm run typecheck
+npm test                # needs DATABASE_URL, or the database-backed tests skip
 ```
+
+The database tests need a migrated Postgres. `npm run db:up` starts one in
+Docker; where there is no Docker, any Postgres works — point `DATABASE_URL` at
+it and run `npm run db:migrate`. Never at the hosted database (see
+`.env.example`).
+
+`npm i` installs a pre-commit hook that lints and formats staged files. Don't
+skip it with `--no-verify`; CI runs the same checks and more.
+
+Lint findings are fixed, not silenced. `.oxlintrc.json` turns off only rules
+that misread this codebase, each with its reason beside it; a disable for one
+line (`// oxlint-disable-next-line <rule> -- <reason>`) says why on that line.
+
+`test/docs.test.ts` checks that every script and path this file and `README.md`
+name still exists. Renaming one means updating the docs in the same change.
 
 ## Building Features
 
