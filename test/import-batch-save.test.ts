@@ -34,7 +34,7 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
          values ('movie', 'test', $1, $2, '{}'::jsonb, $3) returning id`,
         [`import-save-${stamp}-${title}`, title, Date.now()],
       )
-      itemIds.push(rows[0]!.id)
+      itemIds.push(rows[0].id)
     }
   })
 
@@ -74,7 +74,7 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
       'select count(*)::int as count from user_media_interactions where user_id = $1',
       [userId],
     )
-    return rows[0]!.count
+    return rows[0].count
   }
 
   it('rolls a save that fails part-way back to a batch still in review', async () => {
@@ -146,7 +146,7 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
       const batch = await reviewableBatch()
       await saveBatch(db, batch)
       const rows = await loadRows(db, batch.id)
-      const heat = rows[0]!
+      const heat = rows[0]
       const done = (await loadBatch(db, batch.id, userId))!
 
       assert.equal(await skipRow(db, done, heat.id), false)
@@ -161,7 +161,7 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
 
     it('still applies decisions while the batch is in review', async () => {
       const batch = await reviewableBatch()
-      const heat = (await loadRows(db, batch.id))[0]!
+      const heat = (await loadRows(db, batch.id))[0]
 
       assert.equal(await skipRow(db, batch, heat.id), true)
       assert.equal(await rowState(batch.id, heat.row_index), 'skipped')
@@ -170,7 +170,7 @@ describe('saving an import batch', { skip: skipWithoutDatabase }, () => {
 
     it('makes a decision that arrives mid-save wait, then turns it away', async () => {
       const batch = await reviewableBatch()
-      const heat = (await loadRows(db, batch.id))[0]!
+      const heat = (await loadRows(db, batch.id))[0]
 
       // A save in flight: the claim is made but not yet committed.
       const saving = await pool.connect()

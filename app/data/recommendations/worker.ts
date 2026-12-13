@@ -127,7 +127,7 @@ export function startGenerationWorker(): GenerationWorker {
           const unconfirmedRunId = await saveUnconfirmedRun(db, {
             userId: job.userId,
             mediaType: job.params.mediaType as MediaType,
-            filters: job.params.filters as RecommendationFilters,
+            filters: job.params.filters,
             picks: error.keep,
             reason: error.message,
             lucky: job.params.lucky === true,
@@ -179,7 +179,7 @@ export function startGenerationWorker(): GenerationWorker {
     if (stopped) return
 
     try {
-      await requeueStaleJobs(db)
+      await requeueStaleJobs()
       const jobs = await claimJobs(db, slots - running)
       for (const job of jobs) void run(job)
     } catch {}
@@ -208,9 +208,10 @@ export function startGenerationWorker(): GenerationWorker {
   }
 
   function schedule(): void {
-    timer = setTimeout(async () => {
-      await wake()
-      if (!stopped) schedule()
+    timer = setTimeout(() => {
+      void wake().then(() => {
+        if (!stopped) schedule()
+      })
     }, IDLE_POLL_MS)
   }
 

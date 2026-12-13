@@ -81,7 +81,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
   }
   const setPage = (next: number) => {
     page = next
-    handle.update()
+    void handle.update()
   }
 
   return () => {
@@ -143,7 +143,7 @@ export function FriendPicker(handle: Handle<FriendPickerProps>) {
                 mix={on('input', (event) => {
                   search = (event.target as HTMLInputElement).value
                   page = 1
-                  handle.update()
+                  void handle.update()
                 })}
               />
             </Field>

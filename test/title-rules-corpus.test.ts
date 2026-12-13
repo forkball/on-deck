@@ -687,7 +687,7 @@ describe('the CSV importers', () => {
     (row, found) =>
       resolveBatch([
         { rowId: 1, title: row, year: 2000, results: [{ externalId: 'x', title: found, releaseYear: 2000 }] },
-      ])[0]!.verdict.reason,
+      ])[0].verdict.reason,
   )
 })
 

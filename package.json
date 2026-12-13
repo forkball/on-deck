@@ -7,9 +7,10 @@
     "start": "NODE_ENV=production node --env-file-if-exists=.env --import remix/node-tsx server.ts",
     "test": "NODE_ENV=test node --env-file-if-exists=.env --import remix/node-tsx --test 'test/**/*.test.ts' 'test/**/*.test.tsx'",
     "typecheck": "tsc --noEmit && node --import remix/node-tsx scripts/check-browser-bundle.ts && knip --no-progress && jscpd",
-    "check": "npm run format:check && npm run typecheck && npm test",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
+    "lint": "oxlint --type-aware --deny-warnings",
     "db:up": "docker compose up -d && docker compose exec -T postgres pg_isready -U ondeck -d ondeck",
     "db:down": "docker compose down",
     "db:migrate": "node --env-file-if-exists=.env --import remix/node-tsx db/migrate.ts up",
@@ -17,7 +18,8 @@
     "db:retire-flags": "node --env-file-if-exists=.env --import remix/node-tsx db/retire-flags.ts",
     "release": "npm run db:migrate && npm run db:retire-flags",
     "prod:query": "node --env-file-if-exists=.env --import remix/node-tsx scripts/prod-query.ts",
-    "prod:enrich-books": "node --env-file-if-exists=.env --import remix/node-tsx scripts/enrich-open-library.ts --production"
+    "prod:enrich-books": "node --env-file-if-exists=.env --import remix/node-tsx scripts/enrich-open-library.ts --production",
+    "prepare": "[ ! -d .git ] || simple-git-hooks"
   },
   "engines": {
     "node": ">=24.3.0"
@@ -32,7 +34,23 @@
     "@types/pg": "^8.20.0",
     "jscpd": "^5.4.3",
     "knip": "^6.45.1",
+    "lint-staged": "^17.7.0",
     "oxfmt": "^0.68.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "simple-git-hooks": "^2.14.0",
     "typescript": "latest"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs}": [
+      "oxlint --type-aware --deny-warnings",
+      "oxfmt --no-error-on-unmatched-pattern"
+    ],
+    "*.{json,css,yml,yaml}": [
+      "oxfmt --no-error-on-unmatched-pattern"
+    ]
   }
 }

@@ -52,7 +52,7 @@ export async function upgradeLegacySessionCookieHeader(header: string | null): P
   const wrapped = JSON.stringify({ value, expires: Date.now() + (sessionCookie.maxAge ?? 0) * 1000 })
   // serialize() gives a Set-Cookie line; the pair before the first `;` is what
   // a Cookie header carries.
-  const pair = (await sessionCookie.serialize(wrapped)).split(';')[0]!
+  const pair = (await sessionCookie.serialize(wrapped)).split(';')[0]
   const prefix = `${sessionCookie.name}=`
   return header
     .split(/;\s*/)

@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
-import { hashPassword } from '../app/actions/auth/password.ts'
 import { pool } from '../app/data/db.ts'
-import { get, ORIGIN, post, postMultipart, sessionCookieFrom } from './support/router.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import {
+  get,
+  insertLoginUser,
+  ORIGIN,
+  post,
+  postMultipart,
+  sessionCookieFrom,
+  TEST_PASSWORD,
+} from './support/router.ts'
+import { deleteUsers, skipWithoutDatabase } from './support/db.ts'
 import { legacySessionCookie } from './support/session.ts'
 
 // The login route at the HTTP boundary, which is where its interesting failures
@@ -17,13 +24,13 @@ import { legacySessionCookie } from './support/session.ts'
 //
 // Concurrent because every test here only reads the one user the hook creates.
 describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => {
-  const PASSWORD = 'correct-horse-battery'
+  const PASSWORD = TEST_PASSWORD
   const userIds: number[] = []
   let email: string
   let displayName: string
 
   before(async () => {
-    const user = await insertUser('router-login', await hashPassword(PASSWORD))
+    const user = await insertLoginUser('router-login')
     userIds.push(user.id)
     email = user.email
     displayName = user.displayName
@@ -78,7 +85,7 @@ describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => 
   // A cookie from before the Remix 3.4 upgrade, which changed the cookie's
   // form: still signed in, rather than every member logged out by the deploy.
   it('keeps a session cookie from before the upgrade signed in', async () => {
-    const response = await get('/profile', await legacySessionCookie({ userId: userIds[0]!, version: 0 }))
+    const response = await get('/profile', await legacySessionCookie({ userId: userIds[0], version: 0 }))
     assert.equal(response.status, 200)
   })
 
@@ -105,7 +112,7 @@ describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => 
         assert.equal(response.status, 303)
         assert.ok(response.location, 'expected a redirect target')
         assert.ok(
-          response.location!.startsWith('/') && !response.location!.startsWith('//'),
+          response.location.startsWith('/') && !response.location.startsWith('//'),
           `expected a same-origin relative path, got ${response.location}`,
         )
       })

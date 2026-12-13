@@ -23,7 +23,6 @@ import {
 } from '../../../data/imports/batches.ts'
 import { checkTitleUnlocksQuietly } from '../../../data/profileTitles/unlocks.ts'
 import { looserQueries, parseBulkKind } from '../../../data/imports/classify.ts'
-import type { MediaType } from '../../../data/mediaItems.ts'
 import type { ImportBatch, User } from '../../../data/schema.ts'
 import { displayLabel } from '../../../data/users.ts'
 import { requireAuth } from '../../../middleware/auth.ts'
@@ -178,13 +177,13 @@ export default createController(routes.profile.imports, {
       const row = rows.find((candidate) => candidate.id === rowId)
       if (!row) return notFound()
 
-      const provider = getCatalogProvider(batch.media_type as MediaType)
+      const provider = getCatalogProvider(batch.media_type)
       const typed = context.url.searchParams.get('q')?.trim()
       const queries = typed
         ? [{ query: typed, step: 'typed' as const }]
         : looserQueries(row.raw_title, row.raw_year ?? null)
 
-      let searched = queries[0]!
+      let searched = queries[0]
       let results: CatalogSearchResult[] = []
       for (searched of queries) {
         // What the person typed is free text; the looser queries are spellings of

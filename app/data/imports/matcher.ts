@@ -143,9 +143,9 @@ function concurrencyFor(mediaType: MediaType): number {
 export async function matchBatch(
   db: Db,
   batch: ImportBatch,
-  provider: CatalogProvider = getCatalogProvider(batch.media_type as MediaType),
+  provider: CatalogProvider = getCatalogProvider(batch.media_type),
 ): Promise<void> {
-  const mediaType = batch.media_type as MediaType
+  const mediaType = batch.media_type
   const strategy = strategyFor(batch.source)
 
   const rows = await loadRows(db, batch.id)

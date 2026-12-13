@@ -6,7 +6,7 @@ import { Tabs, type TabDefinition } from '../app/ui/components/tabs.tsx'
 
 const tab = (id: string, extra: Partial<TabDefinition> = {}): TabDefinition => ({
   id,
-  label: id[0]!.toUpperCase() + id.slice(1),
+  label: id[0].toUpperCase() + id.slice(1),
   panel: <p>{id} panel</p>,
   ...extra,
 })

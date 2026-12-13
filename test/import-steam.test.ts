@@ -36,10 +36,10 @@ describe('steam rows', () => {
 
   it('carries no year, rating, date or note — Steam has none of them', () => {
     const [row] = steamRows([{ appId: 1, name: 'Hades', playtimeMinutes: 5 }])
-    assert.equal(row!.year, null)
-    assert.equal(row!.rating, null)
-    assert.equal(row!.consumedAt, null)
-    assert.equal(row!.notes, undefined)
+    assert.equal(row.year, null)
+    assert.equal(row.rating, null)
+    assert.equal(row.consumedAt, null)
+    assert.equal(row.notes, undefined)
   })
 })
 

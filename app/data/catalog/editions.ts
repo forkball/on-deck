@@ -142,7 +142,7 @@ export function collapseEditions<T>(results: T[], describe: (result: T) => Editi
   // Union-find over indexes; each group's root is its best-ranked member.
   const parent = facts.map((_, index) => index)
   const find = (index: number): number => {
-    while (parent[index] !== index) index = parent[index] = parent[parent[index]!]!
+    while (parent[index] !== index) index = parent[index] = parent[parent[index]]!
     return index
   }
   const union = (a: number, b: number) => {
@@ -150,11 +150,11 @@ export function collapseEditions<T>(results: T[], describe: (result: T) => Editi
     if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb)
   }
   for (let a = 0; a < facts.length; a++) {
-    if (!titleKeys[a] || surnames[a]!.size === 0) continue
+    if (!titleKeys[a] || surnames[a].size === 0) continue
     for (let b = a + 1; b < facts.length; b++) {
       if (titleKeys[b] !== titleKeys[a]) continue
-      if (!sameRun(runs[a]!, runs[b]!)) continue
-      if (![...surnames[b]!].some((name) => surnames[a]!.has(name))) continue
+      if (!sameRun(runs[a], runs[b])) continue
+      if (![...surnames[b]].some((name) => surnames[a].has(name))) continue
       union(a, b)
     }
   }
@@ -164,27 +164,27 @@ export function collapseEditions<T>(results: T[], describe: (result: T) => Editi
   // time with no author, cover or genre. With two books of one name (Snyder's
   // Batman Volume 1 and King's) it could be either, so it stays where it is.
   facts.forEach((_, index) => {
-    if (!titleKeys[index] || surnames[index]!.size > 0) return
+    if (!titleKeys[index] || surnames[index].size > 0) return
     const books = new Set(
       facts.flatMap((__, other) =>
-        other !== index && titleKeys[other] === titleKeys[index] && surnames[other]!.size > 0
+        other !== index && titleKeys[other] === titleKeys[index] && surnames[other].size > 0
           ? [find(other)]
           : [],
       ),
     )
-    if (books.size === 1) union(index, [...books][0]!)
+    if (books.size === 1) union(index, [...books][0])
   })
 
   const best = new Map<number, number>()
   facts.forEach((fact, index) => {
     const root = find(index)
     const held = best.get(root)
-    if (held === undefined || outranks(fact, facts[held]!)) best.set(root, index)
+    if (held === undefined || outranks(fact, facts[held])) best.set(root, index)
   })
 
   const kept: T[] = []
   facts.forEach((_, index) => {
-    if (find(index) === index) kept.push(results[best.get(index)!]!)
+    if (find(index) === index) kept.push(results[best.get(index)!])
   })
   return kept
 }
@@ -220,8 +220,8 @@ interface ParsedIssue {
 export function parseIssue(title: string): ParsedIssue | null {
   const match = ISSUE_SUFFIX.exec(title.trim())
   if (!match) return null
-  const series = withoutStoreYearTag(match[1]!).replace(/[\s:,–—-]+$/, '')
-  return series ? { series, number: Number(match[2]), run: parseRun(match[1]!) } : null
+  const series = withoutStoreYearTag(match[1]).replace(/[\s:,–—-]+$/, '')
+  return series ? { series, number: Number(match[2]), run: parseRun(match[1]) } : null
 }
 
 // A result, with the single issues it collects when they came back too; or a
@@ -276,20 +276,20 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
   const runsOf = new Map<string, Map<string, Run>>()
   parsed.forEach((issue, index) => {
     if (!issue?.run) return
-    const runs = runsOf.get(titleKeys[index]!) ?? new Map<string, Run>()
+    const runs = runsOf.get(titleKeys[index]) ?? new Map<string, Run>()
     runs.set(runKey(issue.run), issue.run)
-    runsOf.set(titleKeys[index]!, runs)
+    runsOf.set(titleKeys[index], runs)
   })
 
   const keys = parsed.map((issue, index) => {
     if (!issue) return ''
-    const titleKey = titleKeys[index]!
+    const titleKey = titleKeys[index]
     if (issue.run) return seriesRunKey(titleKey, issue.run)
-    const year = facts[index]!.year
+    const year = facts[index].year
     const holding = [...(runsOf.get(titleKey)?.values() ?? [])].filter(
       (run) => year != null && runHolds(run, year),
     )
-    return seriesRunKey(titleKey, holding.length === 1 ? holding[0]! : null)
+    return seriesRunKey(titleKey, holding.length === 1 ? holding[0] : null)
   })
 
   const surnames = facts.map((fact) => new Set((fact.creators ?? []).map(surnameKey).filter(Boolean)))
@@ -306,7 +306,7 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
   // volume collects a run that is under way or over, never one yet to begin.
   const groupsOf = new Map<string, string[]>()
   for (const [key, indexes] of members) {
-    const titleKey = titleKeys[indexes[0]!]!
+    const titleKey = titleKeys[indexes[0]]
     groupsOf.set(titleKey, [...(groupsOf.get(titleKey) ?? []), key])
   }
   //
@@ -325,7 +325,7 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
     if (groups.includes(key)) return key
     const sharing = groups.filter(
       (group) =>
-        split.has(group) && members.get(group)!.some((m) => [...surnames[m]!].some((n) => credited.has(n))),
+        split.has(group) && members.get(group)!.some((m) => [...surnames[m]].some((n) => credited.has(n))),
     )
     return sharing.length === 1 ? sharing[0] : undefined
   }
@@ -334,14 +334,14 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
   const collectedBy = new Map<string, number>()
   facts.forEach((fact, index) => {
     if (!fact.comic || parsed[index]) return
-    const key = boundGroup(fact, surnames[index]!)
+    const key = boundGroup(fact, surnames[index])
     if (key && !collectedBy.has(key)) collectedBy.set(key, index)
   })
   const collects = new Map([...collectedBy].map(([key, index]) => [index, key]))
 
   const inNumberOrder = (key: string) =>
     // Stable, so two printings of one issue keep their rank order.
-    [...members.get(key)!].sort((a, b) => parsed[a]!.number - parsed[b]!.number).map((m) => results[m]!)
+    [...members.get(key)!].sort((a, b) => parsed[a]!.number - parsed[b]!.number).map((m) => results[m])
 
   const placed = new Set<string>()
   const entries: SearchEntry<T>[] = []
@@ -366,7 +366,7 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
                     group.map((m) => parsed[m]!),
                     key,
                   ),
-                  group.map((m) => facts[m]!.creators ?? []),
+                  group.map((m) => facts[m].creators ?? []),
                 )
               : seriesName(
                   group.map((m) => parsed[m]!),
@@ -374,7 +374,7 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
                 ),
             issues: inNumberOrder(key),
           }
-        : { kind: 'single', result: results[collected]!, issues: inNumberOrder(key) },
+        : { kind: 'single', result: results[collected], issues: inNumberOrder(key) },
     )
   })
   return entries
@@ -414,7 +414,7 @@ function splitByCredits(
     }
     for (const a of indexes) {
       for (const b of indexes) {
-        if (a < b && [...surnames[a]!].some((name) => surnames[b]!.has(name))) {
+        if (a < b && [...surnames[a]].some((name) => surnames[b].has(name))) {
           parent.set(find(b), find(a))
         }
       }
@@ -425,7 +425,7 @@ function splitByCredits(
       // Numbered by the run's best-ranked issue, so the key is the same however
       // the loop above happened to join them.
       keys[index] = `${key} ~${roots.indexOf(find(index))}`
-      made.add(keys[index]!)
+      made.add(keys[index])
     }
   }
   return made
@@ -436,7 +436,7 @@ function splitByCredits(
 // when the group is one run of several ("Batman (2016–)"). seriesIdentity reads
 // that back into the same key.
 function seriesName(issues: ParsedIssue[], key: string): string {
-  const name = (issues.find((issue) => !isPackaged(issue.series)) ?? issues[0]!).series
+  const name = (issues.find((issue) => !isPackaged(issue.series)) ?? issues[0]).series
   const run = issues.find((issue) => issue.run && key.endsWith(` ${runLabel(issue.run)}`))?.run
   return run ? `${name} ${runLabel(run)}` : name
 }

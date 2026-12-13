@@ -223,7 +223,7 @@ export async function generateRecommendations(
   const exclusionLogs = await Promise.all(
     members.map(({ regenerated }, index) =>
       outputTypeIndex >= 0
-        ? regenerated[outputTypeIndex].log
+        ? Promise.resolve(regenerated[outputTypeIndex].log)
         : track('log.exclusions', () => listUserMediaLog(db, memberUserIds[index], { type: mediaType })),
     ),
   )

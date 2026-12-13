@@ -14,7 +14,7 @@ import { clientEntry, ref } from 'remix/component'
 // Sets the bar's own scrollLeft rather than calling scrollIntoView, which
 // would also scroll the page to the bar. Centred, so the tabs either side of
 // it show too. Once, on load: a click can only land on a tab already in view.
-export const ActiveTabScroller = clientEntry(import.meta.url, function ActiveTabScroller(handle) {
+export const ActiveTabScroller = clientEntry(import.meta.url, function ActiveTabScroller() {
   return () => (
     <span
       hidden

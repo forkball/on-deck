@@ -98,7 +98,9 @@ export function decadeYear(mediaType: MediaType, pick: Pick, match: CatalogSearc
 }
 
 function levenshteinDistance(a: string, b: string): number {
-  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0))
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () =>
+    Array.from({ length: b.length + 1 }, () => 0),
+  )
   for (let i = 0; i <= a.length; i++) dp[i][0] = i
   for (let j = 0; j <= b.length; j++) dp[0][j] = j
   for (let i = 1; i <= a.length; i++) {
@@ -739,7 +741,7 @@ export async function resolveFromCatalog(
   const byId = new Map(rows.map((row) => [row.id, row]))
 
   for (const [index, pick] of picks.entries()) {
-    for (const id of matching[index]!) {
+    for (const id of matching[index]) {
       const row = byId.get(id)
       if (!row) continue
 

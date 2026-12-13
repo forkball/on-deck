@@ -84,10 +84,14 @@ function activeTab(url: URL): ProfileTab | undefined {
 // Whatever was typed, so a rejected submit comes back with the person's own
 // text (and checkbox state) in the inputs rather than the stored row.
 function submittedValues(formData: FormData) {
+  const text = (name: string) => {
+    const value = formData.get(name)
+    return typeof value === 'string' ? value : ''
+  }
   return {
-    email: String(formData.get('email') ?? ''),
-    display_name: String(formData.get('display_name') ?? ''),
-    bio: String(formData.get('bio') ?? ''),
+    email: text('email'),
+    display_name: text('display_name'),
+    bio: text('bio'),
     is_private: formData.get('is_private') != null,
   }
 }

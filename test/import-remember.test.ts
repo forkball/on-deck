@@ -14,7 +14,7 @@ import {
   reopenRow,
 } from '../app/data/imports/batches.ts'
 import { answerKey } from '../app/data/imports/classify.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { deleteImportData, deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // A re-uploaded export shouldn't ask what an earlier saved import already
 // answered: only questions review asked, only from saved imports, only this
@@ -32,8 +32,8 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
        values ('movie', 'test', $1, $2, '{}'::jsonb, $3) returning id`,
       [`remember-${Date.now()}-${Math.random()}`, title, Date.now()],
     )
-    itemIds.push(item!.id)
-    return item!.id
+    itemIds.push(item.id)
+    return item.id
   }
 
   // A batch whose rows end up as given, then marked with `status`.
@@ -57,7 +57,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
     )
     const staged = await loadRows(db, batchId)
     for (const [i, row] of rows.entries()) {
-      await recordMatch(db, staged[i]!.id, {
+      await recordMatch(db, staged[i].id, {
         state: row.state as 'confirmed',
         reason: row.reason,
         yearDelta: null,
@@ -98,12 +98,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
   })
 
   after(async () => {
-    await pool.query(
-      'delete from import_rows where batch_id in (select id from import_batches where user_id = any($1))',
-      [[userId, otherId]],
-    )
-    await pool.query('delete from import_batches where user_id = any($1)', [[userId, otherId]])
-    await pool.query('delete from media_items where id = any($1)', [itemIds])
+    await deleteImportData([userId, otherId], itemIds)
     await deleteUsers([userId, otherId])
   })
 
@@ -118,7 +113,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
       { rowIndex: 2, title: 'little women', year: null, rating: 4, consumedAt: null },
     ])
     const [row] = await loadRows(db, batchId)
-    await rememberRows(db, [{ rowId: row!.id, pastId: answers.get(answerKey(row!.raw_title, null))! }])
+    await rememberRows(db, [{ rowId: row.id, pastId: answers.get(answerKey(row.raw_title, null))! }])
     await finishMatching(db, batchId)
 
     const batch = (await loadBatch(db, batchId, userId))!
@@ -128,7 +123,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
     assert.equal(entry?.row.mediaItemId, littleWomen)
     assert.equal(model.last, null)
 
-    await reopenRow(db, batch, row!.id)
+    await reopenRow(db, batch, row.id)
     const [reopened] = await loadRows(db, batchId)
     assert.equal(reopened?.state, 'uncertain')
     assert.equal(reopened?.accepted_by, null)

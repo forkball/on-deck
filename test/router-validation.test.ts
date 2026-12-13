@@ -1,27 +1,24 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 
-import { hashPassword } from '../app/actions/auth/password.ts'
 import { createBatch } from '../app/data/imports/batches.ts'
 import { db, pool } from '../app/data/db.ts'
-import { get, ORIGIN, post, sessionCookieFrom } from './support/router.ts'
-import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
+import { get, loginAs, ORIGIN, post } from './support/router.ts'
+import { deleteUsers, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
 // What the boundary refuses before anything reaches the database: an id in the
 // path that isn't one, and a form value no form of ours can send. Unchecked,
 // each would go through as NaN or be quietly ignored.
 describe('request validation', { skip: skipWithoutDatabase, concurrency: true }, () => {
-  const PASSWORD = 'correct-horse-battery'
   let me: TestUser
   let cookie: string
   let bookBatchId: string
   let bookRowId: number
 
   before(async () => {
-    me = await insertUser('router-validation', await hashPassword(PASSWORD))
-    const login = await post('/auth/login', { identifier: me.email, password: PASSWORD })
-    cookie = sessionCookieFrom(login)!
-    assert.ok(cookie, 'expected the login to start a session')
+    const login = await loginAs('router-validation')
+    me = login.user
+    cookie = login.cookie
 
     bookBatchId = await createBatch(db, me.id, 'book', 'goodreads', [
       { rowIndex: 1, title: 'A Book', year: 2001, rating: null, consumedAt: null },
@@ -29,7 +26,7 @@ describe('request validation', { skip: skipWithoutDatabase, concurrency: true },
     const { rows } = await pool.query<{ id: number }>('select id from import_rows where batch_id = $1', [
       bookBatchId,
     ])
-    bookRowId = rows[0]!.id
+    bookRowId = rows[0].id
   })
 
   after(async () => {

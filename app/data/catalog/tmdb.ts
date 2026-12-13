@@ -227,6 +227,7 @@ export function searchTv(query: string): Promise<TmdbSearchResult[]> {
 }
 
 // A detail lookup's common fields, over the record TMDB returns for either kind.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- T is the record shape the caller expects back from TMDB
 async function getDetail<T extends TmdbRecordBase & { genres: { name: string }[] }>(
   kind: TmdbKind,
   externalId: string,

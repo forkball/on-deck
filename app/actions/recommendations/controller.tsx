@@ -248,7 +248,7 @@ async function indexPage(
   )
 }
 
-async function loadLuckyPageData(db: Db, user: User, mediaType: ActiveMediaType) {
+async function loadLuckyPageData(db: Db, user: User) {
   const [{ friends, loggedTypesOf }, lucky] = await Promise.all([
     loadFriendsWithLoggedTypes(db, user),
     getLuckyState(user),
@@ -273,7 +273,7 @@ async function luckyDrawPage(
   mediaType: ActiveMediaType,
   extras: Pick<LuckyPickPageProps, 'error' | 'errorLink'> = {},
 ) {
-  const data = await loadLuckyPageData(db, user, mediaType)
+  const data = await loadLuckyPageData(db, user)
   return (
     <LuckyPickPage
       {...data}

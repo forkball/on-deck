@@ -2,7 +2,6 @@ import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 
 import type { MediaItem, UserMediaInteraction } from '../../data/schema.ts'
-import type { MediaType } from '../../data/mediaItems.ts'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
 import { statusLabel } from '../../interactionStatus.ts'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
@@ -45,7 +44,7 @@ export function WatchedListItem(handle: Handle<WatchedListItemProps>) {
           gap: '12px',
           ...card({
             padding: 'row',
-            edge: item ? mediaTypeUiFor(item.type as MediaType).hue : 'var(--rule)',
+            edge: item ? mediaTypeUiFor(item.type).hue : 'var(--rule)',
           }),
         })}
       >

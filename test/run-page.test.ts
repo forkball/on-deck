@@ -4,8 +4,10 @@ import { describe, it } from 'node:test'
 import { describeParams } from '../app/actions/recommendations/run-page.tsx'
 import type { GenerationParams } from '../app/data/recommendations/runs.ts'
 
-const params = (overrides: Partial<GenerationParams>): GenerationParams =>
-  ({ sourceTypes: ['book'], ...overrides }) as GenerationParams
+const params = (overrides: Partial<GenerationParams>): GenerationParams => ({
+  sourceTypes: ['book'],
+  ...overrides,
+})
 
 const lineFor = (label: string, given: Partial<GenerationParams>, mediaType: 'book' | 'movie') =>
   describeParams(params(given), mediaType).find((line) => line.text.startsWith(label))

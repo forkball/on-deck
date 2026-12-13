@@ -104,7 +104,7 @@ export const FeedAutoLoad = clientEntry<FeedAutoLoadProps>(import.meta.url, func
                 void (async () => {
                   try {
                     const url = new URL(feedHref, window.location.href)
-                    url.searchParams.set('cursor', next!)
+                    url.searchParams.set('cursor', next)
 
                     const response = await fetch(url, {
                       signal,

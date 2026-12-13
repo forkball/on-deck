@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test'
 
 import { hashPassword } from '../app/actions/auth/password.ts'
 import type { CatalogProvider, CatalogSearchResult } from '../app/data/catalog/provider.ts'
@@ -32,22 +32,73 @@ function library(games: { appid: number; name: string; playtime_forever: number 
   return Response.json({ response: { game_count: games.length, games } })
 }
 
+const GAMES = [
+  { appid: 1, name: 'Batman: Arkham Asylum', playtime_forever: 0 },
+  { appid: 2, name: 'Batman: Arkham Asylum Game of the Year Edition', playtime_forever: 90 },
+  { appid: 3, name: 'Celeste', playtime_forever: 0 },
+  { appid: 4, name: 'Celeste Original Soundtrack', playtime_forever: 0 },
+  { appid: 5, name: 'Some Obscure Thing', playtime_forever: 12 },
+]
+
 describe('a steam library import', { skip: skipWithoutDatabase }, () => {
   const PASSWORD = 'correct-horse-battery'
   let me: TestUser
   let cookie: string
-  let batchId: string
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const igdb = (n: string) => `steam-test-${stamp}-${n}`
 
+  const result = (n: string, title: string): CatalogSearchResult => ({
+    externalId: igdb(n),
+    title,
+    releaseYear: 2009,
+    tags: [],
+    posterUrl: null,
+    popularity: 1,
+    overview: null,
+    runtimeMinutes: null,
+  })
+
+  // IGDB, minus IGDB: exact titles find their game, the near miss is a
+  // different one, and an unknown title finds a game that isn't it.
+  const provider = {
+    search: async (query: CatalogQuery) =>
+      ({
+        'Batman: Arkham Asylum': [result('aa', 'Batman: Arkham Asylum')],
+        'batman arkham asylum': [result('aa', 'Batman: Arkham Asylum')],
+        Celeste: [result('celeste', 'Celeste'), result('celeste-64', 'Celeste 64')],
+        'Some Obscure Thing': [result('other', 'Some Obscure Thing 2')],
+      })[query.title ?? ''] ?? [],
+    getById: async () => null,
+  } as unknown as CatalogProvider
+
+  // Uploads the library through the real route, which stages a batch.
+  async function stageLibrary(): Promise<string> {
+    steam.respond = (url) =>
+      url.pathname.includes('GetPlayerSummaries')
+        ? Response.json({ response: { players: [{ steamid: STEAM_ID, personaname: 'new name' }] } })
+        : library(GAMES)
+    const response = await post(routes.profile.importGames.upload.href(), {}, cookie)
+    assert.equal(response.status, 303)
+    const match = response.location?.match(/^\/profile\/imports\/([0-9a-f-]+)$/)
+    assert.ok(match, `expected a redirect to the staged batch, got ${response.location}`)
+    return match[1]
+  }
+
+  // Stages, matches and saves the library: a member who has imported before.
+  async function importLibrary(): Promise<void> {
+    const batchId = await stageLibrary()
+    await matchBatch(db, (await loadBatch(db, batchId, me.id))!, provider)
+    assert.ok(await saveBatch(db, (await loadBatch(db, batchId, me.id))!))
+  }
+
   before(async () => {
     process.env.STEAM_API_KEY = 'test-key'
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input)
       if (url.hostname !== 'api.steampowered.com') return realFetch(input, init)
       steam.calls.push(url.pathname)
       return steam.respond(url)
-    }) as typeof fetch
+    }
 
     me = await insertUser('steam-import', await hashPassword(PASSWORD))
     await db.update(users, me.id, { steam_id: STEAM_ID, steam_persona: 'old name' })
@@ -57,16 +108,28 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
     assert.ok(cookie, 'expected the login to start a session')
   })
 
-  after(async () => {
-    globalThis.fetch = realFetch
-    delete process.env.STEAM_API_KEY
+  // Each test starts as a member who has never imported, with a Steam that
+  // has nothing to say until the test says it.
+  beforeEach(async () => {
+    steam.calls = []
+    steam.respond = () => new Response('{}')
+    await db.update(users, me.id, { steam_persona: 'old name' })
+  })
+
+  afterEach(async () => {
     await pool.query(
       'delete from import_rows where batch_id in (select id from import_batches where user_id = $1)',
       [me.id],
     )
     await pool.query('delete from import_batches where user_id = $1', [me.id])
-    await deleteUsers([me.id])
+    await pool.query('delete from user_media_interactions where user_id = $1', [me.id])
     await pool.query('delete from media_items where external_id like $1', [`steam-test-${stamp}-%`])
+  })
+
+  after(async () => {
+    globalThis.fetch = realFetch
+    delete process.env.STEAM_API_KEY
+    await deleteUsers([me.id])
     await pool.end()
   })
 
@@ -93,24 +156,7 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
   })
 
   it('stages the library as a batch and redirects to it', async () => {
-    steam.calls = []
-    steam.respond = (url) =>
-      url.pathname.includes('GetPlayerSummaries')
-        ? Response.json({ response: { players: [{ steamid: STEAM_ID, personaname: 'new name' }] } })
-        : library([
-            { appid: 1, name: 'Batman: Arkham Asylum', playtime_forever: 0 },
-            { appid: 2, name: 'Batman: Arkham Asylum Game of the Year Edition', playtime_forever: 90 },
-            { appid: 3, name: 'Celeste', playtime_forever: 0 },
-            { appid: 4, name: 'Celeste Original Soundtrack', playtime_forever: 0 },
-            { appid: 5, name: 'Some Obscure Thing', playtime_forever: 12 },
-          ])
-
-    const response = await post(routes.profile.importGames.upload.href(), {}, cookie)
-
-    assert.equal(response.status, 303)
-    const match = response.location?.match(/^\/profile\/imports\/([0-9a-f-]+)$/)
-    assert.ok(match, `expected a redirect to the staged batch, got ${response.location}`)
-    batchId = match[1]!
+    const batchId = await stageLibrary()
 
     const batch = await loadBatch(db, batchId, me.id)
     assert.equal(batch?.status, 'matching')
@@ -136,6 +182,7 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
   })
 
   it('sends a second upload to the unfinished batch without asking Steam again', async () => {
+    const batchId = await stageLibrary()
     steam.calls = []
 
     const response = await post(routes.profile.importGames.upload.href(), {}, cookie)
@@ -146,26 +193,7 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
   })
 
   it('matches by exact title, merges editions, and saves them with the steam source', async () => {
-    const result = (n: string, title: string): CatalogSearchResult => ({
-      externalId: igdb(n),
-      title,
-      releaseYear: 2009,
-      tags: [],
-      posterUrl: null,
-      popularity: 1,
-      overview: null,
-      runtimeMinutes: null,
-    })
-    const catalog: Record<string, CatalogSearchResult[]> = {
-      'Batman: Arkham Asylum': [result('aa', 'Batman: Arkham Asylum')],
-      'batman arkham asylum': [result('aa', 'Batman: Arkham Asylum')],
-      Celeste: [result('celeste', 'Celeste'), result('celeste-64', 'Celeste 64')],
-      'Some Obscure Thing': [result('other', 'Some Obscure Thing 2')],
-    }
-    const provider = {
-      search: async (query: CatalogQuery) => catalog[query.title ?? ''] ?? [],
-      getById: async () => null,
-    } as unknown as CatalogProvider
+    const batchId = await stageLibrary()
 
     const batch = await loadBatch(db, batchId, me.id)
     assert.ok(batch)
@@ -187,12 +215,12 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
       ],
     )
 
-    const { model } = await loadReview(db, matched!)
+    const { model } = await loadReview(db, matched)
     assert.equal(model.duplicates.length, 0)
     assert.equal(model.uncertain.length, 0)
     assert.equal(model.notFound.length, 1)
 
-    const saved = await saveBatch(db, matched!)
+    const saved = await saveBatch(db, matched)
     assert.equal(saved?.saved, 2)
     const { rows: logged } = await pool.query<{ status: string; source: string; external_id: string }>(
       `select i.status, i.source, m.external_id
@@ -211,24 +239,8 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
   })
 
   it('on a re-import, moves a game played since along and raises nothing about the rest', async () => {
-    const result = (n: string, title: string): CatalogSearchResult => ({
-      externalId: igdb(n),
-      title,
-      releaseYear: 2009,
-      tags: [],
-      posterUrl: null,
-      popularity: 1,
-      overview: null,
-      runtimeMinutes: null,
-    })
-    const provider = {
-      search: async (query: CatalogQuery) =>
-        ({
-          'Batman: Arkham Asylum': [result('aa', 'Batman: Arkham Asylum')],
-          Celeste: [result('celeste', 'Celeste')],
-        })[query.title ?? ''] ?? [],
-      getById: async () => null,
-    } as unknown as CatalogProvider
+    // The first import leaves Arkham Asylum played and Celeste wanted.
+    await importLibrary()
 
     // Arkham Asylum logged as played with a finish date; Celeste played since.
     const again = await createBatch(db, me.id, 'game', INTERACTION_SOURCES.steam, [

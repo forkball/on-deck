@@ -37,9 +37,9 @@ describe('addCreators', () => {
       pair.map((candidate) => candidate.creator),
       ['Gillian Armstrong', 'Greta Gerwig'],
     )
-    assert.equal(again[0]!.creator, 'Greta Gerwig')
+    assert.equal(again[0].creator, 'Greta Gerwig')
     // A failed lookup leaves the year on its own.
-    assert.equal(again[1]!.creator, undefined)
-    assert.equal(sole[0]!.creator, undefined)
+    assert.equal(again[1].creator, undefined)
+    assert.equal(sole[0].creator, undefined)
   })
 })

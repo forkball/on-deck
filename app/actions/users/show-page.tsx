@@ -132,7 +132,7 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
 
             <MediaTabs
               idPrefix="user-profile"
-              active={activeTab!}
+              active={activeTab}
               order={mediaOrder}
               extraTabs={[
                 {

@@ -85,7 +85,7 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
             },
           }),
           ref((node, signal) => {
-            const details = node as HTMLDetailsElement
+            const details = node
             const summary = details.querySelector('summary')
 
             document.addEventListener(

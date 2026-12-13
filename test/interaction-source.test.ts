@@ -38,7 +38,7 @@ describe('interaction provenance', { skip: skipWithoutDatabase }, () => {
        values ('movie', 'test', $1, 'Provenance Fixture', '{}'::jsonb, $2) returning id`,
       [`source-test-${stamp}`, stamp],
     )
-    itemId = item!.id
+    itemId = item.id
   })
 
   after(async () => {

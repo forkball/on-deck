@@ -54,14 +54,14 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
           }),
           on('submit', () => {
             submitting = true
-            handle.update()
+            void handle.update()
           }),
         ]}
       >
         <FriendPicker
           friends={friends}
           selection={selection}
-          onChange={() => handle.update()}
+          onChange={() => void handle.update()}
           findPeopleHref={findPeopleHref}
         />
 

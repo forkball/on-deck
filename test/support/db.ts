@@ -38,7 +38,7 @@ export async function insertUser(tag: string, passwordHash = 'x'): Promise<TestU
      values ($1, $2, $3, $4) returning id`,
     [email, passwordHash, displayName, Date.now()],
   )
-  return { id: rows[0]!.id, email, displayName }
+  return { id: rows[0].id, email, displayName }
 }
 
 // Deletes what a test's users touched, in an order the foreign keys allow.
@@ -49,4 +49,15 @@ export async function deleteUsers(userIds: number[]): Promise<void> {
     await pool.query('delete from user_follows where follower_id = $1 or followed_id = $1', [id])
     await pool.query('delete from users where id = $1', [id])
   }
+}
+
+// Deletes the import batches (and their rows) of these users, and any media
+// items the test made, ahead of deleteUsers.
+export async function deleteImportData(userIds: number[], mediaItemIds: number[] = []): Promise<void> {
+  await pool.query(
+    'delete from import_rows where batch_id in (select id from import_batches where user_id = any($1))',
+    [userIds],
+  )
+  await pool.query('delete from import_batches where user_id = any($1)', [userIds])
+  if (mediaItemIds.length) await pool.query('delete from media_items where id = any($1)', [mediaItemIds])
 }

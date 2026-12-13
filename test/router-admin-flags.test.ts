@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 
 import { hashPassword } from '../app/actions/auth/password.ts'
 import { db, pool } from '../app/data/db.ts'
@@ -97,13 +97,22 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
   describe('a live flag', { skip: KEY ? false : 'the catalog defines no flags' }, () => {
     const flag = `/admin/flags/${KEY}`
 
+    // Whatever a test assigned to the target goes, pass or fail, so none
+    // starts from another's leftovers.
+    afterEach(async () => {
+      await pool.query('delete from feature_flag_users where flag_key = $1 and user_id = $2', [
+        KEY,
+        target.id,
+      ])
+    })
+
     it('is listed and opens', async () => {
       assert.match((await get('/admin/flags', adminCookie)).body, new RegExp(`href="${flag}"`))
       assert.equal((await get(flag, adminCookie)).status, 200)
     })
 
     it('sets the rollout, and refuses a percentage it cannot give', async () => {
-      const original = await loadFlagRollout(db, KEY!)
+      const original = await loadFlagRollout(db, KEY)
       const next = original === 37 ? 38 : 37
 
       try {
@@ -116,7 +125,7 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
         assert.equal(refused.status, 303)
         assert.match(refused.location ?? '', /error=/)
       } finally {
-        await setRolloutPercent(db, KEY!, original)
+        await setRolloutPercent(db, KEY, original)
       }
     })
 
@@ -127,12 +136,12 @@ describe('the admin flag pages', { skip: skipWithoutDatabase }, () => {
         adminCookie,
       )
       assert.equal(on.status, 303)
-      assert.equal(await isFeatureEnabled(db, KEY!, target), true)
+      assert.equal(await isFeatureEnabled(db, KEY, target), true)
       assert.match((await get(flag, adminCookie)).body, new RegExp(target.displayName))
 
       const off = await post(`${flag}/assignments`, { identifier: target.email, enabled: 'off' }, adminCookie)
       assert.equal(off.status, 303)
-      assert.equal(await isFeatureEnabled(db, KEY!, target), false)
+      assert.equal(await isFeatureEnabled(db, KEY, target), false)
 
       const removed = await post(`${flag}/assignments/${target.id}`, { _method: 'DELETE' }, adminCookie)
       assert.equal(removed.status, 303)

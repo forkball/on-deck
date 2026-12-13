@@ -96,9 +96,10 @@ export function startImportWorker(): ImportWorker {
   }
 
   function schedule(): void {
-    timer = setTimeout(async () => {
-      await poll()
-      if (!stopped) schedule()
+    timer = setTimeout(() => {
+      void poll().then(() => {
+        if (!stopped) schedule()
+      })
     }, pollDelay(failures))
   }
 

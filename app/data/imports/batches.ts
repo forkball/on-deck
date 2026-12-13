@@ -479,7 +479,7 @@ export async function repointRow(
   const row = await ownedRow(db, batch, rowId)
   if (!row) return { ok: false, error: 'That row is not part of this import.' }
 
-  const mediaType = batch.media_type as MediaType
+  const mediaType = batch.media_type
   const provider = getCatalogProvider(mediaType)
   const parsed = provider.parseExternalId(externalId) ?? externalId
 

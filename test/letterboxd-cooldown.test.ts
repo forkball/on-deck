@@ -32,10 +32,10 @@ describe('the Letterboxd sync cooldown', { skip: skipWithoutDatabase }, () => {
   const syncedAgo = (ms: number) => db.update(users, userId, { letterboxd_synced_at: Date.now() - ms })
 
   before(async () => {
-    globalThis.fetch = (async () => {
+    globalThis.fetch = async () => {
       fetches++
       return new Response(EMPTY, { status: 200 })
-    }) as typeof fetch
+    }
 
     userId = (await insertUser('cooldown-test')).id
     await db.update(users, userId, { letterboxd_username: 'someone' })

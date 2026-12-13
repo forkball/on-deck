@@ -76,7 +76,7 @@ export const ImportPicker = clientEntry<ImportPickerProps>(import.meta.url, func
     query = ''
     clearTimeout(debounce)
     inflight?.abort()
-    handle.update()
+    void handle.update()
   }
 
   async function load(rowId: number, search?: string) {
@@ -85,7 +85,7 @@ export const ImportPicker = clientEntry<ImportPickerProps>(import.meta.url, func
     inflight = controller
 
     loading = true
-    handle.update()
+    void handle.update()
 
     try {
       const url = new URL(hrefFor(handle.props.candidatesTemplate, rowId), window.location.origin)
@@ -102,7 +102,7 @@ export const ImportPicker = clientEntry<ImportPickerProps>(import.meta.url, func
     } finally {
       if (!controller.signal.aborted) {
         loading = false
-        handle.update()
+        void handle.update()
       }
     }
   }
@@ -160,7 +160,7 @@ export const ImportPicker = clientEntry<ImportPickerProps>(import.meta.url, func
                 openRowId = rowId
                 data = null
                 query = ''
-                handle.update()
+                void handle.update()
                 void load(rowId)
               },
               { signal },

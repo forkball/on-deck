@@ -49,8 +49,8 @@ describe('foldRewatches', () => {
     // Not just deduped — the *newest* watch is the one that survives, since it
     // is what consumed_at should end up saying.
     assert.equal(folded.length, 1)
-    assert.equal(folded[0]!.watchedAt, 200)
-    assert.equal(folded[0]!.rating, 4)
+    assert.equal(folded[0].watchedAt, 200)
+    assert.equal(folded[0].rating, 4)
   })
 
   it('keeps the review from an earlier watch the rewatch did not repeat', () => {
@@ -59,11 +59,11 @@ describe('foldRewatches', () => {
       entry({ tmdbId: '7', watchedAt: 100, rating: 3, notes: 'Better than I remembered.' }),
     ])
 
-    assert.equal(folded[0]!.watchedAt, 200)
+    assert.equal(folded[0].watchedAt, 200)
     // A rewatch logged without a word should not throw away what was written
     // the first time round.
-    assert.equal(folded[0]!.notes, 'Better than I remembered.')
-    assert.equal(folded[0]!.rating, 3)
+    assert.equal(folded[0].notes, 'Better than I remembered.')
+    assert.equal(folded[0].rating, 3)
   })
 
   it('does not edit the entries it was given', () => {
@@ -101,7 +101,7 @@ describe('foldRewatches', () => {
       entry({ tmdbId: '7', publishedAt: 100 }),
     ])
 
-    assert.equal(folded[0]!.publishedAt, 900)
+    assert.equal(folded[0].publishedAt, 900)
   })
 })
 

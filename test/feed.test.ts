@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, before, describe, it } from 'node:test'
+import { after, afterEach, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import { loadFeedPage, loadGroupedFeedPage, type FeedCursor, type FeedItem } from '../app/data/feed.ts'
@@ -18,6 +18,8 @@ describe('activity feed', { skip: skipWithoutDatabase }, () => {
   let viewer: number
   let friend: number
   const itemIds: number[] = []
+  // How many of itemIds the shared fixture made; anything past it is a test's own.
+  let fixtureItemCount = 0
   const runIds: number[] = []
 
   // One timeline for everything, so runs and log rows interleave predictably.
@@ -87,6 +89,16 @@ describe('activity feed', { skip: skipWithoutDatabase }, () => {
     await runAt(viewer, [viewer], stamp + 25, 'Mine B')
     await runAt(friend, [friend, viewer], stamp + 15, 'Theirs A')
     await runAt(friend, [friend, viewer], stamp + 45, 'Theirs B')
+    fixtureItemCount = itemIds.length
+  })
+
+  // A test that adds rows takes them out again, pass or fail, so the next one
+  // sees only the fixture above.
+  afterEach(async () => {
+    const own = itemIds.splice(fixtureItemCount)
+    if (!own.length) return
+    await pool.query('delete from user_media_interactions where media_item_id = any($1)', [own])
+    await pool.query('delete from media_items where id = any($1)', [own])
   })
 
   after(async () => {
@@ -168,8 +180,9 @@ describe('activity feed', { skip: skipWithoutDatabase }, () => {
     const burst = Date.now() + 10_000
     for (let i = 0; i < 7; i++) await log(friend, await newItem(`Burst ${i}`), burst - i)
 
-    // Earlier tests leave more of the friend's rows right behind it, so the run
-    // is measured off the whole feed rather than assumed to be the seven.
+    // The fixture's own newest log row of the friend's sits right behind the
+    // burst, so the run is measured off the whole feed rather than assumed to
+    // be the seven.
     const whole = await loadFeedPage(db, viewer, 50)
     const runLength = whole.items.findIndex((item) => groupKeyOf(item) !== `log:${friend}`)
     assert.ok(runLength >= 7)

@@ -47,7 +47,7 @@ const drawerStyle = css({
     [`${drawerOpen} .drawer-arrow::before`]: { content: '"▲"' },
     [`${drawerOpen} .drawer-hint`]: { display: 'block' },
   },
-} as Parameters<typeof css>[0])
+})
 
 export interface DrawerSection {
   key: SectionKey
@@ -99,12 +99,12 @@ function LastLine(handle: Handle<{ batchId: string; last: LastAction }>) {
       const one = last.rows.length === 1
       text = (
         <>
-          {one ? only!.title : last.rows.length}
+          {one ? only.title : last.rows.length}
           <span mix={muted}> {one ? 'is' : 'are'} back</span>
         </>
       )
       end = (
-        <Link href={`#${one ? rowAnchor(only!.id) : groupAnchor(last.section)}`} variant="subtle">
+        <Link href={`#${one ? rowAnchor(only.id) : groupAnchor(last.section)}`} variant="subtle">
           Show {one ? 'it' : 'them'}
         </Link>
       )

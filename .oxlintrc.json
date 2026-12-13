@@ -1,0 +1,54 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "node"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    // node:test's describe/it return promises nobody awaits, by design.
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          {
+            "from": "package",
+            "package": "node:test",
+            "name": ["describe", "it", "test", "before", "after", "beforeEach", "afterEach", "suite"]
+          }
+        ]
+      }
+    ],
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+
+    // Off: style, not bugs.
+    "unicorn/consistent-function-scoping": "off",
+    "eslint/no-shadow": "off",
+    "typescript/consistent-return": "off",
+    // Off: flags sorting a fresh copy (`[...xs].sort()`), which is the common case here.
+    "unicorn/no-array-sort": "off",
+    // Off: `s.enum_` is the remix schema API's name, not ours.
+    "eslint/no-underscore-dangle": "off",
+    // Off: flags every narrowing `as`, which the database row and fixture code relies on.
+    "typescript/no-unsafe-type-assertion": "off",
+    // Off: flags passing a transaction where a Db is expected, which is how the data layer works.
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    // Off: row types say number and boolean, but pg hands bigint columns back as strings and
+    // columns can be null, so `Number(row.created_at)` and `row.is_lucky === true` are
+    // deliberate runtime guards the type information can't see.
+    "typescript/no-unnecessary-type-conversion": "off",
+    "typescript/no-unnecessary-boolean-literal-compare": "off"
+  },
+  "overrides": [
+    {
+      "files": ["test/**"],
+      "rules": {
+        // Tests interpolate made-up keys and sort small string lists for comparison.
+        "typescript/restrict-template-expressions": "off",
+        "typescript/require-array-sort-compare": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["public/vendor/**"]
+}

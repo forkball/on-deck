@@ -159,7 +159,7 @@ describe('title catalog', () => {
       assert.deepEqual(
         rungs.map((rung) => rung.part).sort(),
         ['adjective', 'adjective', 'noun', 'noun'],
-        rungs[0]!.requirement,
+        rungs[0].requirement,
       )
     }
   })
@@ -214,7 +214,7 @@ describe('title unlocks', { skip: skipWithoutDatabase }, () => {
          values ('movie', 'test', $1, $2, '{"tags":["horror"]}'::jsonb, 1.5, $3) returning id`,
         [`titles-${stamp}-${index}`, `Scary ${index}`, stamp],
       )
-      itemIds.push(item!.id)
+      itemIds.push(item.id)
     }
   })
 

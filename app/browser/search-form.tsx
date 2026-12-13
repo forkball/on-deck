@@ -48,7 +48,7 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
     signal: handle.signal,
     onChange: (state) => {
       suggestState = state
-      handle.update()
+      void handle.update()
     },
   })
 
@@ -71,7 +71,7 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
           css({ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }),
           on('submit', () => {
             submitting = true
-            handle.update()
+            void handle.update()
           }),
         ]}
       >
@@ -84,7 +84,7 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
                 (event) => {
                   if (!(event.target instanceof Node) || node.contains(event.target)) return
                   suggestState = EMPTY_SUGGEST_STATE
-                  handle.update()
+                  void handle.update()
                 },
                 { signal },
               )
@@ -101,12 +101,12 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
                 on('input', (event) => {
                   query = (event.target as HTMLInputElement).value
                   fetcher.query(query)
-                  handle.update()
+                  void handle.update()
                 }),
                 on('keydown', (event) => {
                   if (event.key !== 'Escape') return
                   suggestState = EMPTY_SUGGEST_STATE
-                  handle.update()
+                  void handle.update()
                 }),
               ]}
             />

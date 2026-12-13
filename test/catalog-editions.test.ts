@@ -287,7 +287,7 @@ describe('the Long Halloween search', () => {
       'Batman: The Long Halloween Deluxe Edition The Prequel: Haunted Knight',
     ])
     // The card kept is the one logged, not a repackaging of it.
-    assert.equal(entries[0]!.kind === 'single' && entries[0]!.result.logged, true)
+    assert.equal(entries[0].kind === 'single' && entries[0].result.logged, true)
   })
 })
 
@@ -495,10 +495,7 @@ describe('two untagged runs of one title', () => {
       { title: 'Batman #1', creators: snyder },
       { title: 'Batman #2', creators: ['David Finch'] },
     ])
-    assert.deepEqual(kings!.kind === 'issues' && kings!.issues.map((i) => i.creators), [
-      king,
-      ['David Finch'],
-    ])
+    assert.deepEqual(kings.kind === 'issues' && kings.issues.map((i) => i.creators), [king, ['David Finch']])
   })
 
   it('leaves one run whole, however its credits disagree, while no number repeats', () => {

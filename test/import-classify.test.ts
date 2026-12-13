@@ -279,7 +279,7 @@ describe('inlineAlternates', () => {
   it('only applies to rows flagged for having no year', () => {
     const drift = classifyMatch({ title: 'Nosferatu', year: 2025 }, film('Nosferatu', 2024, 'n24'))
     const results = [film('Nosferatu', 2024, 'n24'), film('Nosferatu', 1922, 'n22')]
-    assert.equal(inlineAlternates({ title: 'Nosferatu', year: 2025 }, drift, results[0]!, results), null)
+    assert.equal(inlineAlternates({ title: 'Nosferatu', year: 2025 }, drift, results[0], results), null)
   })
 })
 

@@ -256,7 +256,7 @@ export function surnameKey(name: string | null | undefined): string {
   const words = normalizeTitle(name ?? '')
     .split(' ')
     .filter(Boolean)
-  while (words.length > 1 && isNameSuffix(words[words.length - 1]!)) words.pop()
+  while (words.length > 1 && isNameSuffix(words[words.length - 1])) words.pop()
   return words[words.length - 1] ?? ''
 }
 

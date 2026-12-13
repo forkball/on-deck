@@ -2,18 +2,26 @@
 
 ## Commands
 
+Every script is in `package.json`; setup is in `README.md`.
+
 ```sh
-npm i
-npm run start
-npm test
-npm run typecheck
-npm run check   # before every push: format, typecheck, tests — what CI runs
+npm run check   # before every push: format, lint, typecheck, tests — what CI runs
+npm run format  # fixes formatting
 ```
 
 Run `npm run check` before pushing, every time, and fix what it finds rather
-than pushing for CI to find it. It is CI's `verify` job minus the release
-step: `format:check` (oxfmt), then `typecheck`, then the tests. `npm run format`
-fixes formatting.
+than pushing for CI to find it. It is CI's `verify` job
+(`.github/workflows/ci.yml`, which `main` requires before it accepts a pull
+request) minus the release step: `format:check` (oxfmt), then `lint`, then
+`typecheck`, then the tests.
+
+`npm i` installs a pre-commit hook that lints and formats staged files. Don't
+skip it with `--no-verify`; `npm run check` and CI run the same and more.
+
+Lint (`oxlint` with type information, `.oxlintrc.json`) findings are fixed, not
+silenced. The config turns off only rules that misread this codebase or are
+style, each with its reason beside it; a disable for one line
+(`// oxlint-disable-next-line <rule> -- <reason>`) says why on that line.
 
 `npm run typecheck` fails on more than types:
 
@@ -36,15 +44,39 @@ Database-backed tests skip unless `DATABASE_URL` is set, so `npm run check`
 can pass with them unrun. CI runs them against Postgres. A change that touches
 `app/data`, a controller or a migration needs them run locally first: `npm run
 db:up && npm run db:migrate` with Docker, or any Postgres 17 with
-`DATABASE_URL` pointed at it. Say which you ran when you report a change as
-tested. Every database-backed test file skips on `skipWithoutDatabase` from
-`test/support/db.ts` (`describe('…', { skip: skipWithoutDatabase }, …)`), so
-the whole suite names one way to run them; don't spell the check again.
+`DATABASE_URL` pointed at it — never the hosted database (see `.env.example`).
+Say which you ran when you report a change as tested. Every database-backed
+test file skips on `skipWithoutDatabase` from `test/support/db.ts`
+(`describe('…', { skip: skipWithoutDatabase }, …)`), so the whole suite names
+one way to run them; don't spell the check again.
 
 Work handed to another agent or session is not checked until you check it.
 Its report of what passed is a claim: run `npm run check` on its branch
 yourself before opening or merging its pull request, and read its diff for
 anything its summary leaves out.
+
+## Writing Docs
+
+`README.md` is for a person setting the project up; this file is for whoever
+changes it. Both go stale the same way — by holding a copy of something that
+lives somewhere else — so:
+
+- Point at the file that holds a fact; don't repeat it. Scripts are in
+  `package.json`, variables and secrets in `.env.example`, what CI runs in
+  `.github/workflows/ci.yml`, formatter and lint settings in their config files.
+  A list copied out of one of those is wrong the first time someone edits the
+  original.
+- No numbers that change on their own: test counts, file counts, versions,
+  dates, "the three providers". Say what the thing is, not how many there are.
+- A reason goes beside what it explains: why a lint rule is off in
+  `.oxlintrc.json`, why a file is ignored in `.oxfmtrc.json`, why code is shaped
+  the way it is in a comment on it (see Comments below). The docs say where to
+  look, not the reason again.
+- Docs say what the code can't: why a boundary sits where it does, what is
+  dangerous, what was tried and dropped. What the code already shows — the
+  arguments a function takes, the fields a table has — they leave to the code.
+- Renaming or moving something a doc names means updating the doc in the same
+  change. Search both files for the old name before finishing.
 
 ## Building Features
 

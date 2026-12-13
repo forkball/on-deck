@@ -66,7 +66,7 @@ export const NotificationBell = clientEntry<NotificationBellProps>(
                   .then((data: { count: number }) => {
                     count = data.count
                     loaded = true
-                    handle.update()
+                    void handle.update()
                   })
                   .catch(() => {})
               }
