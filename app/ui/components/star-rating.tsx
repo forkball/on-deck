@@ -20,6 +20,9 @@ export function StarIcon(handle: Handle<{ variant: 'outline' | 'filled'; size?: 
         height={size}
         mix={css({
           display: 'block',
+          // UIkit caps svg at max-width: 100%, which would shrink the star to
+          // fit the half-width clip in StarRatingDisplay instead of cropping it.
+          maxWidth: 'none',
           color: 'var(--text)',
           fill: variant === 'filled' ? 'var(--star)' : 'none',
         })}
