@@ -81,7 +81,7 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
     assert.equal(response.status, 303)
     const match = response.location?.match(/^\/profile\/imports\/([0-9a-f-]+)$/)
     assert.ok(match, `expected a redirect to the staged batch, got ${response.location}`)
-    return match[1]!
+    return match[1]
   }
 
   // Stages, matches and saves the library: a member who has imported before.
@@ -93,12 +93,12 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
 
   before(async () => {
     process.env.STEAM_API_KEY = 'test-key'
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input)
       if (url.hostname !== 'api.steampowered.com') return realFetch(input, init)
       steam.calls.push(url.pathname)
       return steam.respond(url)
-    }) as typeof fetch
+    }
 
     me = await insertUser('steam-import', await hashPassword(PASSWORD))
     await db.update(users, me.id, { steam_id: STEAM_ID, steam_persona: 'old name' })
@@ -215,12 +215,12 @@ describe('a steam library import', { skip: skipWithoutDatabase }, () => {
       ],
     )
 
-    const { model } = await loadReview(db, matched!)
+    const { model } = await loadReview(db, matched)
     assert.equal(model.duplicates.length, 0)
     assert.equal(model.uncertain.length, 0)
     assert.equal(model.notFound.length, 1)
 
-    const saved = await saveBatch(db, matched!)
+    const saved = await saveBatch(db, matched)
     assert.equal(saved?.saved, 2)
     const { rows: logged } = await pool.query<{ status: string; source: string; external_id: string }>(
       `select i.status, i.source, m.external_id

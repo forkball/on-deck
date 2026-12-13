@@ -109,9 +109,9 @@ describe('file import upload', () => {
 
     assert.equal(response.status, 400)
     assert.equal(rendered.length, 1)
-    assert.equal(rendered[0]!.props.error, 'Choose a file first.')
-    assert.equal(rendered[0]!.type, stubPage)
-    assert.equal(rendered[0]!.props.displayName, 'Ada')
+    assert.equal(rendered[0].props.error, 'Choose a file first.')
+    assert.equal(rendered[0].type, stubPage)
+    assert.equal(rendered[0].props.displayName, 'Ada')
   })
 
   it('refuses an empty file, without parsing', async () => {
@@ -120,7 +120,7 @@ describe('file import upload', () => {
     const response = await actionsWith(neverParsed).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'Choose a file first.')
+    assert.equal(rendered[0].props.error, 'Choose a file first.')
   })
 
   it('refuses a field holding something that is not a file', async () => {
@@ -130,7 +130,7 @@ describe('file import upload', () => {
     const response = await actionsWith(neverParsed).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'Choose a file first.')
+    assert.equal(rendered[0].props.error, 'Choose a file first.')
   })
 
   it('reads the field the config names, not another one', async () => {
@@ -142,7 +142,7 @@ describe('file import upload', () => {
     const response = await actionsWith(neverParsed).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'Choose a file first.')
+    assert.equal(rendered[0].props.error, 'Choose a file first.')
   })
 
   it('refuses an upload that parsed to no rows', async () => {
@@ -152,7 +152,7 @@ describe('file import upload', () => {
     const response = await actionsWith(async () => ({ rows: [] })).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'Nothing importable in there.')
+    assert.equal(rendered[0].props.error, 'Nothing importable in there.')
   })
 
   it("reports a parser's own message, since it is written to be read", async () => {
@@ -166,7 +166,7 @@ describe('file import upload', () => {
     }).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'That looks like a single file rather than the export archive.')
+    assert.equal(rendered[0].props.error, 'That looks like a single file rather than the export archive.')
   })
 
   it('shows the general message, not the cause, for an error not written for the page', async (t) => {
@@ -181,9 +181,9 @@ describe('file import upload', () => {
     }).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'Something went wrong reading that file.')
+    assert.equal(rendered[0].props.error, 'Something went wrong reading that file.')
     assert.equal(logged.mock.callCount(), 1)
-    assert.match(String(logged.mock.calls[0]!.arguments[1]), /import_batches/)
+    assert.match(String(logged.mock.calls[0].arguments[1]), /import_batches/)
   })
 
   it('reaches the real parsers through ImportError, so their wording still shows', async () => {
@@ -194,7 +194,7 @@ describe('file import upload', () => {
       context,
     )
 
-    assert.match(rendered[0]!.props.error!, /single file rather than the export archive/)
+    assert.match(rendered[0].props.error!, /single file rather than the export archive/)
   })
 
   it('falls back to a general message when a parser throws a non-Error', async (t) => {
@@ -207,7 +207,7 @@ describe('file import upload', () => {
     }).upload(context)
 
     assert.equal(response.status, 400)
-    assert.equal(rendered[0]!.props.error, 'Something went wrong reading that file.')
+    assert.equal(rendered[0].props.error, 'Something went wrong reading that file.')
   })
 
   it('hands the parser the uploaded file itself, so decoding stays per source', async () => {
@@ -234,8 +234,8 @@ describe('file import index', () => {
 
     await actionsWith(neverParsed).index(context)
 
-    assert.equal(rendered[0]!.props.pendingHref, '/profile/imports/batch-1')
-    assert.equal(rendered[0]!.props.displayName, 'Ada')
+    assert.equal(rendered[0].props.pendingHref, '/profile/imports/batch-1')
+    assert.equal(rendered[0].props.displayName, 'Ada')
   })
 
   it('offers nothing when no import is waiting', async () => {
@@ -243,6 +243,6 @@ describe('file import index', () => {
 
     await actionsWith(neverParsed).index(context)
 
-    assert.equal(rendered[0]!.props.pendingHref, undefined)
+    assert.equal(rendered[0].props.pendingHref, undefined)
   })
 })

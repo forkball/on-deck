@@ -69,13 +69,13 @@ describe('following log activity', { skip: skipWithoutDatabase }, () => {
 
   it('names the person who logged it', async () => {
     const [entry] = await listFollowingLogActivity(viewer, 10)
-    assert.match(entry!.actor.label, /^feed-friend-/)
+    assert.match(entry.actor.label, /^feed-friend-/)
   })
 
   it('takes the newest rows up to the limit', async () => {
     const entries = await listFollowingLogActivity(viewer, 1)
     assert.equal(entries.length, 1)
-    assert.equal(entries[0]!.item?.title, 'Newer')
+    assert.equal(entries[0].item?.title, 'Newer')
   })
 
   it('is empty for someone following nobody', async () => {

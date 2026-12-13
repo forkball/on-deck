@@ -77,38 +77,38 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
   it('lets a hand assignment win, and hands the member back when it is removed', async () => {
     const [heldBack, tester] = members
     await setRolloutPercent(db, KEY, 100)
-    await assignFlag(db, KEY, heldBack!.id, false)
-    assert.equal(await isFeatureEnabled(db, KEY, heldBack!), false)
+    await assignFlag(db, KEY, heldBack.id, false)
+    assert.equal(await isFeatureEnabled(db, KEY, heldBack), false)
 
     await setRolloutPercent(db, KEY, 0)
-    await assignFlag(db, KEY, tester!.id, true)
-    assert.equal(await isFeatureEnabled(db, KEY, tester!), true)
+    await assignFlag(db, KEY, tester.id, true)
+    assert.equal(await isFeatureEnabled(db, KEY, tester), true)
 
-    await unassignFlag(db, KEY, tester!.id)
-    assert.equal(await isFeatureEnabled(db, KEY, tester!), false)
-    await unassignFlag(db, KEY, heldBack!.id)
+    await unassignFlag(db, KEY, tester.id)
+    assert.equal(await isFeatureEnabled(db, KEY, tester), false)
+    await unassignFlag(db, KEY, heldBack.id)
   })
 
   // Switching someone again replaces what they had rather than adding a row.
   it('keeps one assignment per member', async () => {
     const [member] = members
-    await assignFlag(db, KEY, member!.id, true)
-    await assignFlag(db, KEY, member!.id, false)
+    await assignFlag(db, KEY, member.id, true)
+    await assignFlag(db, KEY, member.id, false)
 
     const assignments = await loadFlagAssignments(db, KEY)
     assert.deepEqual(
       assignments.map(({ userId, enabled }) => ({ userId, enabled })),
-      [{ userId: member!.id, enabled: false }],
+      [{ userId: member.id, enabled: false }],
     )
-    assert.equal(assignments[0]!.label, member!.displayName)
-    await unassignFlag(db, KEY, member!.id)
+    assert.equal(assignments[0].label, member.displayName)
+    await unassignFlag(db, KEY, member.id)
   })
 
   it('counts who is switched on and off', async () => {
     const [a, b, c] = members
-    await assignFlag(db, KEY, a!.id, true)
-    await assignFlag(db, KEY, b!.id, true)
-    await assignFlag(db, KEY, c!.id, false)
+    await assignFlag(db, KEY, a.id, true)
+    await assignFlag(db, KEY, b.id, true)
+    await assignFlag(db, KEY, c.id, false)
 
     const summary = (await loadFlagSummaries(db)).get(KEY)
     assert.equal(summary?.forcedOn, 2)
@@ -127,9 +127,9 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
     const fresh = `${KEY}_fresh` as FeatureFlagKey
     const [member, other] = members
     try {
-      await assignFlag(db, fresh, member!.id, true)
-      assert.equal(await isFeatureEnabled(db, fresh, member!), true)
-      assert.equal(await isFeatureEnabled(db, fresh, other!), false)
+      await assignFlag(db, fresh, member.id, true)
+      assert.equal(await isFeatureEnabled(db, fresh, member), true)
+      assert.equal(await isFeatureEnabled(db, fresh, other), false)
       assert.equal((await loadFlagSummaries(db)).get(fresh)?.rolloutPercent, 0)
     } finally {
       await deleteTestFlags(fresh)
@@ -146,7 +146,7 @@ describe('feature flag state', { skip: skipWithoutDatabase }, () => {
     const [member] = members
     const keys = [longGone, justGone, stillDefined]
     try {
-      for (const key of keys) await assignFlag(db, key, member!.id, true)
+      for (const key of keys) await assignFlag(db, key, member.id, true)
       const weekAndADayAgo = now - FLAG_RETIREMENT_GRACE_MS - 24 * 60 * 60 * 1000
       await pool.query('update feature_flags set last_defined_at = $2 where key = any($1)', [
         [longGone, stillDefined],

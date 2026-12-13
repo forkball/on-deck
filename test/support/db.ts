@@ -38,7 +38,7 @@ export async function insertUser(tag: string, passwordHash = 'x'): Promise<TestU
      values ($1, $2, $3, $4) returning id`,
     [email, passwordHash, displayName, Date.now()],
   )
-  return { id: rows[0]!.id, email, displayName }
+  return { id: rows[0].id, email, displayName }
 }
 
 // Deletes what a test's users touched, in an order the foreign keys allow.

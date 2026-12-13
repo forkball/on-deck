@@ -804,7 +804,7 @@ describe('searchForPicks', () => {
     const asked: string[] = []
     const local = new Map([[1, hit('b from catalog')]])
 
-    const matches = await searchForPicks('book', three, local as never, async (_type, query) => {
+    const matches = await searchForPicks('book', three, local, async (_type, query) => {
       asked.push(queryWords(query))
       return [hit(queryWords(query))]
     })
@@ -842,7 +842,7 @@ describe('searchForPicks', () => {
   it('still returns what the local catalog answered when every search failed', async () => {
     const local = new Map([[0, hit('a from catalog')]])
 
-    const matches = await searchForPicks('book', three, local as never, async () => {
+    const matches = await searchForPicks('book', three, local, async () => {
       throw new TypeError('fetch failed')
     })
 

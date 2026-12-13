@@ -393,16 +393,16 @@ function lastAction(
   if (latest === since) return null
   const touched = rows.filter((row) => row.updatedAt === latest)
   const [first] = touched
-  const section = sectionOf(first!)
+  const section = sectionOf(first)
   if (!section) return null
 
-  const kind = first!.acceptedBy
+  const kind = first.acceptedBy
   if (kind && touched.every((row) => row.state === 'confirmed' && row.acceptedBy === kind)) {
     return { kind: 'accepted', bulk: kind, count: touched.length }
   }
   if (touched.every((row) => row.state === 'uncertain' || row.state === 'not_found')) {
     return { kind: 'back', rows: touched, section }
   }
-  const entry = touched.length === 1 ? answered[section].find(({ row }) => row.id === first!.id) : undefined
+  const entry = touched.length === 1 ? answered[section].find(({ row }) => row.id === first.id) : undefined
   return entry ? { kind: 'answered', entry } : null
 }

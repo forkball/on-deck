@@ -77,7 +77,7 @@ export async function postMultipart(path: string, body: FormData): Promise<Route
 export function sessionCookieFrom(response: RouterResponse): string | null {
   const prefix = `${sessionCookie.name}=`
   const setCookie = response.headers.getSetCookie().find((value) => value.startsWith(prefix))
-  return setCookie ? setCookie.split(';')[0]! : null
+  return setCookie ? setCookie.split(';')[0] : null
 }
 
 // Logs in through the login form and answers the session cookie, failing the

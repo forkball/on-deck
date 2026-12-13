@@ -32,8 +32,8 @@ describe('unticking a bulk accept', { skip: skipWithoutDatabase }, () => {
        values ('movie', 'test', $1, 'Kwaidan', '{}'::jsonb, $2) returning id, external_id`,
       [`${externalId}-${Date.now()}-${Math.random()}`, Date.now()],
     )
-    itemIds.push(item!.id)
-    return item!
+    itemIds.push(item.id)
+    return item
   }
 
   before(async () => {
@@ -78,32 +78,32 @@ describe('unticking a bulk accept', { skip: skipWithoutDatabase }, () => {
     const batch = (await loadBatch(db, batchId, userId))!
     const [kwaidan, ran] = await loadRows(db, batchId)
 
-    await confirmRow(db, batch, ran!.id)
-    await acceptBulk(db, batch, 'year', [kwaidan!.id])
-    assert.equal((await loadRows(db, batchId)).find((row) => row.id === kwaidan!.id)?.accepted_by, 'year')
+    await confirmRow(db, batch, ran.id)
+    await acceptBulk(db, batch, 'year', [kwaidan.id])
+    assert.equal((await loadRows(db, batchId)).find((row) => row.id === kwaidan.id)?.accepted_by, 'year')
 
     await unacceptBulk(db, batch, 'year')
 
     const after = new Map((await loadRows(db, batchId)).map((row) => [row.id, row]))
-    assert.equal(after.get(kwaidan!.id)?.state, 'uncertain')
-    assert.equal(after.get(kwaidan!.id)?.reason, 'year_drift')
-    assert.equal(after.get(kwaidan!.id)?.year_delta, 1)
-    assert.equal(after.get(kwaidan!.id)?.accepted_by, null)
-    assert.equal(after.get(ran!.id)?.state, 'confirmed')
+    assert.equal(after.get(kwaidan.id)?.state, 'uncertain')
+    assert.equal(after.get(kwaidan.id)?.reason, 'year_drift')
+    assert.equal(after.get(kwaidan.id)?.year_delta, 1)
+    assert.equal(after.get(kwaidan.id)?.accepted_by, null)
+    assert.equal(after.get(ran.id)?.state, 'confirmed')
   })
 
   it('reopens an answered row as a question again', async () => {
     const batch = (await loadBatch(db, batchId, userId))!
     const [kwaidan] = await loadRows(db, batchId)
 
-    await skipRow(db, batch, kwaidan!.id)
-    assert.equal(await reopenRow(db, batch, kwaidan!.id), true)
-    const row = (await loadRows(db, batchId)).find((candidate) => candidate.id === kwaidan!.id)
+    await skipRow(db, batch, kwaidan.id)
+    assert.equal(await reopenRow(db, batch, kwaidan.id), true)
+    const row = (await loadRows(db, batchId)).find((candidate) => candidate.id === kwaidan.id)
     assert.equal(row?.state, 'uncertain')
     assert.equal(row?.reason, 'year_drift')
 
     // Only an answer can be undone.
-    assert.equal(await reopenRow(db, batch, kwaidan!.id), false)
+    assert.equal(await reopenRow(db, batch, kwaidan.id), false)
   })
 
   it('undoing a picked film restores the match it replaced', async () => {
@@ -111,7 +111,7 @@ describe('unticking a bulk accept', { skip: skipWithoutDatabase }, () => {
     const ours = await newItem('ours')
     const picked = await newItem('picked')
     const [kwaidan] = await loadRows(db, batchId)
-    await recordMatch(db, kwaidan!.id, {
+    await recordMatch(db, kwaidan.id, {
       state: 'uncertain',
       reason: 'year_drift',
       yearDelta: 1,
@@ -119,11 +119,11 @@ describe('unticking a bulk accept', { skip: skipWithoutDatabase }, () => {
       mediaItemId: ours.id,
     })
 
-    const staged = (await loadRows(db, batchId)).find((row) => row.id === kwaidan!.id)!
+    const staged = (await loadRows(db, batchId)).find((row) => row.id === kwaidan.id)!
     await pointRowAt(db, staged, picked)
-    await reopenRow(db, batch, kwaidan!.id)
+    await reopenRow(db, batch, kwaidan.id)
 
-    const row = (await loadRows(db, batchId)).find((candidate) => candidate.id === kwaidan!.id)
+    const row = (await loadRows(db, batchId)).find((candidate) => candidate.id === kwaidan.id)
     assert.equal(row?.state, 'uncertain')
     assert.equal(row?.media_item_id, ours.id)
     assert.equal(row?.matched_external_id, ours.external_id)

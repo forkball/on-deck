@@ -133,7 +133,7 @@ function capturingSender(): { send: SendMail; sent: MailMessage[]; lastToken: ()
     lastToken: () => {
       const match = sent.at(-1)?.text.match(/token=([A-Za-z0-9_-]+)/)
       assert.ok(match, 'no token in the last email')
-      return match[1]!
+      return match[1]
     },
   }
 }
@@ -153,7 +153,7 @@ describe('password reset requests', { skip: skipWithoutDatabase }, () => {
       await requestPasswordReset(db, user.email.toUpperCase(), { linkFor, send: mail.send }),
       'sent',
     )
-    assert.equal(mail.sent[0]!.to, user.email)
+    assert.equal(mail.sent[0].to, user.email)
     assert.equal(await isResetUsable(db, mail.lastToken()), true)
 
     assert.equal(

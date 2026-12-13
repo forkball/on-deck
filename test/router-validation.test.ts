@@ -26,7 +26,7 @@ describe('request validation', { skip: skipWithoutDatabase, concurrency: true },
     const { rows } = await pool.query<{ id: number }>('select id from import_rows where batch_id = $1', [
       bookBatchId,
     ])
-    bookRowId = rows[0]!.id
+    bookRowId = rows[0].id
   })
 
   after(async () => {

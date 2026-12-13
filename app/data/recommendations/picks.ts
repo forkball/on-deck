@@ -304,10 +304,10 @@ export function buildPicksPrompt(
         ? subject
           ? `\n\n${subject} has explicitly ruled these out as not interesting — never suggest them, and treat ` +
             `them as a signal about what to steer away from more broadly: ` +
-            `${JSON.stringify(excluded.rejected.slice(0, REJECTED_TITLES_IN_PROMPT))}`
+            JSON.stringify(excluded.rejected.slice(0, REJECTED_TITLES_IN_PROMPT))
           : `\n\nThey've explicitly said they're not interested in these — never suggest them, and treat them ` +
             `as a signal about what to steer away from more broadly: ` +
-            `${JSON.stringify(excluded.rejected.slice(0, REJECTED_TITLES_IN_PROMPT))}`
+            JSON.stringify(excluded.rejected.slice(0, REJECTED_TITLES_IN_PROMPT))
         : ''),
     requestedCount,
     hasFilters,

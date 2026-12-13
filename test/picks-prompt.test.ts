@@ -46,14 +46,14 @@ const expected: Record<keyof typeof everyLever, RegExp> = {
 describe('buildPicksPrompt', () => {
   for (const key of Object.keys(everyLever) as (keyof typeof everyLever)[]) {
     it(`carries the ${key} lever into the prompt`, () => {
-      const prompt = promptFor({ [key]: everyLever[key] } as RecommendationFilters)
+      const prompt = promptFor({ [key]: everyLever[key] })
 
       assert.match(prompt, expected[key])
     })
   }
 
   it('carries all of them at once', () => {
-    const prompt = promptFor(everyLever as RecommendationFilters)
+    const prompt = promptFor(everyLever)
 
     for (const pattern of Object.values(expected)) assert.match(prompt, pattern)
   })

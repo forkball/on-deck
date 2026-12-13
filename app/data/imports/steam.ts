@@ -125,10 +125,10 @@ export function planEditionMerge(rows: EditionRow[]): EditionMerge {
     )
     const status = group.reduce<LogStatus>(
       (best, row) => (STATUS_RANK[row.logStatus] > STATUS_RANK[best] ? row.logStatus : best),
-      keep!.logStatus,
+      keep.logStatus,
     )
 
-    if (status !== keep!.logStatus) merge.restatus.push({ id: keep!.id, logStatus: status })
+    if (status !== keep.logStatus) merge.restatus.push({ id: keep.id, logStatus: status })
     merge.drop.push(...rest.map((row) => row.id))
   }
 

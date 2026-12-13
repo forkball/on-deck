@@ -136,7 +136,7 @@ function tag(item: string, name: string): string | null {
   const pattern = new RegExp(`<${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}>([\\s\\S]*?)</`)
   const match = item.match(pattern)
   if (!match) return null
-  const value = decodeEntities(match[1]!).trim()
+  const value = decodeEntities(match[1]).trim()
   return value === '' ? null : value
 }
 
@@ -167,7 +167,7 @@ function reviewText(item: string): string | null {
   if (!match) return null
 
   const text = decodeEntities(
-    match[1]!
+    match[1]
       .replace(LEADING_POSTER, '')
       // Paragraph breaks are the only structure worth keeping; everything else
       // becomes plain text.

@@ -105,7 +105,7 @@ async function main() {
     } catch (error) {
       failed++
       console.error(
-        `[failed]    row ${row.id} "${row.title}" — ${error instanceof Error ? error.message : error}`,
+        `[failed]    row ${row.id} "${row.title}" — ${error instanceof Error ? error.message : String(error)}`,
       )
     }
   }

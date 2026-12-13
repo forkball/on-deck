@@ -17,11 +17,11 @@ describe('parseLetterboxdFeed', () => {
   it('reads a diary entry off the recorded feed', () => {
     const [entry] = parseLetterboxdFeed(FIXTURE)
 
-    assert.equal(entry!.tmdbId, '891621')
-    assert.equal(entry!.title, 'Wild Horse Nine')
-    assert.equal(entry!.year, 2026)
-    assert.equal(entry!.rating, 3)
-    assert.equal(entry!.watchedAt, Date.parse('2026-09-03'))
+    assert.equal(entry.tmdbId, '891621')
+    assert.equal(entry.title, 'Wild Horse Nine')
+    assert.equal(entry.year, 2026)
+    assert.equal(entry.rating, 3)
+    assert.equal(entry.watchedAt, Date.parse('2026-09-03'))
   })
 
   // Two different dates, and the gap between them is the point: this entry was
@@ -31,8 +31,8 @@ describe('parseLetterboxdFeed', () => {
   it('reads the publication date apart from the watched date', () => {
     const [entry] = parseLetterboxdFeed(FIXTURE)
 
-    assert.equal(entry!.publishedAt, Date.parse('Fri, 4 Sep 2026 05:33:38 +1200'))
-    assert.notEqual(entry!.publishedAt, entry!.watchedAt)
+    assert.equal(entry.publishedAt, Date.parse('Fri, 4 Sep 2026 05:33:38 +1200'))
+    assert.notEqual(entry.publishedAt, entry.watchedAt)
   })
 
   it('drops the lists Letterboxd puts in the same feed', () => {
@@ -47,29 +47,29 @@ describe('parseLetterboxdFeed', () => {
   it('carries review text across as a note, without the poster', () => {
     const [review] = parseLetterboxdFeed(FIXTURE)
 
-    assert.ok(review!.notes)
-    assert.match(review!.notes, /^Another melancholically splenetic Martin McDonagh jag/)
+    assert.ok(review.notes)
+    assert.match(review.notes, /^Another melancholically splenetic Martin McDonagh jag/)
     // The description opens with the poster image and is HTML throughout.
-    assert.doesNotMatch(review!.notes, /<img|<p>|<\/p>/)
+    assert.doesNotMatch(review.notes, /<img|<p>|<\/p>/)
     // Paragraph breaks are the one piece of structure worth keeping.
-    assert.match(review!.notes, /\n\n/)
+    assert.match(review.notes, /\n\n/)
   })
 
   it('takes no note from a plain watch, whose description is boilerplate', () => {
     const [, watched] = parseLetterboxdFeed(FIXTURE)
 
-    assert.equal(watched!.title, 'Is God Is')
+    assert.equal(watched.title, 'Is God Is')
     // "Watched on Saturday August 22, 2026." is Letterboxd talking, not the
     // member — logging it as a note would fill the log with junk.
-    assert.equal(watched!.notes, null)
+    assert.equal(watched.notes, null)
   })
 
   it('reports an unrated watch as unrated rather than zero', () => {
     const [, , unrated] = parseLetterboxdFeed(FIXTURE)
 
-    assert.equal(unrated!.title, 'Girl with a Suitcase')
-    assert.equal(unrated!.rating, null)
-    assert.equal(unrated!.watchedAt, Date.parse('2026-08-11'))
+    assert.equal(unrated.title, 'Girl with a Suitcase')
+    assert.equal(unrated.rating, null)
+    assert.equal(unrated.watchedAt, Date.parse('2026-08-11'))
   })
 
   it('decodes entities in titles', () => {
@@ -83,7 +83,7 @@ describe('parseLetterboxdFeed', () => {
       </item>
     </channel></rss>`)
 
-    assert.equal(entries[0]!.title, "Sex, Lies & Videotape — Director's Cut")
+    assert.equal(entries[0].title, "Sex, Lies & Videotape — Director's Cut")
   })
 
   it('ignores an entry with no film id, whatever its guid says', () => {

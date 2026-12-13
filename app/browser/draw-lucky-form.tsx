@@ -54,7 +54,7 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
           }),
           on('submit', () => {
             submitting = true
-            handle.update()
+            void handle.update()
           }),
         ]}
       >
@@ -63,24 +63,24 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
           mode={mode}
           onModeChange={(next) => {
             mode = next
-            handle.update()
+            void handle.update()
           }}
           selectedFriendIds={selectedFriends}
           onToggleFriend={(id, checked) => {
             if (checked) selectedFriends.add(id)
             else selectedFriends.delete(id)
-            handle.update()
+            void handle.update()
           }}
           search={search}
           onSearchChange={(value) => {
             search = value
             page = 1
-            handle.update()
+            void handle.update()
           }}
           page={page}
           onPageChange={(next) => {
             page = next
-            handle.update()
+            void handle.update()
           }}
           findPeopleHref={findPeopleHref}
         />

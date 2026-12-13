@@ -125,7 +125,7 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
           }
           if (!response.ok) {
             consecutiveFailures++
-            if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) return void giveUp()
+            if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) return giveUp()
             continue
           }
 
@@ -168,7 +168,7 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
           }
         } catch {
           consecutiveFailures++
-          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) return void giveUp()
+          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) return giveUp()
         }
       }
     }

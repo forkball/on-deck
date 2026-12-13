@@ -66,10 +66,10 @@ export const ImportProgress = clientEntry<ImportProgressProps>(
                   // on regardless, so this just tries again.
                 }
 
-                timer = setTimeout(poll, POLL_MS)
+                timer = setTimeout(() => void poll(), POLL_MS)
               }
 
-              timer = setTimeout(poll, POLL_MS)
+              timer = setTimeout(() => void poll(), POLL_MS)
             }),
           ]}
         />

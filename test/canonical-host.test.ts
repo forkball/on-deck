@@ -7,10 +7,7 @@ describe('canonicalHost', () => {
   const passed = new Response('page')
 
   const run = (url: string, canonical: string | undefined, method = 'GET') =>
-    canonicalHost(canonical)(
-      { request: new Request(url, { method }) } as never,
-      (async () => passed) as never,
-    )
+    canonicalHost(canonical)({ request: new Request(url, { method }) } as never, async () => passed)
 
   it("sends Fly's own address to the real domain, keeping the path and query", async () => {
     const response = await run('http://on-deck.fly.dev/books/7?tab=log', 'whatsondeck.net')

@@ -429,7 +429,7 @@ export async function rematchCatalogItem(
     type,
     mediaItemId,
     externalId,
-    provider.getById,
+    (externalId) => provider.getById(externalId),
     provider.sourceName,
     provider.lookupFailedError,
   )

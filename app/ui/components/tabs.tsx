@@ -246,7 +246,7 @@ export function Tabs(handle: Handle<TabsProps>) {
           {runs.map((run) =>
             run.inPlace ? (
               <div
-                key={run.tabs[0]!.id}
+                key={run.tabs[0].id}
                 role="radiogroup"
                 mix={css({ display: 'contents', '& > *': { flexShrink: 0, whiteSpace: 'nowrap' } })}
               >

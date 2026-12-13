@@ -423,7 +423,7 @@ function bestOf(row: Row, candidates: CatalogSearchResult[]): CatalogSearchResul
       apart(a) - apart(b) ||
       (b.pageCount ?? 0) - (a.pageCount ?? 0)
     )
-  })[0]!
+  })[0]
 }
 
 // The second attempt, for a row an ISBN couldn't place. Accepted only when the
@@ -504,8 +504,10 @@ async function main() {
   console.log(
     `${rows.length} Open Library book row(s) to try${USER == null ? '' : `, from ${USER}'s shelf`}. ` +
       `Database: ${PRODUCTION ? 'PRODUCTION' : 'development'}. Mode: ${APPLY ? 'APPLY' : 'DRY RUN'}` +
-      `${MAX_REQUESTS == null ? '' : `, budget ${MAX_REQUESTS} Google Books request(s)`}` +
-      `${settled && settled.count > 0 ? `. ${settled.count} already settled and skipped${RETRY_SETTLED ? ' — no, re-asked, --retry-settled is set' : ''}` : ''}`,
+      (MAX_REQUESTS == null ? '' : `, budget ${MAX_REQUESTS} Google Books request(s)`) +
+      (settled && settled.count > 0
+        ? `. ${settled.count} already settled and skipped${RETRY_SETTLED ? ' — no, re-asked, --retry-settled is set' : ''}`
+        : ''),
   )
 
   const lines: ReportLine[] = []
@@ -619,7 +621,7 @@ async function main() {
   for (const line of lines) {
     console.log(
       `[${line.outcome}] row ${line.row.id} "${line.row.title}" — ${line.detail}` +
-        `${line.gains ? ` [${line.gains}]` : ''}`,
+        (line.gains ? ` [${line.gains}]` : ''),
     )
   }
 

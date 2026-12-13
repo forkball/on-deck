@@ -32,8 +32,8 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
        values ('movie', 'test', $1, $2, '{}'::jsonb, $3) returning id`,
       [`remember-${Date.now()}-${Math.random()}`, title, Date.now()],
     )
-    itemIds.push(item!.id)
-    return item!.id
+    itemIds.push(item.id)
+    return item.id
   }
 
   // A batch whose rows end up as given, then marked with `status`.
@@ -57,7 +57,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
     )
     const staged = await loadRows(db, batchId)
     for (const [i, row] of rows.entries()) {
-      await recordMatch(db, staged[i]!.id, {
+      await recordMatch(db, staged[i].id, {
         state: row.state as 'confirmed',
         reason: row.reason,
         yearDelta: null,
@@ -113,7 +113,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
       { rowIndex: 2, title: 'little women', year: null, rating: 4, consumedAt: null },
     ])
     const [row] = await loadRows(db, batchId)
-    await rememberRows(db, [{ rowId: row!.id, pastId: answers.get(answerKey(row!.raw_title, null))! }])
+    await rememberRows(db, [{ rowId: row.id, pastId: answers.get(answerKey(row.raw_title, null))! }])
     await finishMatching(db, batchId)
 
     const batch = (await loadBatch(db, batchId, userId))!
@@ -123,7 +123,7 @@ describe('remembering past import answers', { skip: skipWithoutDatabase }, () =>
     assert.equal(entry?.row.mediaItemId, littleWomen)
     assert.equal(model.last, null)
 
-    await reopenRow(db, batch, row!.id)
+    await reopenRow(db, batch, row.id)
     const [reopened] = await loadRows(db, batchId)
     assert.equal(reopened?.state, 'uncertain')
     assert.equal(reopened?.accepted_by, null)

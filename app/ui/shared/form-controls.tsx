@@ -264,7 +264,7 @@ function renderChoice(type: 'checkbox' | 'radio', props: ChoiceOptionProps): Rem
   return (
     <div class="choice" hidden={hidden}>
       <label class="choice-label">
-        <input {...({ ...input, type, class: joinClasses(`uk-${type}`, className) } as Props<'input'>)} />
+        <input {...{ ...input, type, class: joinClasses(`uk-${type}`, className) }} />
         <span>{children}</span>
       </label>
       {hint != null && hint !== false && <div class="choice-hint">{hint}</div>}

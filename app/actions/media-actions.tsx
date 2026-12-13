@@ -108,7 +108,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
         ),
       )
       const seriesIds = results.flatMap((entry, index) =>
-        entries[index]!.kind === 'issues' ? [entry.result.id] : [],
+        entries[index].kind === 'issues' ? [entry.result.id] : [],
       )
       for (const [id, interaction] of await getUserInteractionsForItems(db, identity.id, seriesIds)) {
         interactionsByItemId.set(id, interaction)

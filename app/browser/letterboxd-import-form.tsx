@@ -107,7 +107,7 @@ export const LetterboxdImportForm = clientEntry<LetterboxdImportFormProps>(
     function setFile(file: File | null) {
       fileName = file?.name ?? null
       fileSize = file?.size ?? null
-      handle.update()
+      void handle.update()
     }
 
     function clearFile() {
@@ -131,7 +131,7 @@ export const LetterboxdImportForm = clientEntry<LetterboxdImportFormProps>(
             css({ display: 'flex', flexDirection: 'column', gap: space[3] }),
             on('submit', () => {
               submitting = true
-              handle.update()
+              void handle.update()
             }),
           ]}
         >
@@ -156,12 +156,12 @@ export const LetterboxdImportForm = clientEntry<LetterboxdImportFormProps>(
                 event.preventDefault()
                 if (!dragActive) {
                   dragActive = true
-                  handle.update()
+                  void handle.update()
                 }
               }),
               on('dragleave', () => {
                 dragActive = false
-                handle.update()
+                void handle.update()
               }),
               on('drop', (event) => {
                 event.preventDefault()
@@ -194,7 +194,7 @@ export const LetterboxdImportForm = clientEntry<LetterboxdImportFormProps>(
                   pointerEvents: 'none',
                 }),
                 ref((node) => {
-                  inputNode = node as HTMLInputElement
+                  inputNode = node
                 }),
                 on('change', (event) => {
                   setFile((event.target as HTMLInputElement).files?.[0] ?? null)

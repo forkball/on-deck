@@ -34,7 +34,7 @@ describe('import row alternates', { skip: skipWithoutDatabase }, () => {
       { externalId: '9587', title: 'Little Women', releaseYear: 1994, creator: 'Gillian Armstrong' },
     ]
 
-    await recordMatch(db, row!.id, {
+    await recordMatch(db, row.id, {
       state: 'uncertain',
       reason: 'no_year',
       yearDelta: null,
@@ -52,7 +52,7 @@ describe('import row alternates', { skip: skipWithoutDatabase }, () => {
   it('reads none when matching had nothing to offer', async () => {
     const [row] = await loadRows(db, batchId)
 
-    await recordMatch(db, row!.id, {
+    await recordMatch(db, row.id, {
       state: 'uncertain',
       reason: 'no_year',
       yearDelta: null,

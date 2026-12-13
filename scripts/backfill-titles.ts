@@ -101,4 +101,5 @@ main()
     console.error(error)
     process.exitCode = 1
   })
+  // oxlint-disable-next-line typescript/no-misused-promises -- finally waits on a returned promise
   .finally(() => pool.end())

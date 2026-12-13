@@ -37,7 +37,7 @@ export async function loadMediaSummaries(
       type,
       {
         summary: profiles[index]?.summary ?? '',
-        profileUpdatedAt: profiles[index] ? Number(profiles[index]!.updated_at) : null,
+        profileUpdatedAt: profiles[index] ? Number(profiles[index].updated_at) : null,
         log: forType.slice(0, recentCount),
         total: forType.length,
       },

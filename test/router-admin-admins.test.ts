@@ -23,7 +23,7 @@ describe('the admin area and its admins', { skip: skipWithoutDatabase }, () => {
     const { rows } = await pool.query<{ is_admin: boolean }>('select is_admin from users where id = $1', [
       user.id,
     ])
-    return rows[0]!.is_admin
+    return rows[0].is_admin
   }
 
   before(async () => {

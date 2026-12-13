@@ -14,7 +14,7 @@ export interface MediaTabsProps {
   // Without this the tabs have no URL representation, so returning from a
   // detail page always lands on the first one. A media type, or the id of one
   // of `extraTabs`.
-  active?: ActiveMediaType | string
+  active?: string
   // The viewer's order for the media types (parseMediaOrder); the registry's
   // when not given.
   order?: readonly ActiveMediaType[]

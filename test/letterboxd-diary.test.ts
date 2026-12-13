@@ -51,7 +51,7 @@ function diaryFixture(
   const ext = (name: string) => `${tag}-${stamp}-${name}`
 
   before(async () => {
-    globalThis.fetch = (async () => new Response(body, { status: 200 })) as typeof fetch
+    globalThis.fetch = async () => new Response(body, { status: 200 })
     userId = (await insertUser(`${tag}-test`)).id
     for (const name of names) {
       const {
@@ -61,7 +61,7 @@ function diaryFixture(
          values ('movie', 'tmdb', $1, $2, '{}'::jsonb, $3) returning id`,
         [ext(name), name, stamp],
       )
-      ids.set(name, row!.id)
+      ids.set(name, row.id)
     }
   })
 
@@ -122,13 +122,13 @@ describe('syncing a diary that changed', { skip: skipWithoutDatabase }, () => {
     entry(diary.ext(FILM), { name: `Film ${FILM}`, guid, pubDate, watched })
 
   const older = () => [
-    entry(diary.ext(OTHERS[0]!), {
+    entry(diary.ext(OTHERS[0]), {
       name: `Film ${OTHERS[0]}`,
       guid: 1,
       pubDate: 'Mon, 1 Sep 2026 10:00:00 +0000',
       watched: '2026-08-31',
     }),
-    entry(diary.ext(OTHERS[1]!), {
+    entry(diary.ext(OTHERS[1]), {
       name: `Film ${OTHERS[1]}`,
       guid: 2,
       pubDate: 'Tue, 2 Sep 2026 10:00:00 +0000',

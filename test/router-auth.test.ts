@@ -85,7 +85,7 @@ describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => 
   // A cookie from before the Remix 3.4 upgrade, which changed the cookie's
   // form: still signed in, rather than every member logged out by the deploy.
   it('keeps a session cookie from before the upgrade signed in', async () => {
-    const response = await get('/profile', await legacySessionCookie({ userId: userIds[0]!, version: 0 }))
+    const response = await get('/profile', await legacySessionCookie({ userId: userIds[0], version: 0 }))
     assert.equal(response.status, 200)
   })
 
@@ -112,7 +112,7 @@ describe('login route', { skip: skipWithoutDatabase, concurrency: true }, () => 
         assert.equal(response.status, 303)
         assert.ok(response.location, 'expected a redirect target')
         assert.ok(
-          response.location!.startsWith('/') && !response.location!.startsWith('//'),
+          response.location.startsWith('/') && !response.location.startsWith('//'),
           `expected a same-origin relative path, got ${response.location}`,
         )
       })

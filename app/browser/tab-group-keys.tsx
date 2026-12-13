@@ -19,7 +19,7 @@ export const TabGroupKeys = clientEntry(import.meta.url, function TabGroupKeys()
         group.addEventListener(
           'keydown',
           (event) => {
-            const { key, target } = event as KeyboardEvent
+            const { key, target } = event
             if (key !== 'Home' && key !== 'End') return
             if (!(target instanceof HTMLInputElement) || target.parentElement !== group) return
             const radios = [...group.querySelectorAll<HTMLInputElement>(':scope > input[type="radio"]')]

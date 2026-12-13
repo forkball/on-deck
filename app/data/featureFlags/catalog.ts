@@ -33,6 +33,7 @@ export const FEATURE_FLAG_KEYS = Object.keys(FEATURE_FLAGS) as FeatureFlagKey[]
 // One flag's definition. Read through here rather than indexing FEATURE_FLAGS,
 // which typechecks to nothing while the catalog is empty.
 export function flagDefinition(key: FeatureFlagKey): FeatureFlagDefinition {
+  // oxlint-disable-next-line typescript/no-generated-empty-object-type -- the catalog may be empty, which is why this cast exists
   return (FEATURE_FLAGS as Record<FeatureFlagKey, FeatureFlagDefinition>)[key]
 }
 

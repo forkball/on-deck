@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit && node --import remix/node-tsx scripts/check-browser-bundle.ts && knip --no-progress",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint --type-aware --deny-warnings",
     "db:up": "docker compose up -d && docker compose exec -T postgres pg_isready -U ondeck -d ondeck",
     "db:down": "docker compose down",
     "db:migrate": "node --env-file-if-exists=.env --import remix/node-tsx db/migrate.ts up",
@@ -37,6 +37,7 @@
     "lint-staged": "^17.7.0",
     "oxfmt": "^0.68.0",
     "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "simple-git-hooks": "^2.14.0",
     "typescript": "latest"
   },
@@ -45,7 +46,7 @@
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs}": [
-      "oxlint --deny-warnings",
+      "oxlint --type-aware --deny-warnings",
       "oxfmt --no-error-on-unmatched-pattern"
     ],
     "*.{json,css,yml,yaml}": [

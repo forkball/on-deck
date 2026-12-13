@@ -43,7 +43,7 @@ export const LazyList = clientEntry<LazyListProps>(import.meta.url, function Laz
 
               if (shown == null) {
                 shown = initial
-                handle.update()
+                void handle.update()
               }
 
               const observer = new IntersectionObserver((entries) => {
@@ -53,7 +53,7 @@ export const LazyList = clientEntry<LazyListProps>(import.meta.url, function Laz
                   return
                 }
                 shown += step
-                handle.update()
+                void handle.update()
               })
               observer.observe(node)
               signal.addEventListener('abort', () => observer.disconnect())

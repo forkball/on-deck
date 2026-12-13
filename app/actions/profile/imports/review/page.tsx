@@ -8,7 +8,6 @@ import type { LastAction, ReviewModel, ReviewRow } from '../../../../data/import
 import { REVIEW_REASONS, reasonGroup } from '../../../../data/imports/classify.ts'
 import type { ImportBatch } from '../../../../data/schema.ts'
 import { mediaTypeUiFor } from '../../../../mediaTypes.ts'
-import type { MediaType } from '../../../../data/mediaItems.ts'
 import { routes } from '../../../../routes.ts'
 import { HeadingCount } from '../../../../ui/components/heading-count.tsx'
 import { Page } from '../../../../ui/components/page.tsx'
@@ -95,7 +94,7 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
   return () => {
     const { displayName, batch, model, saved, offerFeed, reviewsOnly, error } = handle.props
     const { counts, header } = model
-    const { singular, plural, pastParticiple, hrefs } = mediaTypeUiFor(batch.media_type as MediaType)
+    const { singular, plural, pastParticiple, hrefs } = mediaTypeUiFor(batch.media_type)
     const batchId = batch.id
     const uncertainGroups = reviewGroups(model, singular, plural)
     const notFound = backFirst(model.notFound, model.last)

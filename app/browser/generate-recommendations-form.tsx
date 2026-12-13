@@ -204,7 +204,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
             }),
             on('submit', () => {
               submitting = true
-              handle.update()
+              void handle.update()
             }),
           ]}
         >
@@ -215,7 +215,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               defaultChecked={!startLucky}
               mix={on('change', () => {
                 runKind = 'shortlist'
-                handle.update()
+                void handle.update()
               })}
               hint={
                 <>
@@ -238,7 +238,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               disabled={!luckyAvailable}
               mix={on('change', () => {
                 runKind = 'lucky'
-                handle.update()
+                void handle.update()
               })}
               hint={
                 <>
@@ -262,24 +262,24 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
             mode={mode}
             onModeChange={(next) => {
               mode = next
-              handle.update()
+              void handle.update()
             }}
             selectedFriendIds={selectedFriends}
             onToggleFriend={(id, checked) => {
               if (checked) selectedFriends.add(id)
               else selectedFriends.delete(id)
-              handle.update()
+              void handle.update()
             }}
             search={search}
             onSearchChange={(value) => {
               search = value
               page = 1
-              handle.update()
+              void handle.update()
             }}
             page={page}
             onPageChange={(next) => {
               page = next
-              handle.update()
+              void handle.update()
             }}
             findPeopleHref={findPeopleHref}
           />
@@ -291,7 +291,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               open={settingsOpen}
               mix={on('toggle', (event) => {
                 settingsOpen = (event.target as HTMLDetailsElement).open
-                handle.update()
+                void handle.update()
               })}
             >
               {/* Named on the summary when closed and not what the page
@@ -329,7 +329,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                     mix={on('change', (event) => {
                       if ((event.target as HTMLInputElement).checked) selectedSources.add(source.value)
                       else selectedSources.delete(source.value)
-                      handle.update()
+                      void handle.update()
                     })}
                   >
                     {source.label}
@@ -354,7 +354,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                       defaultValue=""
                       mix={on('change', (event) => {
                         decade = (event.target as HTMLSelectElement).value
-                        handle.update()
+                        void handle.update()
                       })}
                     >
                       <option value="">Any</option>
@@ -391,7 +391,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                         defaultValue=""
                         mix={on('change', (event) => {
                           playerType = (event.target as HTMLSelectElement).value
-                          handle.update()
+                          void handle.update()
                         })}
                       >
                         <option value="">Any</option>
@@ -456,7 +456,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                       defaultValue="no_one"
                       mix={on('change', (event) => {
                         seenBy = (event.target as HTMLSelectElement).value as SeenBy
-                        handle.update()
+                        void handle.update()
                       })}
                     >
                       {SEEN_BY_OPTIONS.map((option) => (
@@ -487,7 +487,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                         .map(
                           (entry) =>
                             `${entry.label} ${entry.label === 'You' ? 'have' : 'has'} nothing logged under ` +
-                            `${entry.missing.map(sourceLabel).join(' or ')}`,
+                            entry.missing.map(sourceLabel).join(' or '),
                         )
                         .join(', and ') +
                       '. Everyone in the run needs something logged for each taste it reads.'}

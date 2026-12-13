@@ -741,7 +741,7 @@ export async function resolveFromCatalog(
   const byId = new Map(rows.map((row) => [row.id, row]))
 
   for (const [index, pick] of picks.entries()) {
-    for (const id of matching[index]!) {
+    for (const id of matching[index]) {
       const row = byId.get(id)
       if (!row) continue
 

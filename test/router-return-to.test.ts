@@ -36,7 +36,7 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
        values ('movie', 'test', $1, 'Return-To Fixture', '{}'::jsonb, $2) returning id`,
       [`return-to-${stamp}-${Math.random().toString(36).slice(2, 8)}`, stamp],
     )
-    itemId = rows[0]!.id
+    itemId = rows[0].id
   })
 
   after(async () => {
@@ -54,7 +54,7 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
       'select id from user_media_interactions where user_id = $1 and media_item_id = $2',
       [me.id, itemId],
     )
-    return rows[0]!.id
+    return rows[0].id
   }
 
   // Each case: the path to post to and any fields besides return_to, built
@@ -121,7 +121,7 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
           assert.equal(response.status, 303)
           assert.ok(response.location, 'expected a redirect target')
           // Rematch adds its own `?rematchError=` to wherever it lands.
-          assert.equal(response.location!.split(/[?&]rematchError=/)[0], fallback())
+          assert.equal(response.location.split(/[?&]rematchError=/)[0], fallback())
         })
       }
 

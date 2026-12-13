@@ -19,7 +19,7 @@ describe('accessLog', () => {
   afterEach(() => Object.assign(console, real))
 
   const run = (path: string, respond: () => Promise<Response>) =>
-    accessLog()({ request: new Request(`http://localhost${path}`) } as never, respond as never)
+    accessLog()({ request: new Request(`http://localhost${path}`) } as never, respond)
 
   it('says what was asked for and what came back', async () => {
     await run('/recommendations', async () => new Response('ok', { status: 200 }))
