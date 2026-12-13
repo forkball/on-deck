@@ -48,9 +48,10 @@ npm run check           # what CI runs; with the database up, or its tests skip
 npm run format          # fixes what check's format step finds
 ```
 
-`main` accepts a pull request only once CI's `verify` job
-(`.github/workflows/ci.yml`) passes, and `npm run check` is that job minus the
-release step — its definition in `package.json` is the list of what runs. The
+`main` accepts a pull request only once CI's checks (the `format`, `lint`,
+`typecheck` and `test` jobs in `.github/workflows/ci.yml`) pass, and
+`npm run check` is those minus the release step — its definition in
+`package.json` is the list of what runs. The
 pre-commit hook (`simple-git-hooks` and `lint-staged`, also configured in
 `package.json`) lints and formats staged files; the rest is left to `check` and
 CI. Database-backed tests skip themselves unless `DATABASE_URL` is set, so the
@@ -94,7 +95,7 @@ step — it runs TypeScript directly at runtime via `remix/node-tsx` — so the
 `Dockerfile` just installs production dependencies and starts it.
 
 Pushing to `main` deploys: the `deploy` job in `.github/workflows/ci.yml` runs
-once `verify` passes. Don't deploy by hand with `fly deploy` — that ships
+once all four checks pass. Don't deploy by hand with `fly deploy` — that ships
 without any of the checks.
 
 Migrations are a deploy step, not a boot step: `release_command` in `fly.toml`
@@ -102,9 +103,10 @@ runs once per deploy. Booting deliberately doesn't migrate — the app runs on
 more than one machine, so migrating from there meant every machine racing to
 apply the same migration on every boot.
 
-The `main` ruleset requires the `verify` check by name. Renaming that job
+The `main` ruleset requires each check by its job's name. Renaming a job
 without editing the rule leaves every pull request waiting on a check that
-never reports, so change both together.
+never reports, and adding one without adding it to the rule leaves it optional,
+so change both together.
 
 ### First-time setup
 

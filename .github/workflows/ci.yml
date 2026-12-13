@@ -1,10 +1,11 @@
 # Verify and deploy share a file because `needs:` cannot reach across
 # workflows, and a deploy that does not wait for its checks is not a gate.
 #
-# Branch protection matches a required check by name, as a string. Rename this
-# job without updating the rule and the old name never reports again, leaving
-# every pull request waiting on a check that cannot arrive — so update the rule
-# in the same sitting, not afterwards.
+# Each check is its own job, so they run in parallel and a pull request shows
+# which one failed. Branch protection matches a required check by name, as a
+# string: rename or add a job without updating the `main` ruleset and the old
+# name never reports again, leaving every pull request waiting on a check that
+# cannot arrive — so update the rule in the same sitting, not afterwards.
 
 name: CI
 on:
@@ -13,7 +14,40 @@ on:
     branches: [main]
 
 jobs:
-  verify:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  test:
     runs-on: ubuntu-latest
     services:
       # Without DATABASE_URL the database-backed test files skip themselves, so
@@ -38,16 +72,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run typecheck
       # The release step as Fly runs it — the migrations, then retiring flags —
-      # so a broken one fails here rather than aborting a deploy.
+      # so a broken one fails here rather than aborting a deploy. The tests then
+      # run against the database it migrated.
       - run: npm run release
       - run: npm test
 
   deploy:
-    needs: verify
+    needs: [format, lint, typecheck, test]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency: deploy-group

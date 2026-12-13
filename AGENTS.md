@@ -10,10 +10,10 @@ npm run format  # fixes formatting
 ```
 
 Run `npm run check` before pushing, every time, and fix what it finds rather
-than pushing for CI to find it. It is CI's `verify` job
-(`.github/workflows/ci.yml`, which `main` requires before it accepts a pull
-request) minus the release step: `format:check` (oxfmt), then `lint`, then
-`typecheck`, then the tests.
+than pushing for CI to find it. It is CI's checks (the `format`, `lint`,
+`typecheck` and `test` jobs in `.github/workflows/ci.yml`, all of which `main`
+requires before it accepts a pull request) minus the release step:
+`format:check` (oxfmt), then `lint`, then `typecheck`, then the tests.
 
 `npm i` installs a pre-commit hook that lints and formats staged files. Don't
 skip it with `--no-verify`; `npm run check` and CI run the same and more.
