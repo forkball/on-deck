@@ -35,7 +35,7 @@ import {
   TV_GENRES,
   type TmdbSearchResult,
 } from './tmdb.ts'
-import { logger } from '../../log.ts'
+import { formatDuration, logger } from '../../log.ts'
 
 const log = logger('search')
 
@@ -281,12 +281,6 @@ export async function searchCatalog(type: MediaType, query: string): Promise<Cat
   return results
 }
 
-// Milliseconds below a second rather than "0.0s" — a cache hit is supposed to
-// read as instant, and rounding it away hides the thing the line is for.
-function duration(ms: number): string {
-  return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`
-}
-
 // Which provider actually answered. Books are the reason this is here: a search
 // that fell back to Open Library returns results this layer cannot tell from
 // Google Books ones, and finding out meant correlating the line against a stack
@@ -311,10 +305,17 @@ function logSearch(
   cache: 'hit' | 'warm' | 'miss',
   results: MediaItem[],
   startedAt: number,
+  phases?: { providerMs: number; upsertMs: number },
 ): void {
+  // Split because the total alone cannot say whether the wait was the provider or
+  // our own writes — a `warm` search spends nothing on the first and all of it on
+  // the second.
+  const split = phases
+    ? ` (provider ${formatDuration(phases.providerMs)}, upsert ${formatDuration(phases.upsertMs)})`
+    : ''
   log.info(
     `${type} ${JSON.stringify(query)} ${cache} ${results.length} result(s) ` +
-      `via ${sourcesOf(results)} ${duration(Date.now() - startedAt)}`,
+      `via ${sourcesOf(results)} ${formatDuration(Date.now() - startedAt)}${split}`,
   )
 }
 
@@ -344,9 +345,15 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
     // handler as a bare stack with no query and no media type on it. Rethrown
     // immediately — the 500 is still the right answer, this only makes it
     // possible to tell which search caused it.
-    log.error(`${type} ${JSON.stringify(query)} failed after ${duration(Date.now() - startedAt)}`, error)
+    log.error(
+      `${type} ${JSON.stringify(query)} failed after ${formatDuration(Date.now() - startedAt)}`,
+      error,
+    )
     throw error
   }
+
+  const providerMs = Date.now() - startedAt
+  const upsertStartedAt = Date.now()
 
   // Promise.all preserves input order, so results keep their relevance ranking.
   const items = await Promise.all(
@@ -358,7 +365,10 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
   imported.set(key, items)
 
   // After the upserts, so the duration is what the person actually waited.
-  logSearch(type, query, reused ? 'warm' : 'miss', items, startedAt)
+  logSearch(type, query, reused ? 'warm' : 'miss', items, startedAt, {
+    providerMs,
+    upsertMs: Date.now() - upsertStartedAt,
+  })
   return items
 }
 

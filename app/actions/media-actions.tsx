@@ -27,6 +27,7 @@ import { INTERACTION_SOURCES, INTERACTION_STATUSES, type MediaItem, type User } 
 import type { AuthedControllerContext, MediaItemControllerContext } from '../middleware/context.ts'
 import { notFound, parseIdParam } from './route-params.ts'
 import { displayLabel } from '../data/users.ts'
+import { formatDuration, logger } from '../log.ts'
 import { MEDIA_TYPE_UI, parseMediaOrder, type ActiveMediaType } from '../mediaTypes.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import { loadWatchProviders } from '../data/watchProviders.ts'
@@ -36,6 +37,8 @@ import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-pag
 import { formReturnPath, RETURN_TO_PARAM, withReturnTo } from '../ui/back-link.ts'
 
 const SUGGESTION_LIMIT = 6
+
+const searchLog = logger('search')
 
 const SEARCH_INITIAL_VISIBLE = 10
 
@@ -69,13 +72,16 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const identity: User = auth.identity
 
       const query = context.url.searchParams.get('q')?.trim() ?? ''
+      const startedAt = Date.now()
       const found = query ? await searchAndImport(db, mediaType, query) : []
+      const importedAt = Date.now()
 
       const interactionsByItemId = await getUserInteractionsForItems(
         db,
         identity.id,
         found.map((item) => item.id),
       )
+      const interactionsAt = Date.now()
 
       // Books only: Google Books answers with one result per printing, and the
       // other catalogs already id the work. After the interactions, so the edition
@@ -107,11 +113,25 @@ export function createMediaActions(mediaType: ActiveMediaType) {
             : { result: await upsertSeriesItem(db, entry.series, entry.issues), issues: entry.issues },
         ),
       )
+      const arrangedAt = Date.now()
       const seriesIds = results.flatMap((entry, index) =>
         entries[index].kind === 'issues' ? [entry.result.id] : [],
       )
       for (const [id, interaction] of await getUserInteractionsForItems(db, identity.id, seriesIds)) {
         interactionsByItemId.set(id, interaction)
+      }
+
+      // What the rest of the request costs once searchAndImport has logged its own
+      // line, so the gap between that line and the access log's total has a name.
+      // Rendering is not in it: the access log's total minus this is the render.
+      if (query) {
+        searchLog.info(
+          `${mediaType} ${JSON.stringify(query)} page ${formatDuration(Date.now() - startedAt)}: ` +
+            `import ${formatDuration(importedAt - startedAt)}, ` +
+            `interactions ${formatDuration(interactionsAt - importedAt)}, ` +
+            `arrange ${formatDuration(arrangedAt - interactionsAt)}, ` +
+            `series ${formatDuration(Date.now() - arrangedAt)}`,
+        )
       }
 
       return context.render(
