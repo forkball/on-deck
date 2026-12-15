@@ -291,10 +291,10 @@ export async function suggestCatalog(type: MediaType, query: string): Promise<Ca
   try {
     const results = await searchCatalog(type, query)
     const fallback = getCatalogProvider(type).sourceName
-    const sources = [...new Set(results.map((result) => result.sourceOverride ?? fallback))]
     log.info(
       `${type} suggest ${JSON.stringify(query)} ${cache} ${results.length} result(s) ` +
-        `via ${sources.join('+') || 'nothing'} ${formatDuration(Date.now() - startedAt)}`,
+        `via ${joinSources(results.map((result) => result.sourceOverride ?? fallback))} ` +
+        formatDuration(Date.now() - startedAt),
     )
     return results
   } catch (error) {
@@ -314,8 +314,12 @@ export async function suggestCatalog(type: MediaType, query: string): Promise<Ca
 // Joined rather than reduced to one name because a fallback hit carries its own
 // source per result, so a mixed answer is representable and worth seeing.
 function sourcesOf(results: MediaItem[]): string {
-  const sources = [...new Set(results.map((result) => result.external_source))]
-  return sources.length > 0 ? sources.join('+') : 'nothing'
+  return joinSources(results.map((result) => result.external_source))
+}
+
+function joinSources(sources: string[]): string {
+  const distinct = [...new Set(sources)]
+  return distinct.length > 0 ? distinct.join('+') : 'nothing'
 }
 
 // The query is quoted because it is raw user input: trailing spaces, empty-ish
@@ -330,14 +334,15 @@ function logSearch(
   cache: 'hit' | 'warm' | 'miss',
   results: MediaItem[],
   startedAt: number,
-  phases?: { providerMs: number; upsertMs: number },
+  upsertStartedAt?: number,
 ): void {
   // Split because the total alone cannot say whether the wait was the provider or
   // our own writes — a `warm` search spends nothing on the first and all of it on
   // the second.
-  const split = phases
-    ? ` (provider ${formatDuration(phases.providerMs)}, upsert ${formatDuration(phases.upsertMs)})`
-    : ''
+  const split =
+    upsertStartedAt === undefined
+      ? ''
+      : ` (provider ${formatDuration(upsertStartedAt - startedAt)}, upsert ${formatDuration(Date.now() - upsertStartedAt)})`
   log.info(
     `${type} ${JSON.stringify(query)} ${cache} ${results.length} result(s) ` +
       `via ${sourcesOf(results)} ${formatDuration(Date.now() - startedAt)}${split}`,
@@ -377,7 +382,6 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
     throw error
   }
 
-  const providerMs = Date.now() - startedAt
   const upsertStartedAt = Date.now()
 
   // Promise.all preserves input order, so results keep their relevance ranking.
@@ -390,10 +394,7 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
   imported.set(key, items)
 
   // After the upserts, so the duration is what the person actually waited.
-  logSearch(type, query, reused ? 'warm' : 'miss', items, startedAt, {
-    providerMs,
-    upsertMs: Date.now() - upsertStartedAt,
-  })
+  logSearch(type, query, reused ? 'warm' : 'miss', items, startedAt, upsertStartedAt)
   return items
 }
 

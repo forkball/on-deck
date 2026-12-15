@@ -72,7 +72,6 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const identity: User = auth.identity
 
       const query = context.url.searchParams.get('q')?.trim() ?? ''
-      const startedAt = Date.now()
       const found = query ? await searchAndImport(db, mediaType, query) : []
       const importedAt = Date.now()
 
@@ -113,7 +112,6 @@ export function createMediaActions(mediaType: ActiveMediaType) {
             : { result: await upsertSeriesItem(db, entry.series, entry.issues), issues: entry.issues },
         ),
       )
-      const arrangedAt = Date.now()
       const seriesIds = results.flatMap((entry, index) =>
         entries[index].kind === 'issues' ? [entry.result.id] : [],
       )
@@ -121,16 +119,12 @@ export function createMediaActions(mediaType: ActiveMediaType) {
         interactionsByItemId.set(id, interaction)
       }
 
-      // What the rest of the request costs once searchAndImport has logged its own
-      // line, so the gap between that line and the access log's total has a name.
-      // Rendering is not in it: the access log's total minus this is the render.
+      // The cost after searchAndImport's own line, so the gap between that line and the
+      // access log's total has a name. The render is what remains of the total.
       if (query) {
         searchLog.info(
-          `${mediaType} ${JSON.stringify(query)} page ${formatDuration(Date.now() - startedAt)}: ` +
-            `import ${formatDuration(importedAt - startedAt)}, ` +
-            `interactions ${formatDuration(interactionsAt - importedAt)}, ` +
-            `arrange ${formatDuration(arrangedAt - interactionsAt)}, ` +
-            `series ${formatDuration(Date.now() - arrangedAt)}`,
+          `${mediaType} ${JSON.stringify(query)} then interactions ${formatDuration(interactionsAt - importedAt)}, ` +
+            `grouping ${formatDuration(Date.now() - interactionsAt)}`,
         )
       }
 

@@ -175,9 +175,9 @@ async function claimRateLimitSlot(): Promise<number> {
   const slot = Math.max(now, nextSlot)
   nextSlot = slot + MIN_REQUEST_SPACING_MS
 
-  const wait = slot - now
+  const wait = Math.max(slot - now, 0)
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
-  return Math.max(wait, 0)
+  return wait
 }
 
 async function igdbQuery<T>(endpoint: string, body: string): Promise<T[]> {
