@@ -57,3 +57,9 @@ export function logger(scope: string): Logger {
 
   return { info: write('info'), warn: write('warn'), error: write('error') }
 }
+
+// Milliseconds below a second rather than "0.0s" — a cache hit is supposed to read as
+// instant, and rounding it away hides the thing a timing line is for.
+export function formatDuration(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`
+}

@@ -1,3 +1,4 @@
+import { timedRequest } from './requestTiming.ts'
 import type { CastMember } from '../mediaMetadata.ts'
 
 const TMDB_API_BASE = 'https://api.themoviedb.org/3'
@@ -168,7 +169,7 @@ async function tmdbGet<T>(
   url.searchParams.set('api_key', apiKey)
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value)
 
-  const response = await fetch(url, { signal: options.signal })
+  const response = await timedRequest('TMDB', path, () => fetch(url, { signal: options.signal }))
   if (options.notFoundIsNull && response.status === 404) return null
   if (!response.ok) {
     throw new Error(`${failure}: ${response.status} ${await response.text()}`)

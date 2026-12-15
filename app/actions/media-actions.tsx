@@ -9,7 +9,7 @@ import {
   getCatalogProvider,
   rematchCatalogItem,
   searchAndImport,
-  searchCatalog,
+  suggestCatalog,
   upsertCatalogItem,
 } from '../data/catalog/provider.ts'
 import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
@@ -27,6 +27,7 @@ import { INTERACTION_SOURCES, INTERACTION_STATUSES, type MediaItem, type User } 
 import type { AuthedControllerContext, MediaItemControllerContext } from '../middleware/context.ts'
 import { notFound, parseIdParam } from './route-params.ts'
 import { displayLabel } from '../data/users.ts'
+import { formatDuration, logger } from '../log.ts'
 import { MEDIA_TYPE_UI, parseMediaOrder, type ActiveMediaType } from '../mediaTypes.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import { loadWatchProviders } from '../data/watchProviders.ts'
@@ -36,6 +37,8 @@ import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-pag
 import { formReturnPath, RETURN_TO_PARAM, withReturnTo } from '../ui/back-link.ts'
 
 const SUGGESTION_LIMIT = 6
+
+const searchLog = logger('search')
 
 const SEARCH_INITIAL_VISIBLE = 10
 
@@ -70,12 +73,14 @@ export function createMediaActions(mediaType: ActiveMediaType) {
 
       const query = context.url.searchParams.get('q')?.trim() ?? ''
       const found = query ? await searchAndImport(db, mediaType, query) : []
+      const importedAt = Date.now()
 
       const interactionsByItemId = await getUserInteractionsForItems(
         db,
         identity.id,
         found.map((item) => item.id),
       )
+      const interactionsAt = Date.now()
 
       // Books only: Google Books answers with one result per printing, and the
       // other catalogs already id the work. After the interactions, so the edition
@@ -114,6 +119,15 @@ export function createMediaActions(mediaType: ActiveMediaType) {
         interactionsByItemId.set(id, interaction)
       }
 
+      // The cost after searchAndImport's own line, so the gap between that line and the
+      // access log's total has a name. The render is what remains of the total.
+      if (query) {
+        searchLog.info(
+          `${mediaType} ${JSON.stringify(query)} then interactions ${formatDuration(interactionsAt - importedAt)}, ` +
+            `grouping ${formatDuration(Date.now() - interactionsAt)}`,
+        )
+      }
+
       return context.render(
         <MediaSearchPage
           mediaType={mediaType}
@@ -134,7 +148,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       // Through the cache, not the provider: this fires while someone is still
       // typing, so it is the heaviest caller in the app and the one whose
       // answer the submitted search is about to want anyway.
-      const results = await searchCatalog(mediaType, query)
+      const results = await suggestCatalog(mediaType, query)
       // Who made it, next to the year. A year alone does not separate two books with
       // the same name, and books are full of them: searching "Strata" offers one from
       // 1981 and one from 2011, and only the author says which is the Pratchett.

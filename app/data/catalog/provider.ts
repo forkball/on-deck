@@ -35,7 +35,7 @@ import {
   TV_GENRES,
   type TmdbSearchResult,
 } from './tmdb.ts'
-import { logger } from '../../log.ts'
+import { formatDuration, logger } from '../../log.ts'
 
 const log = logger('search')
 
@@ -281,10 +281,29 @@ export async function searchCatalog(type: MediaType, query: string): Promise<Cat
   return results
 }
 
-// Milliseconds below a second rather than "0.0s" — a cache hit is supposed to
-// read as instant, and rounding it away hides the thing the line is for.
-function duration(ms: number): string {
-  return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`
+// The typeahead's door to searchCatalog, which says what the typeahead cost. It is
+// the heaviest caller and the one whose answer the submitted search reuses, so
+// `hit` against `miss` here is also how often a submit finds its answer waiting.
+export async function suggestCatalog(type: MediaType, query: string): Promise<CatalogSearchResult[]> {
+  const startedAt = Date.now()
+  const cache = answers.get(cacheKey(type, query)) !== undefined ? 'hit' : 'miss'
+
+  try {
+    const results = await searchCatalog(type, query)
+    const fallback = getCatalogProvider(type).sourceName
+    log.info(
+      `${type} suggest ${JSON.stringify(query)} ${cache} ${results.length} result(s) ` +
+        `via ${joinSources(results.map((result) => result.sourceOverride ?? fallback))} ` +
+        formatDuration(Date.now() - startedAt),
+    )
+    return results
+  } catch (error) {
+    log.error(
+      `${type} suggest ${JSON.stringify(query)} failed after ${formatDuration(Date.now() - startedAt)}`,
+      error,
+    )
+    throw error
+  }
 }
 
 // Which provider actually answered. Books are the reason this is here: a search
@@ -295,8 +314,12 @@ function duration(ms: number): string {
 // Joined rather than reduced to one name because a fallback hit carries its own
 // source per result, so a mixed answer is representable and worth seeing.
 function sourcesOf(results: MediaItem[]): string {
-  const sources = [...new Set(results.map((result) => result.external_source))]
-  return sources.length > 0 ? sources.join('+') : 'nothing'
+  return joinSources(results.map((result) => result.external_source))
+}
+
+function joinSources(sources: string[]): string {
+  const distinct = [...new Set(sources)]
+  return distinct.length > 0 ? distinct.join('+') : 'nothing'
 }
 
 // The query is quoted because it is raw user input: trailing spaces, empty-ish
@@ -311,10 +334,18 @@ function logSearch(
   cache: 'hit' | 'warm' | 'miss',
   results: MediaItem[],
   startedAt: number,
+  upsertStartedAt?: number,
 ): void {
+  // Split because the total alone cannot say whether the wait was the provider or
+  // our own writes — a `warm` search spends nothing on the first and all of it on
+  // the second.
+  const split =
+    upsertStartedAt === undefined
+      ? ''
+      : ` (provider ${formatDuration(upsertStartedAt - startedAt)}, upsert ${formatDuration(Date.now() - upsertStartedAt)})`
   log.info(
     `${type} ${JSON.stringify(query)} ${cache} ${results.length} result(s) ` +
-      `via ${sourcesOf(results)} ${duration(Date.now() - startedAt)}`,
+      `via ${sourcesOf(results)} ${formatDuration(Date.now() - startedAt)}${split}`,
   )
 }
 
@@ -344,9 +375,14 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
     // handler as a bare stack with no query and no media type on it. Rethrown
     // immediately — the 500 is still the right answer, this only makes it
     // possible to tell which search caused it.
-    log.error(`${type} ${JSON.stringify(query)} failed after ${duration(Date.now() - startedAt)}`, error)
+    log.error(
+      `${type} ${JSON.stringify(query)} failed after ${formatDuration(Date.now() - startedAt)}`,
+      error,
+    )
     throw error
   }
+
+  const upsertStartedAt = Date.now()
 
   // Promise.all preserves input order, so results keep their relevance ranking.
   const items = await Promise.all(
@@ -358,7 +394,7 @@ export async function searchAndImport(db: Db, type: MediaType, query: string): P
   imported.set(key, items)
 
   // After the upserts, so the duration is what the person actually waited.
-  logSearch(type, query, reused ? 'warm' : 'miss', items, startedAt)
+  logSearch(type, query, reused ? 'warm' : 'miss', items, startedAt, upsertStartedAt)
   return items
 }
 
