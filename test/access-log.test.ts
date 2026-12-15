@@ -48,6 +48,24 @@ describe('accessLog', () => {
     assert.match(written[0], /GET \/books\/7 failed after \d+ms/)
   })
 
+  // Ties a slow search to the `[search]` lines under it; every other parameter can
+  // carry a reset token or a return path, so none of them is written.
+  it('names the search term and no other query parameter', async () => {
+    await run(
+      '/books/search?q=DMZ&token=secret&from=%2Fprofile',
+      async () => new Response('', { status: 200 }),
+    )
+
+    assert.match(written[0], /^\[http\] GET \/books\/search q="DMZ" 200 \d+ms$/)
+    assert.doesNotMatch(written[0], /secret/)
+  })
+
+  it('cuts a very long search term', async () => {
+    await run(`/books/search?q=${'a'.repeat(200)}`, async () => new Response('', { status: 200 }))
+
+    assert.ok(written[0].length < 140)
+  })
+
   it('stays quiet for static files, which are most of the requests and none of the questions', async () => {
     await run('/assets/app.css', async () => new Response('', { status: 200 }))
     await run('/favicon.ico', async () => new Response('', { status: 200 }))

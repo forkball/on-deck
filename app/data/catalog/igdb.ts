@@ -1,3 +1,5 @@
+import { formatDuration } from '../../log.ts'
+import { timedRequest } from './requestTiming.ts'
 import type { TmdbSearchResult as CatalogSearchResult } from './tmdb.ts'
 import { normalizeTitle } from '../titles.ts'
 
@@ -143,7 +145,7 @@ async function accessToken(): Promise<string> {
   url.searchParams.set('client_secret', clientSecret)
   url.searchParams.set('grant_type', 'client_credentials')
 
-  const response = await fetch(url, { method: 'POST' })
+  const response = await timedRequest('Twitch', 'token', () => fetch(url, { method: 'POST' }))
   if (!response.ok) {
     throw new Error(`Twitch token request failed: ${response.status}`)
   }
@@ -168,28 +170,37 @@ function machineCount(): number {
 const MIN_REQUEST_SPACING_MS = 1000 / (IGDB_REQUESTS_PER_SECOND / machineCount())
 let nextSlot = 0
 
-async function claimRateLimitSlot(): Promise<void> {
+async function claimRateLimitSlot(): Promise<number> {
   const now = Date.now()
   const slot = Math.max(now, nextSlot)
   nextSlot = slot + MIN_REQUEST_SPACING_MS
 
   const wait = slot - now
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+  return Math.max(wait, 0)
 }
 
 async function igdbQuery<T>(endpoint: string, body: string): Promise<T[]> {
   const token = await accessToken()
-  await claimRateLimitSlot()
+  const waited = await claimRateLimitSlot()
 
-  const response = await fetch(`${IGDB_API}/${endpoint}`, {
-    method: 'POST',
-    headers: {
-      'Client-ID': process.env.TWITCH_CLIENT_ID!,
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/json',
-    },
-    body,
-  })
+  // The wait is named because it is time the person spends on a search that IGDB's
+  // own latency would otherwise be blamed for.
+  const response = await timedRequest(
+    'IGDB',
+    endpoint,
+    () =>
+      fetch(`${IGDB_API}/${endpoint}`, {
+        method: 'POST',
+        headers: {
+          'Client-ID': process.env.TWITCH_CLIENT_ID!,
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        body,
+      }),
+    waited > 0 ? `waited ${formatDuration(waited)} for a rate-limit slot` : undefined,
+  )
 
   // A token revoked before its stated expiry reads as 401; clear it so the next
   // call re-authenticates rather than failing forever.

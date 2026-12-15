@@ -281,6 +281,31 @@ export async function searchCatalog(type: MediaType, query: string): Promise<Cat
   return results
 }
 
+// The typeahead's door to searchCatalog, which says what the typeahead cost. It is
+// the heaviest caller and the one whose answer the submitted search reuses, so
+// `hit` against `miss` here is also how often a submit finds its answer waiting.
+export async function suggestCatalog(type: MediaType, query: string): Promise<CatalogSearchResult[]> {
+  const startedAt = Date.now()
+  const cache = answers.get(cacheKey(type, query)) !== undefined ? 'hit' : 'miss'
+
+  try {
+    const results = await searchCatalog(type, query)
+    const fallback = getCatalogProvider(type).sourceName
+    const sources = [...new Set(results.map((result) => result.sourceOverride ?? fallback))]
+    log.info(
+      `${type} suggest ${JSON.stringify(query)} ${cache} ${results.length} result(s) ` +
+        `via ${sources.join('+') || 'nothing'} ${formatDuration(Date.now() - startedAt)}`,
+    )
+    return results
+  } catch (error) {
+    log.error(
+      `${type} suggest ${JSON.stringify(query)} failed after ${formatDuration(Date.now() - startedAt)}`,
+      error,
+    )
+    throw error
+  }
+}
+
 // Which provider actually answered. Books are the reason this is here: a search
 // that fell back to Open Library returns results this layer cannot tell from
 // Google Books ones, and finding out meant correlating the line against a stack

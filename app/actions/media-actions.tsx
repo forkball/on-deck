@@ -9,7 +9,7 @@ import {
   getCatalogProvider,
   rematchCatalogItem,
   searchAndImport,
-  searchCatalog,
+  suggestCatalog,
   upsertCatalogItem,
 } from '../data/catalog/provider.ts'
 import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
@@ -154,7 +154,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       // Through the cache, not the provider: this fires while someone is still
       // typing, so it is the heaviest caller in the app and the one whose
       // answer the submitted search is about to want anyway.
-      const results = await searchCatalog(mediaType, query)
+      const results = await suggestCatalog(mediaType, query)
       // Who made it, next to the year. A year alone does not separate two books with
       // the same name, and books are full of them: searching "Strata" offers one from
       // 1981 and one from 2011, and only the author says which is the Pratchett.
