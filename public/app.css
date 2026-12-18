@@ -145,6 +145,14 @@ main h1 {
   border-color: var(--accent);
 }
 
+/* The colour is restated because UIkit's white is in a lower layer than the
+   plain `a` rule above, which would otherwise win on a ButtonLink. */
+.uk-button-primary,
+.uk-button-primary:hover,
+.uk-button-primary:active {
+  color: var(--paper);
+}
+
 .uk-button-primary {
   background-color: var(--accent);
 }

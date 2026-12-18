@@ -28,8 +28,7 @@ export interface HomeDashboard {
 }
 
 export interface HomePageProps {
-  // Null for a signed-out visitor, who gets the pitch rather than the dashboard.
-  dashboard: HomeDashboard | null
+  dashboard: HomeDashboard
 }
 
 const HEADING = css({ margin: '0 0 12px', fontSize: '18px' })
@@ -148,41 +147,6 @@ function Dashboard(handle: Handle<{ dashboard: HomeDashboard }>) {
   }
 }
 
-function Pitch() {
-  return () => (
-    <>
-      <p>
-        A media taste profile for you (and your group) — movies, TV, books, and games — with a recommender
-        that knows what you actually like.
-      </p>
-      <div
-        mix={css({
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-          alignItems: 'center',
-          marginTop: '32px',
-        })}
-      >
-        <ButtonLink
-          href={routes.auth.login.index.href()}
-          mix={css({
-            display: 'inline-block',
-            boxSizing: 'border-box',
-            width: '420px',
-            maxWidth: '100%',
-          })}
-        >
-          Log in
-        </ButtonLink>
-        <Link href={routes.auth.signup.index.href()} tapArea>
-          Sign up
-        </Link>
-      </div>
-    </>
-  )
-}
-
 export function HomePage(handle: Handle<HomePageProps>) {
   return () => {
     const { dashboard } = handle.props
@@ -190,25 +154,19 @@ export function HomePage(handle: Handle<HomePageProps>) {
     return (
       <Page
         title={null}
-        heading={dashboard ? `Hey, ${dashboard.displayName}` : 'On Deck'}
-        width={dashboard ? 'wide' : 'default'}
-        displayName={dashboard?.displayName}
+        heading={`Hey, ${dashboard.displayName}`}
+        width="wide"
+        displayName={dashboard.displayName}
       >
-        {dashboard ? (
-          <>
-            <div mix={css({ display: 'flex', flexWrap: 'wrap', gap: '12px' })}>
-              <ButtonLink href={routes.media.href()} mix={CTA_BUTTON}>
-                Search for media
-              </ButtonLink>
-              <ButtonLink href={routes.recommendations.index.href()} mix={CTA_BUTTON}>
-                Get recommendations
-              </ButtonLink>
-            </div>
-            <Dashboard dashboard={dashboard} />
-          </>
-        ) : (
-          <Pitch />
-        )}
+        <div mix={css({ display: 'flex', flexWrap: 'wrap', gap: '12px' })}>
+          <ButtonLink href={routes.media.href()} mix={CTA_BUTTON}>
+            Search for media
+          </ButtonLink>
+          <ButtonLink href={routes.recommendations.index.href()} mix={CTA_BUTTON}>
+            Get recommendations
+          </ButtonLink>
+        </div>
+        <Dashboard dashboard={dashboard} />
       </Page>
     )
   }

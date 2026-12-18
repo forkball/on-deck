@@ -91,10 +91,10 @@ export function buttonFrameClass(variant: 'default' | 'primary' = 'default', ext
 }
 
 // A link that looks like a button: navigation, styled as an action.
-export function ButtonLink(handle: Handle<Props<'a'>>) {
+export function ButtonLink(handle: Handle<Props<'a'> & { variant?: 'default' | 'primary' }>) {
   return () => {
-    const { class: className, ...rest } = handle.props
-    return <a {...rest} class={buttonFrameClass('default', className)} />
+    const { variant = 'default', class: className, ...rest } = handle.props
+    return <a {...rest} class={buttonFrameClass(variant, className)} />
   }
 }
 

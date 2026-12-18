@@ -14,6 +14,7 @@ import { MEDIA_TYPE_UI, parseMediaOrder } from '../mediaTypes.ts'
 import { routes } from '../routes.ts'
 import { FeedRows } from './activity-feed.tsx'
 import { HomePage, type HomeDashboard } from './home-page.tsx'
+import { LandingPage } from './landing-page.tsx'
 
 // One screenful and a bit. Small enough that the landing page isn't paying for
 // rows nobody scrolls to, big enough that the first auto-load isn't immediate.
@@ -75,9 +76,7 @@ export default createController(routes, {
     },
     async home(context) {
       const auth = context.get(Auth)
-      // Nothing is loaded for a visitor: the dashboard is the only thing on
-      // this page that touches the database, and they have none of it.
-      if (!auth.ok) return context.render(<HomePage dashboard={null} />)
+      if (!auth.ok) return context.render(<LandingPage />)
 
       const db = context.get(Database)
       return context.render(<HomePage dashboard={await loadDashboard(db, auth.identity)} />)
