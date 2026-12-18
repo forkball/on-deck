@@ -39,20 +39,8 @@ function Hero() {
     >
       <h1 mix={css({ margin: `0 0 ${space[4]}` })}>On Deck</h1>
       <p mix={css({ margin: `0 0 ${space[8]}`, fontSize: '20px', lineHeight: 1.5 })}>
-        One place for everything you watch, read and play — and a recommender that knows{' '}
-        {/* Marked the way selected text is: ink on the brand's gold. */}
-        <mark
-          mix={css({
-            background: 'var(--marquee-soft)',
-            color: 'var(--ink)',
-            padding: '0 4px',
-            boxDecorationBreak: 'clone',
-            WebkitBoxDecorationBreak: 'clone',
-          })}
-        >
-          what you actually like
-        </mark>
-        .
+        One place for everything you watch, read and play — and a recommender that knows what you actually
+        like.
       </p>
       <WayIn />
     </section>
