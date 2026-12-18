@@ -6,24 +6,38 @@ import { routes } from '../routes.ts'
 import { MediaTypeTag } from '../ui/components/media-type-tag.tsx'
 import { Page } from '../ui/components/page.tsx'
 import { card, CARD_HEADING } from '../ui/shared/card.ts'
-import { ButtonLink, Link } from '../ui/shared/form-controls.tsx'
+import { ButtonLink } from '../ui/shared/form-controls.tsx'
 import { space } from '../ui/shared/spacing.ts'
 
-// The page's heading, pitch and Sign up on a band of the accent, so the first
-// thing a visitor sees is the brand's blue and gold rather than white paper.
-// The <h1> is set here rather than by Page so it can sit inside the band.
+// The two ways in, side by side and splitting the row, stacked on a phone.
+// Sign up is the primary: a visitor who already has an account knows the way.
+function WayIn() {
+  return () => (
+    <div mix={css({ display: 'flex', flexWrap: 'wrap', gap: space[3] })}>
+      <ButtonLink variant="primary" href={routes.auth.signup.index.href()} mix={css({ flex: '1 1 160px' })}>
+        Sign up
+      </ButtonLink>
+      <ButtonLink href={routes.auth.login.index.href()} mix={css({ flex: '1 1 160px' })}>
+        Log in
+      </ButtonLink>
+    </div>
+  )
+}
+
+// The page's heading, pitch and ways in on a tint of the accent: the brand's
+// colour without the weight of a solid band. The <h1> is set here rather than
+// by Page so it can sit inside the band.
 function Hero() {
   return () => (
     <section
       mix={css({
-        background: 'var(--accent)',
-        color: 'var(--paper)',
+        background: 'var(--accent-tint)',
         borderRadius: '8px',
         padding: `${space[10]} ${space[8]}`,
         '@media (max-width: 480px)': { padding: `${space[8]} ${space[5]}` },
       })}
     >
-      <h1 mix={css({ color: 'var(--paper)', margin: `0 0 ${space[4]}` })}>On Deck</h1>
+      <h1 mix={css({ margin: `0 0 ${space[4]}` })}>On Deck</h1>
       <p mix={css({ margin: `0 0 ${space[8]}`, fontSize: '20px', lineHeight: 1.5 })}>
         One place for everything you watch, read and play — and a recommender that knows{' '}
         {/* Marked the way selected text is: ink on the brand's gold. */}
@@ -40,13 +54,7 @@ function Hero() {
         </mark>
         .
       </p>
-      <ButtonLink
-        variant="marquee"
-        href={routes.auth.signup.index.href()}
-        mix={css({ minWidth: '200px', '@media (max-width: 480px)': { width: '100%' } })}
-      >
-        Sign up
-      </ButtonLink>
+      <WayIn />
     </section>
   )
 }
@@ -87,10 +95,6 @@ export function LandingPage() {
   return () => (
     <Page title={null}>
       <Hero />
-
-      <p mix={css({ margin: `${space[4]} 0 0`, color: 'var(--soft)' })}>
-        Already a member? <Link href={routes.auth.login.index.href()}>Log in</Link>
-      </p>
 
       <ul
         mix={css({

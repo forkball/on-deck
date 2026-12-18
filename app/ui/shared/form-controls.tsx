@@ -22,9 +22,6 @@ export type ButtonVariant =
   | 'default'
   // Filled with the accent: the one action a form exists for.
   | 'primary'
-  // Filled with the brand's gold: the one action on a band of the accent,
-  // where a primary button would disappear (the landing page's Sign up).
-  | 'marquee'
   // Destructive (delete log). UIkit's red button.
   | 'danger'
   // Reads as an underlined sentence rather than a control.
@@ -48,7 +45,6 @@ export type ButtonVariant =
 const VARIANT_CLASS: Record<ButtonVariant, string | undefined> = {
   default: 'uk-button uk-button-default',
   primary: 'uk-button uk-button-primary',
-  marquee: 'uk-button marquee-button',
   danger: 'uk-button uk-button-danger',
   link: 'linkish',
   bare: 'bare',
@@ -90,7 +86,7 @@ export function Button(handle: Handle<ButtonProps>) {
 // trigger is a <summary>. ButtonLink below is the <a> case. UIkit's button
 // classes style any element, so these get every rule a real button gets,
 // hover and focus included.
-type FrameVariant = Extract<ButtonVariant, 'default' | 'primary' | 'marquee'>
+type FrameVariant = Extract<ButtonVariant, 'default' | 'primary'>
 
 export function buttonFrameClass(variant: FrameVariant = 'default', extra?: string): string {
   return joinClasses(VARIANT_CLASS[variant], extra)!
