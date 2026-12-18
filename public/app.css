@@ -42,6 +42,8 @@
   --accent: #2b4c7e;
   --accent-strong: #1f3a63;
   --marquee-soft: #f3d27a;
+  /* The gold under a pointer: a marquee button's hover. */
+  --marquee-strong: #e8bf55;
   --danger: #b91c1c;
   --success: #15803d;
   /* Fills behind a "done" state: an unread notification's wash, the import
@@ -164,6 +166,25 @@ main h1 {
 
 .uk-button-danger {
   background-color: var(--danger);
+}
+
+/* The brand's gold as a button, for a band of the accent (Button `marquee`).
+   Ink on gold, as the selection and the wordmark have it. */
+.marquee-button,
+.marquee-button:hover {
+  color: var(--ink);
+  background-color: var(--marquee-soft);
+  font-weight: 600;
+}
+
+.marquee-button:hover {
+  background-color: var(--marquee-strong);
+}
+
+/* The accent ring would vanish on the accent band it sits on. Doubled up to
+   outrank the focus rule below. */
+.uk-button.marquee-button:focus-visible {
+  outline-color: var(--marquee-soft);
 }
 
 /* Focus, on everything a keyboard can land on, in the accent. UIkit draws
