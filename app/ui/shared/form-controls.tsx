@@ -86,15 +86,17 @@ export function Button(handle: Handle<ButtonProps>) {
 // trigger is a <summary>. ButtonLink below is the <a> case. UIkit's button
 // classes style any element, so these get every rule a real button gets,
 // hover and focus included.
-export function buttonFrameClass(variant: 'default' | 'primary' = 'default', extra?: string): string {
+type FrameVariant = Extract<ButtonVariant, 'default' | 'primary'>
+
+export function buttonFrameClass(variant: FrameVariant = 'default', extra?: string): string {
   return joinClasses(VARIANT_CLASS[variant], extra)!
 }
 
 // A link that looks like a button: navigation, styled as an action.
-export function ButtonLink(handle: Handle<Props<'a'>>) {
+export function ButtonLink(handle: Handle<Props<'a'> & { variant?: FrameVariant }>) {
   return () => {
-    const { class: className, ...rest } = handle.props
-    return <a {...rest} class={buttonFrameClass('default', className)} />
+    const { variant = 'default', class: className, ...rest } = handle.props
+    return <a {...rest} class={buttonFrameClass(variant, className)} />
   }
 }
 

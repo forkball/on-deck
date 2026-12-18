@@ -41,6 +41,9 @@
   --ink: #1c1c1c;
   --accent: #2b4c7e;
   --accent-strong: #1f3a63;
+  /* The accent washed out, for a band that should read as the brand without
+     weighing as much as a fill of it: the landing page's opening. */
+  --accent-tint: #edf1f7;
   --marquee-soft: #f3d27a;
   --danger: #b91c1c;
   --success: #15803d;
@@ -143,6 +146,14 @@ main h1 {
 .uk-button-default:hover {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+/* The colour is restated because UIkit's white is in a lower layer than the
+   plain `a` rule above, which would otherwise win on a ButtonLink. */
+.uk-button-primary,
+.uk-button-primary:hover,
+.uk-button-primary:active {
+  color: var(--paper);
 }
 
 .uk-button-primary {
