@@ -116,10 +116,6 @@ export async function askTasteVerdict(
       effort: 'low',
       format: { type: 'json_schema', schema: VERDICT_SCHEMA },
     },
-    // A declined request is re-run on a model chosen by the decline's category,
-    // rather than leaving the member with an error.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
     messages: [
       {
         role: 'user',

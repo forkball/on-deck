@@ -31,8 +31,9 @@ function recordUsage(name: string, maxTokens: number, response: Anthropic.Beta.B
 // The API reports what a call spent, never what it was allowed, so the budget
 // has to be read off the request to be measured against.
 //
-// Through the beta endpoint so a caller can pass `betas`, such as the one for
-// server-side refusal fallbacks; a request that sends none is the same request.
+// Every call opts into server-side refusal fallbacks: a request a safety
+// classifier declines is re-run on a model chosen by the decline's category,
+// rather than failing the run. Only the beta endpoint takes them.
 export async function requestStructured<T>(
   name: string,
   params: Anthropic.Beta.MessageCreateParamsNonStreaming,
@@ -41,7 +42,13 @@ export async function requestStructured<T>(
   // transcripts.ts.
   onRaw?: (text: string) => void,
 ): Promise<T> {
-  const response = await track(name, () => claude.beta.messages.create(params))
+  const response = await track(name, () =>
+    claude.beta.messages.create({
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      ...params,
+    }),
+  )
 
   // Ahead of the checks below, which both throw.
   recordUsage(name, params.max_tokens, response)

@@ -342,7 +342,7 @@ export async function verifyPicksAgainstOverviews(
   }))
 
   const { verdicts } = await requestStructured<{ verdicts: PickVerdict[] }>('verify.model', {
-    model: 'claude-sonnet-5',
+    model: 'claude-sonnet-5-5',
     // Shared with the reasoning, as everywhere else. The verdicts themselves are
     // tiny — an index and a boolean each — but the judgement behind them is one
     // plot read against one title per entry.
