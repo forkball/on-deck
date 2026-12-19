@@ -54,16 +54,11 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
           </p>
         )}
         {canAsk && (
-          <form
-            method="post"
-            action={action}
-            mix={css({ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '12px' })}
-          >
+          <form method="post" action={action} mix={css({ marginTop: '12px' })}>
             <input type="hidden" name="return_to" value={returnTo} />
             <Button type="submit" variant={verdict ? 'default' : 'primary'}>
               {verdict ? 'Ask again' : 'Would I like this?'}
             </Button>
-            <span mix={css({ fontSize: '13px', color: 'var(--muted)' })}>Takes a few seconds.</span>
           </form>
         )}
         {error && <p mix={css({ color: 'var(--danger)', margin: '8px 0 0' })}>{error}</p>}
