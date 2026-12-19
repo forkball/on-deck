@@ -15,7 +15,7 @@ import { enqueueJob, getJob, PHASE_LABELS, type GenerationJob } from '../../data
 import { getLuckyState, LUCKY_RUN_NAME } from '../../data/recommendations/lucky.ts'
 import type { User } from '../../data/schema.ts'
 import { requireAuth } from '../../middleware/auth.ts'
-import { findMembersMissingSourceLogs, type MissingSourceLogs } from '../../data/recommendations/generate.ts'
+import { describeMissingLogs, findMembersMissingSourceLogs } from '../../data/recommendations/missingLogs.ts'
 import type { RecommendationFilters } from '../../data/recommendations/picks.ts'
 import {
   findUnusedDuplicateRun,
@@ -27,10 +27,10 @@ import { displayLabel } from '../../data/users.ts'
 import { routes } from '../../routes.ts'
 import {
   DEFAULT_MEDIA_TYPE,
-  mediaTypeUiFor,
   openingMediaType,
   parseMediaOrder,
   parseMediaType,
+  parseMediaTypes,
   type ActiveMediaType,
 } from '../../mediaTypes.ts'
 import { RETURN_TO_PARAM } from '../../ui/back-link.ts'
@@ -90,17 +90,8 @@ const generateSchema = f.object({
   seen_by: f.field(s.defaulted(s.string(), '')),
   name: f.field(s.defaulted(s.string(), '')),
   friendIds: friendIdsField,
-  // The taste profiles to base picks on. Unknown types are dropped, the way the
-  // form's own checkboxes can only send known ones.
-  source: f.fields(
-    s
-      .array(s.string())
-      .transform((values) =>
-        values
-          .map((value) => parseMediaType(value))
-          .filter((value): value is ActiveMediaType => value !== null),
-      ),
-  ),
+  // The taste profiles to base picks on.
+  source: f.fields(s.array(s.string()).transform(parseMediaTypes)),
   // Present only on the "run it anyway" button of the duplicate notice.
   force: f.field(s.defaulted(s.string(), '')),
 })
@@ -215,17 +206,6 @@ const RUN_IN_PROGRESS_ERROR = 'You already have a run in progress — give that 
 function runInProgressLink(activeJobId: string | null): ErrorLink | undefined {
   if (activeJobId == null) return undefined
   return { href: routes.recommendations.generating.href({ jobId: activeJobId }), label: 'See its progress' }
-}
-
-// Both actions refuse for the same reason in the same words — an empty log gives
-// the profile nothing to work from, whichever kind of run asked for it.
-function describeMissingLogs(missing: MissingSourceLogs[], viewerId: number): string {
-  return missing
-    .map(({ userId, label, missing: types }) => {
-      const nouns = types.map((type) => mediaTypeUiFor(type).plural).join(' or ')
-      return userId === viewerId ? `you have no ${nouns} logged` : `${label} has no ${nouns} logged`
-    })
-    .join(', and ')
 }
 
 // Every path through `generate` that doesn't redirect re-renders the index with

@@ -5,7 +5,7 @@ import { db, pool } from '../app/data/db.ts'
 import { listUserMediaLog } from '../app/data/mediaItems.ts'
 import { logSignature, upsertTasteProfile } from '../app/data/recommendations/tasteProfile.ts'
 import type { MediaItem } from '../app/data/schema.ts'
-import { itemSignature, verdictItemFacts } from '../app/data/tasteVerdicts/prompt.ts'
+import { itemSignature, sourcesSignature, verdictItemFacts } from '../app/data/tasteVerdicts/prompt.ts'
 import { get, loginAs, post } from './support/router.ts'
 import { deleteUsers, skipWithoutDatabase, uniqueStamp, type TestUser } from './support/db.ts'
 
@@ -62,13 +62,29 @@ describe('taste verdicts', { skip: skipWithoutDatabase }, () => {
     assert.match(response.body, /Would I like this\?/)
   })
 
-  it('refuses, without charging, when there is no log to judge from', async () => {
-    const movie = await insertMovie('Nothing Logged')
-    const response = await post(`/movies/${movie.id}/verdict`, { return_to: `/movies/${movie.id}` }, cookie)
+  // Each refusal lands back on the page it was asked from, with the reason.
+  async function refusal(movieId: number, body: [string, string][]): Promise<string> {
+    const response = await post(
+      `/movies/${movieId}/verdict`,
+      [['return_to', `/movies/${movieId}`], ...body],
+      cookie,
+    )
     assert.equal(response.status, 303)
     const location = new URL(response.location!, 'http://x.test')
-    assert.equal(location.pathname, `/movies/${movie.id}`)
-    assert.match(location.searchParams.get('verdictError') ?? '', /Log a few movies first/)
+    assert.equal(location.pathname, `/movies/${movieId}`)
+    return location.searchParams.get('verdictError') ?? ''
+  }
+
+  it('refuses, without charging, when no taste was picked', async () => {
+    const movie = await insertMovie('No Taste Picked')
+    assert.match(await refusal(movie.id, []), /Pick at least one of your tastes/)
+    assert.equal(await usageCount(), 0)
+  })
+
+  it('refuses, without charging, a taste with nothing logged to judge from', async () => {
+    const movie = await insertMovie('Nothing Logged')
+    assert.match(await refusal(movie.id, [['source', 'movie']]), /You have no movies logged yet/)
+    assert.match(await refusal(movie.id, [['source', 'book']]), /You have no books logged yet/)
     assert.equal(await usageCount(), 0)
   })
 
@@ -88,12 +104,12 @@ describe('taste verdicts', { skip: skipWithoutDatabase }, () => {
     const movie = await insertMovie('Asked About')
     await pool.query(
       `insert into taste_verdicts
-         (user_id, media_item_id, verdict, reason, profile_signature, item_signature, created_at)
-       values ($1, $2, 'like', 'It shares the fixtures you rated highly.', $3, $4, $5)`,
+         (user_id, media_item_id, verdict, reason, source_types, profile_signature, item_signature, created_at)
+       values ($1, $2, 'like', 'It shares the fixtures you rated highly.', 'movie', $3, $4, $5)`,
       [
         me.id,
         movie.id,
-        logSignature(log, SETTINGS),
+        sourcesSignature([{ mediaType: 'movie', logSignature: logSignature(log, SETTINGS) }]),
         itemSignature(verdictItemFacts(movie, 'movie')),
         Date.now(),
       ],
@@ -102,25 +118,44 @@ describe('taste verdicts', { skip: skipWithoutDatabase }, () => {
     const page = await get(`/movies/${movie.id}`, cookie)
     assert.match(page.body, /You&#39;ll likely enjoy it|You'll likely enjoy it/)
     assert.match(page.body, /It shares the fixtures you rated highly\./)
-    assert.doesNotMatch(page.body, /Ask again/)
+    assert.match(page.body, /Based on your movie/)
+    assert.doesNotMatch(page.body, /changed since/)
 
-    const response = await post(`/movies/${movie.id}/verdict`, { return_to: `/movies/${movie.id}` }, cookie)
+    const response = await post(
+      `/movies/${movie.id}/verdict`,
+      [
+        ['return_to', `/movies/${movie.id}`],
+        ['source', 'movie'],
+      ],
+      cookie,
+    )
     assert.equal(response.status, 303)
     assert.equal(response.location, `/movies/${movie.id}`)
     assert.equal(await usageCount(), 0)
+
+    // Adding a taste is a different question, so it isn't answered from the
+    // row — here it is refused first, as there are no books to judge from.
+    assert.match(
+      await refusal(movie.id, [
+        ['source', 'movie'],
+        ['source', 'book'],
+      ]),
+      /You have no books logged yet/,
+    )
   })
 
-  it('offers to ask again once the log has moved on', async () => {
+  it('says when the log has moved on since the answer', async () => {
     const movie = await insertMovie('Asked Long Ago')
     await pool.query(
       `insert into taste_verdicts
-         (user_id, media_item_id, verdict, reason, profile_signature, item_signature, created_at)
-       values ($1, $2, 'skip', 'Not your sort of thing.', 'old', $3, 1)`,
+         (user_id, media_item_id, verdict, reason, source_types, profile_signature, item_signature, created_at)
+       values ($1, $2, 'skip', 'Not your sort of thing.', 'movie', 'old', $3, 1)`,
       [me.id, movie.id, itemSignature(verdictItemFacts(movie, 'movie'))],
     )
 
     const page = await get(`/movies/${movie.id}`, cookie)
     assert.match(page.body, /Probably not for you/)
+    assert.match(page.body, /changed since/)
     assert.match(page.body, /Ask again/)
   })
 

@@ -16,8 +16,6 @@ import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.t
 import { upsertSeriesItem } from '../data/catalog/series.ts'
 import type { Db } from '../data/db.ts'
 import {
-  CONSUMPTION_STATUSES,
-  countUserMediaLog,
   getMediaItemDetail,
   getUserInteractionForItem,
   getUserInteractionsForItems,
@@ -30,13 +28,14 @@ import {
   recordTasteVerdict,
   timeUntil,
 } from '../data/recommendations/dailyLimit.ts'
+import { describeMissingLogs, findMembersMissingSourceLogs } from '../data/recommendations/missingLogs.ts'
 import { askTasteVerdict, loadTasteVerdict } from '../data/tasteVerdicts/verdicts.ts'
 import { INTERACTION_SOURCES, INTERACTION_STATUSES, type MediaItem, type User } from '../data/schema.ts'
 import type { AuthedControllerContext, MediaItemControllerContext } from '../middleware/context.ts'
 import { notFound, parseIdParam } from './route-params.ts'
 import { displayLabel } from '../data/users.ts'
 import { formatDuration, logger } from '../log.ts'
-import { MEDIA_TYPE_UI, parseMediaOrder, type ActiveMediaType } from '../mediaTypes.ts'
+import { MEDIA_TYPE_UI, parseMediaOrder, parseMediaTypes, type ActiveMediaType } from '../mediaTypes.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import { loadWatchProviders } from '../data/watchProviders.ts'
 import { guessWatchRegion, parseWatchRegion } from '../data/watchRegion.ts'
@@ -60,6 +59,11 @@ const logSchema = f.object({
   status: f.field(s.enum_(INTERACTION_STATUSES)),
   rating: f.field(s.defaulted(s.string(), '')),
   notes: f.field(s.defaulted(s.string(), '')),
+})
+
+// Which of the member's tastes to judge the title by: the form's checkboxes.
+const verdictSchema = f.object({
+  source: f.fields(s.array(s.string()).transform(parseMediaTypes)),
 })
 
 // The pasted catalog link. Left empty, it is refused below with the provider's
@@ -234,7 +238,11 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const tasteVerdict =
         interaction?.status === 'consumed'
           ? null
-          : { verdict, error: context.url.searchParams.get('verdictError') || undefined }
+          : {
+              verdict,
+              order: parseMediaOrder(identity.media_order),
+              error: context.url.searchParams.get('verdictError') || undefined,
+            }
 
       return context.render(
         <MediaDetailPage
@@ -305,19 +313,23 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const { identity, db, item } = loaded
       const mediaItemId = item.id
 
-      const returnTo = formReturnPath(context.get(FormData)) ?? ui.hrefs.show(mediaItemId)
+      const formData = context.get(FormData)
+      const returnTo = formReturnPath(formData) ?? ui.hrefs.show(mediaItemId)
       const refuse = (message: string) => redirect(withSearchParams(returnTo, { verdictError: message }), 303)
 
-      const logged = await countUserMediaLog(db, identity.id, {
-        type: mediaType,
-        statuses: CONSUMPTION_STATUSES,
-      })
-      if (logged === 0) {
-        return refuse(`Log a few ${ui.plural} first, so there's a taste to compare this ${ui.itemNoun} with.`)
+      const parsed = s.parseSafe(verdictSchema, formData)
+      if (!parsed.success) return new Response('Invalid request', { status: 400 })
+      const sourceTypes = parsed.value.source
+      if (sourceTypes.length === 0) return refuse('Pick at least one of your tastes to judge it by.')
+
+      const missing = await findMembersMissingSourceLogs(db, [identity.id], sourceTypes)
+      if (missing.length > 0) {
+        const detail = describeMissingLogs(missing, identity.id)
+        return refuse(`${detail.replace(/^./, (c) => c.toUpperCase())} yet — untick it, or log a few first.`)
       }
 
       try {
-        await askTasteVerdict(db, identity, item, mediaType, async () => {
+        await askTasteVerdict(db, identity, item, mediaType, sourceTypes, async () => {
           const allowance = await getTasteVerdictAllowance(db, identity)
           if (!allowance.unlimited && allowance.remaining <= 0) {
             const wait = allowance.resetsAt ? timeUntil(allowance.resetsAt) : 'a while'

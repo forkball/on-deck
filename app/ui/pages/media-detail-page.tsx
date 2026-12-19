@@ -45,7 +45,7 @@ export interface MediaDetailPageProps {
   watch?: Omit<WhereToWatchProps, 'title' | 'returnTo'> | null
   // "Would you like it?". Left out for a title already finished, where the
   // member knows the answer.
-  tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'error'> | null
+  tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'order' | 'error'> | null
 }
 
 // Where the page drops to one column. Matches the activity feed's.
@@ -348,7 +348,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                   {...tasteVerdict}
                   action={ui.hrefs.verdict(item.id)}
                   returnTo={returnTo}
-                  noun={ui.itemNoun}
+                  mediaType={mediaType}
                 />
               )}
               {cast.length > 0 && (

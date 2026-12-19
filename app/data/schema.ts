@@ -236,6 +236,7 @@ export const tasteVerdicts = table({
     media_item_id: c.integer().notNull().references('media_items', 'id'),
     verdict: c.enum(TASTE_VERDICTS).notNull(),
     reason: c.text().notNull(),
+    source_types: c.text().notNull(),
     profile_signature: c.text().notNull(),
     item_signature: c.text().notNull(),
     created_at: c.integer().notNull(),

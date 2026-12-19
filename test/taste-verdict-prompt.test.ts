@@ -6,7 +6,10 @@ import type { MediaItem } from '../app/data/schema.ts'
 import {
   buildVerdictPrompt,
   itemSignature,
+  parseSourceTypes,
   parseTasteVerdict,
+  serializeSourceTypes,
+  sourcesSignature,
   tasteExamples,
   verdictItemFacts,
 } from '../app/data/tasteVerdicts/prompt.ts'
@@ -33,6 +36,8 @@ const item = (metadata: Record<string, unknown>, title = 'Solaris'): MediaItem =
   ({ id: 99, title, metadata: JSON.stringify(metadata) }) as unknown as MediaItem
 
 const ALL = { logLimit: null, useNotes: false }
+
+const SCIFI_PROFILE = { summary: 'Likes slow science fiction.', liked_tags: [], disliked_tags: [] }
 
 describe('tasteExamples', () => {
   it('sorts the clear likes from the clear dislikes, leaving the unrated out', () => {
@@ -80,8 +85,13 @@ describe('tasteExamples', () => {
     const prompt = (useNotes: boolean) =>
       buildVerdictPrompt({
         mediaType: 'movie',
-        profile: { summary: 'Likes slow science fiction.', liked_tags: [], disliked_tags: [] },
-        examples: tasteExamples(log, { logLimit: null, useNotes }, 99),
+        sources: [
+          {
+            mediaType: 'movie',
+            profile: SCIFI_PROFILE,
+            examples: tasteExamples(log, { logLimit: null, useNotes }, 99),
+          },
+        ],
         item: verdictItemFacts(item({}), 'movie'),
       })
     assert.doesNotMatch(prompt(false), /a private aside/)
@@ -116,5 +126,47 @@ describe('parseTasteVerdict', () => {
     assert.equal(parseTasteVerdict('skip'), 'skip')
     assert.equal(parseTasteVerdict('maybe'), null)
     assert.equal(parseTasteVerdict(undefined), null)
+  })
+})
+
+describe('a verdict judged by other tastes', () => {
+  const prompt = (sourceTypes: ('movie' | 'book')[]) =>
+    buildVerdictPrompt({
+      mediaType: 'book',
+      sources: sourceTypes.map((mediaType) => ({
+        mediaType,
+        profile: { ...SCIFI_PROFILE, summary: `The ${mediaType} summary.` },
+        examples: { liked: [], disliked: [] },
+      })),
+      item: verdictItemFacts(item({}), 'book'),
+    })
+
+  it('sends every chosen taste, each under its own medium', () => {
+    const text = prompt(['movie', 'book'])
+    assert.match(text, /Their taste in movies[\s\S]*The movie summary\./)
+    assert.match(text, /Their taste in books[\s\S]*The book summary\./)
+  })
+
+  // Otherwise a film profile reads as having nothing to say about a book.
+  it('tells the model to read across media only when it has to', () => {
+    assert.match(prompt(['movie']), /read across/)
+    assert.doesNotMatch(prompt(['book']), /read across/)
+  })
+})
+
+describe('source types', () => {
+  it('store in registry order, each once, however the form sent them', () => {
+    assert.equal(serializeSourceTypes(['book', 'movie', 'book']), 'movie,book')
+    assert.deepEqual(parseSourceTypes('book,movie'), ['movie', 'book'])
+    assert.deepEqual(parseSourceTypes('book,podcast'), ['book'])
+  })
+
+  // A stored answer counts as the answer only to the same choice of tastes.
+  it('sign the choice of tastes, not only the profiles', () => {
+    const movie = { mediaType: 'movie' as const, logSignature: 'a' }
+    const book = { mediaType: 'book' as const, logSignature: 'a' }
+    assert.notEqual(sourcesSignature([movie]), sourcesSignature([book]))
+    assert.notEqual(sourcesSignature([movie]), sourcesSignature([movie, book]))
+    assert.equal(sourcesSignature([movie, book]), sourcesSignature([book, movie]))
   })
 })

@@ -9,7 +9,7 @@ import {
 } from '../recommendations/tasteProfile.ts'
 import { TASTE_VERDICTS, type MediaItem } from '../schema.ts'
 import { stripPublisherPromo } from '../catalog/blurb.ts'
-import { mediaTypeUiFor } from '../../mediaTypes.ts'
+import { ACTIVE_MEDIA_TYPES, mediaTypeUiFor } from '../../mediaTypes.ts'
 
 export type TasteVerdictKind = (typeof TASTE_VERDICTS)[number]
 
@@ -88,25 +88,68 @@ export const VERDICT_SCHEMA = {
   required: ['verdict', 'reason'],
 }
 
-export interface VerdictPromptInput {
+// The tastes a verdict was asked against, as taste_verdicts.source_types holds
+// them: registry order, each once, so the same choice always stores and signs
+// the same way however the form sent it.
+export function serializeSourceTypes(types: readonly MediaType[]): string {
+  return ACTIVE_MEDIA_TYPES.filter((type) => types.includes(type)).join(',')
+}
+
+export function parseSourceTypes(value: string): MediaType[] {
+  return ACTIVE_MEDIA_TYPES.filter((type) => value.split(',').includes(type))
+}
+
+// One signature over every profile the answer drew on, naming each one's type,
+// so a different choice of tastes never reads as the same question.
+export function sourcesSignature(sources: readonly { mediaType: MediaType; logSignature: string }[]): string {
+  const parts = [...sources]
+    .sort((a, b) => ACTIVE_MEDIA_TYPES.indexOf(a.mediaType) - ACTIVE_MEDIA_TYPES.indexOf(b.mediaType))
+    .map(({ mediaType, logSignature }) => `${mediaType}:${logSignature}`)
+  return createHash('sha1').update(parts.join('|')).digest('hex')
+}
+
+export interface VerdictSource {
   mediaType: MediaType
   profile: TasteProfileData & { summary: string }
   examples: ReturnType<typeof tasteExamples>
+}
+
+export interface VerdictPromptInput {
+  // The title's own medium, which need not be one of the sources: "based on my
+  // movie taste, would I like this book?"
+  mediaType: MediaType
+  sources: VerdictSource[]
   item: ReturnType<typeof verdictItemFacts>
 }
 
-export function buildVerdictPrompt({ mediaType, profile, examples, item }: VerdictPromptInput): string {
-  const noun = mediaTypeUiFor(mediaType).singular
+function describeSource({ mediaType, profile, examples }: VerdictSource): string {
+  const plural = mediaTypeUiFor(mediaType).plural
   return (
-    `Here is a summary of one person's taste in ${mediaTypeUiFor(mediaType).plural}, written from their log:\n` +
+    `## Their taste in ${plural}, written from their log\n` +
     `${profile.summary}\n\n` +
     `Tags for what they like: ${profile.liked_tags.join(', ') || '(none)'}\n` +
     `Tags for what they don't: ${profile.disliked_tags.join(', ') || '(none)'}\n\n` +
-    `Some they rated highly (ratings run 0.5 to 5):\n${JSON.stringify(examples.liked, null, 2)}\n\n` +
-    `Some they disliked, rated low, or turned down without trying:\n` +
-    `${JSON.stringify(examples.disliked, null, 2)}\n\n` +
+    `${plural} they rated highly (ratings run 0.5 to 5):\n${JSON.stringify(examples.liked, null, 2)}\n\n` +
+    `${plural} they disliked, rated low, or turned down without trying:\n` +
+    JSON.stringify(examples.disliked, null, 2)
+  )
+}
+
+export function buildVerdictPrompt({ mediaType, sources, item }: VerdictPromptInput): string {
+  const noun = mediaTypeUiFor(mediaType).singular
+  // Said outright when it is so, or the model reads a film profile as having
+  // nothing to say about a book.
+  const crossesMedia = sources.some((source) => source.mediaType !== mediaType)
+  return (
+    `Here is what one person's log says about their taste.\n\n` +
+    `${sources.map(describeSource).join('\n\n')}\n\n` +
     `They are wondering whether they'd enjoy this ${noun}, which they haven't finished:\n` +
     `${JSON.stringify(item, null, 2)}\n\n` +
+    (crossesMedia
+      ? `They chose which of their tastes to judge it by, and not all of it is about ${mediaTypeUiFor(mediaType).plural}: ` +
+        `read across from what they love and dislike elsewhere — themes, tone, pace, style — rather ` +
+        `than treating a different medium as no evidence.\n\n`
+      : '') +
     `Judge how likely they are to enjoy it, from what's above and what you know of the ${noun}. ` +
     `Answer "love" for a strong match, "like" for a probable one, "mixed" when it pulls both ways ` +
     `or there's too little to go on, and "skip" when it runs against their taste. ` +

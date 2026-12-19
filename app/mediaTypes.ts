@@ -14,6 +14,12 @@ export function parseMediaType(value: unknown): ActiveMediaType | null {
   return ACTIVE_MEDIA_TYPES.includes(value as ActiveMediaType) ? (value as ActiveMediaType) : null
 }
 
+// A repeated form field naming media types: unknown values are dropped, the way
+// the form's own checkboxes can only send known ones.
+export function parseMediaTypes(values: readonly string[]): ActiveMediaType[] {
+  return values.map(parseMediaType).filter((value): value is ActiveMediaType => value !== null)
+}
+
 // A member's order for the media-type tabs, as users.media_order stores it:
 // the types comma-separated, first tab first. Whatever is stored, the answer
 // names every active type exactly once — unknown and repeated entries are

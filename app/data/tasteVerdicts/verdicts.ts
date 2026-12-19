@@ -12,7 +12,10 @@ import { tasteVerdicts, type MediaItem, type TasteVerdict, type User } from '../
 import {
   buildVerdictPrompt,
   itemSignature,
+  parseSourceTypes,
   parseTasteVerdict,
+  serializeSourceTypes,
+  sourcesSignature,
   tasteExamples,
   VERDICT_SCHEMA,
   verdictItemFacts,
@@ -22,6 +25,8 @@ import {
 export interface ShownTasteVerdict {
   verdict: TasteVerdictKind
   reason: string
+  // Whose tastes it was judged by, in registry order.
+  sourceTypes: MediaType[]
   createdAt: number
   // The log or the title has changed since, so asking again could answer
   // differently.
@@ -29,7 +34,7 @@ export interface ShownTasteVerdict {
 }
 
 // For the detail page, so it reads only what is cheap: the stored answer, the
-// stored profile and one aggregate over the log. Whether the profile itself is
+// stored profiles and one aggregate over the log. Whether a profile itself is
 // behind the log is only known by reading the whole log, which is the ask's job.
 export async function loadTasteVerdict(
   db: Db,
@@ -39,77 +44,93 @@ export async function loadTasteVerdict(
 ): Promise<ShownTasteVerdict | null> {
   const row = await db.findOne(tasteVerdicts, { where: { user_id: userId, media_item_id: item.id } })
   const verdict = row && parseTasteVerdict(row.verdict)
-  if (!row || !verdict) return null
+  const sourceTypes = row ? parseSourceTypes(row.source_types) : []
+  if (!row || !verdict || sourceTypes.length === 0) return null
 
   const createdAt = Number(row.created_at)
-  const [profile, lastLogChange] = await Promise.all([
-    getTasteProfile(db, userId, mediaType),
-    lastLogChangeAt(userId, mediaType),
+  const [profiles, lastLogChange] = await Promise.all([
+    Promise.all(sourceTypes.map((type) => getTasteProfile(db, userId, type))),
+    lastLogChangeAt(userId, sourceTypes),
   ])
+  // A profile gone missing can't be the one the answer was written from.
+  const signatures = profiles.map((profile) => profile && parseStoredProfile(profile).logSignature)
+  const storedSignature = signatures.every((signature) => signature != null)
+    ? sourcesSignature(
+        signatures.map((signature, index) => ({
+          mediaType: sourceTypes[index],
+          logSignature: signature ?? '',
+        })),
+      )
+    : null
   const stale =
     row.item_signature !== itemSignature(verdictItemFacts(item, mediaType)) ||
-    (profile != null && parseStoredProfile(profile).logSignature !== row.profile_signature) ||
+    storedSignature !== row.profile_signature ||
     (lastLogChange != null && lastLogChange > createdAt)
 
-  return { verdict, reason: row.reason, createdAt, stale }
+  return { verdict, reason: row.reason, sourceTypes, createdAt, stale }
 }
 
 // An aggregate, which the table API can't express. A deleted entry leaves no
 // row to date, so a removal alone isn't seen here — the ask still catches it,
-// since it compares the whole log's signature.
-async function lastLogChangeAt(userId: number, mediaType: MediaType): Promise<number | null> {
+// since it compares each whole log's signature.
+async function lastLogChangeAt(userId: number, mediaTypes: MediaType[]): Promise<number | null> {
   const { rows } = await pool.query<{ last: number | null }>(
     `select max(i.updated_at) as last
        from user_media_interactions i
        join media_items m on m.id = i.media_item_id
-      where i.user_id = $1 and m.type = $2`,
-    [userId, mediaType],
+      where i.user_id = $1 and m.type = any($2::text[])`,
+    [userId, mediaTypes],
   )
   return rows[0]?.last ?? null
-}
-
-export interface AskedTasteVerdict {
-  verdict: TasteVerdictKind
-  reason: string
-  // False when the stored answer was still current and no model was asked.
-  fresh: boolean
 }
 
 // `beforeModelCall` is where the caller charges the daily cap: after the stored
 // answer has been ruled out, so re-asking an unchanged question is free, and
 // before the call, so a call that fails has still been paid for.
 //
-// The profile may itself be rewritten first (ensureTasteProfile), which is a
-// model call of its own; it is not charged, as a recommendation run's isn't.
+// Each chosen profile may itself be rewritten first (ensureTasteProfile), which
+// is a model call of its own; those are not charged, as a recommendation run's
+// aren't.
 export async function askTasteVerdict(
   db: Db,
   user: User,
   item: MediaItem,
   mediaType: MediaType,
+  sourceTypes: MediaType[],
   beforeModelCall: () => Promise<void>,
-): Promise<AskedTasteVerdict> {
+): Promise<void> {
   const settings = profileSettingsFor(user)
-  const profile = await ensureTasteProfile(db, user.id, mediaType, settings)
-  const profileSignature = logSignature(profile.log, settings)
+  const chosen = parseSourceTypes(serializeSourceTypes(sourceTypes))
+  const profiles = await Promise.all(
+    chosen.map(async (type) => ({
+      mediaType: type,
+      profile: await ensureTasteProfile(db, user.id, type, settings),
+    })),
+  )
+  const profileSignature = sourcesSignature(
+    profiles.map(({ mediaType: type, profile }) => ({
+      mediaType: type,
+      logSignature: logSignature(profile.log, settings),
+    })),
+  )
   const facts = verdictItemFacts(item, mediaType)
   const signature = itemSignature(facts)
 
   const stored = await db.findOne(tasteVerdicts, { where: { user_id: user.id, media_item_id: item.id } })
-  const storedVerdict = stored && parseTasteVerdict(stored.verdict)
   if (
     stored &&
-    storedVerdict &&
+    parseTasteVerdict(stored.verdict) &&
     stored.profile_signature === profileSignature &&
     stored.item_signature === signature
   ) {
-    return { verdict: storedVerdict, reason: stored.reason, fresh: false }
+    return
   }
 
   await beforeModelCall()
   const answer = await requestStructured<{ verdict: unknown; reason: unknown }>('verdict.model', {
     model: 'claude-opus-5-5',
     // Shared with the thinking. The answer is two fields; the rest is room to
-    // weigh the profile against the title without running out mid-answer.
+    // weigh the profiles against the title without running out mid-answer.
     max_tokens: 8000,
     output_config: {
       // A short judgment asked while someone waits on the page.
@@ -121,8 +142,11 @@ export async function askTasteVerdict(
         role: 'user',
         content: buildVerdictPrompt({
           mediaType,
-          profile,
-          examples: tasteExamples(profile.log, settings, item.id),
+          sources: profiles.map(({ mediaType: type, profile }) => ({
+            mediaType: type,
+            profile,
+            examples: tasteExamples(profile.log, settings, item.id),
+          })),
           item: facts,
         }),
       },
@@ -138,11 +162,11 @@ export async function askTasteVerdict(
     media_item_id: item.id,
     verdict,
     reason,
+    source_types: serializeSourceTypes(chosen),
     profile_signature: profileSignature,
     item_signature: signature,
     created_at: Date.now(),
   })
-  return { verdict, reason, fresh: true }
 }
 
 // An upsert, which the table API can't express: two asks racing would
@@ -150,11 +174,12 @@ export async function askTasteVerdict(
 async function saveTasteVerdict(row: TasteVerdict): Promise<void> {
   await pool.query(
     `insert into taste_verdicts
-       (user_id, media_item_id, verdict, reason, profile_signature, item_signature, created_at)
-     values ($1, $2, $3, $4, $5, $6, $7)
+       (user_id, media_item_id, verdict, reason, source_types, profile_signature, item_signature, created_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
      on conflict (user_id, media_item_id) do update set
        verdict = excluded.verdict,
        reason = excluded.reason,
+       source_types = excluded.source_types,
        profile_signature = excluded.profile_signature,
        item_signature = excluded.item_signature,
        created_at = excluded.created_at`,
@@ -163,6 +188,7 @@ async function saveTasteVerdict(row: TasteVerdict): Promise<void> {
       row.media_item_id,
       row.verdict,
       row.reason,
+      row.source_types,
       row.profile_signature,
       row.item_signature,
       row.created_at,

@@ -3,8 +3,11 @@ import { css } from 'remix/component'
 
 import { TASTE_VERDICT_LABELS, type TasteVerdictKind } from '../../data/tasteVerdicts/prompt.ts'
 import type { ShownTasteVerdict } from '../../data/tasteVerdicts/verdicts.ts'
+import type { MediaType } from '../../data/mediaItems.ts'
+import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { card, CARD_HEADING } from '../shared/card.ts'
-import { Button } from '../shared/form-controls.tsx'
+import { Button, CheckboxOption, ChoiceGroup } from '../shared/form-controls.tsx'
+import { joinWithAnd } from '../shared/join-with-and.ts'
 import { formatDay } from './dates.ts'
 
 export interface TasteVerdictProps {
@@ -12,8 +15,10 @@ export interface TasteVerdictProps {
   verdict: ShownTasteVerdict | null
   action: string
   returnTo: string
-  // "movie", "book": what the copy calls the title.
-  noun: string
+  // The title's own medium: the taste ticked the first time.
+  mediaType: ActiveMediaType
+  // The member's tab order, which the taste choices follow.
+  order: readonly ActiveMediaType[]
   error?: string
 }
 
@@ -31,8 +36,11 @@ const EDGE: Record<TasteVerdictKind, string> = {
 // place — see the verdict action in actions/media-actions.tsx.
 export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
   return () => {
-    const { verdict, action, returnTo, noun, error } = handle.props
-    const canAsk = verdict == null || verdict.stale
+    const { verdict, action, returnTo, mediaType, order, error } = handle.props
+    const noun = MEDIA_TYPE_UI[mediaType].itemNoun
+    // Last time's choice, so asking again starts from what the answer shown
+    // was based on.
+    const ticked: readonly MediaType[] = verdict?.sourceTypes ?? [mediaType]
 
     return (
       <section mix={css(card({ edge: verdict ? EDGE[verdict.verdict] : undefined }))}>
@@ -44,7 +52,8 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
             </p>
             <p mix={css({ margin: '8px 0 0', lineHeight: 1.55 })}>{verdict.reason}</p>
             <p mix={css({ margin: '8px 0 0', fontSize: '13px', color: 'var(--muted)' })}>
-              Asked {formatDay(verdict.createdAt)}
+              Based on your {joinWithAnd(verdict.sourceTypes.map((type) => MEDIA_TYPE_UI[type].attributive))}{' '}
+              taste · asked {formatDay(verdict.createdAt)}
               {verdict.stale && ' · your log or this entry has changed since'}
             </p>
           </>
@@ -53,14 +62,22 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
             Weighs this {noun} against your taste profile and says how likely you are to enjoy it.
           </p>
         )}
-        {canAsk && (
-          <form method="post" action={action} mix={css({ marginTop: '12px' })}>
-            <input type="hidden" name="return_to" value={returnTo} />
-            <Button type="submit" variant={verdict ? 'default' : 'primary'}>
-              {verdict ? 'Ask again' : 'Would I like this?'}
-            </Button>
-          </form>
-        )}
+        {/* Always offered, not only once the answer is stale: the member may
+            want it judged by a different taste. The same question with nothing
+            changed is answered from the stored row, for free. */}
+        <form method="post" action={action} mix={css({ marginTop: '12px' })}>
+          <input type="hidden" name="return_to" value={returnTo} />
+          <ChoiceGroup legend="Based on my taste in" legendSize="subsection" layout="row">
+            {order.map((type) => (
+              <CheckboxOption name="source" value={type} checked={ticked.includes(type)}>
+                {MEDIA_TYPE_UI[type].tabLabel}
+              </CheckboxOption>
+            ))}
+          </ChoiceGroup>
+          <Button type="submit" variant={verdict ? 'default' : 'primary'} mix={css({ marginTop: '12px' })}>
+            {verdict ? 'Ask again' : 'Would I like this?'}
+          </Button>
+        </form>
         {error && <p mix={css({ color: 'var(--danger)', margin: '8px 0 0' })}>{error}</p>}
       </section>
     )
