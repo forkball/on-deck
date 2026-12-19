@@ -15,6 +15,7 @@ import { NotesField } from '../components/notes-field.tsx'
 import { PlatformList } from '../components/platform-list.tsx'
 import { StatusSelect } from '../components/status-select.tsx'
 import { WhereToWatch, type WhereToWatchProps } from '../components/where-to-watch.tsx'
+import { TasteVerdictPanel, type TasteVerdictProps } from '../components/taste-verdict.tsx'
 import { Collapsible } from '../shared/collapsible.tsx'
 import { Field } from '../shared/field.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
@@ -42,6 +43,9 @@ export interface MediaDetailPageProps {
   merged?: boolean
   // Movies and TV only, and only once availability has been fetched.
   watch?: Omit<WhereToWatchProps, 'title' | 'returnTo'> | null
+  // "Would you like it?". Left out for a title already finished, where the
+  // member knows the answer.
+  tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'error'> | null
 }
 
 // Where the page drops to one column. Matches the activity feed's.
@@ -62,6 +66,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
       rematched,
       merged,
       watch,
+      tasteVerdict,
     } = handle.props
     const ui = MEDIA_TYPE_UI[mediaType]
     const {
@@ -338,6 +343,14 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                   outer margin: whichever comes first sits flush, in either
                   layout. */}
             <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', [PHONE]: { order: 5 } })}>
+              {tasteVerdict && (
+                <TasteVerdictPanel
+                  {...tasteVerdict}
+                  action={ui.hrefs.verdict(item.id)}
+                  returnTo={returnTo}
+                  noun={ui.itemNoun}
+                />
+              )}
               {cast.length > 0 && (
                 // Boxed like the log box and Where to watch, so the page reads
                 // as the title's details and then a few distinct panels.

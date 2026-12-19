@@ -94,6 +94,7 @@ interface MediaTypeUi {
     show: (mediaItemId: number) => string
     log: (mediaItemId: number) => string
     rematch: (mediaItemId: number) => string
+    verdict: (mediaItemId: number) => string
   }
 }
 
@@ -129,6 +130,7 @@ export const MEDIA_TYPE_UI = {
       show: (id) => routes.movies.show.href({ mediaItemId: String(id) }),
       log: (id) => routes.movies.log.href({ mediaItemId: String(id) }),
       rematch: (id) => routes.movies.rematch.href({ mediaItemId: String(id) }),
+      verdict: (id) => routes.movies.verdict.href({ mediaItemId: String(id) }),
     },
   },
   tv: {
@@ -157,6 +159,7 @@ export const MEDIA_TYPE_UI = {
       show: (id) => routes.tv.show.href({ mediaItemId: String(id) }),
       log: (id) => routes.tv.log.href({ mediaItemId: String(id) }),
       rematch: (id) => routes.tv.rematch.href({ mediaItemId: String(id) }),
+      verdict: (id) => routes.tv.verdict.href({ mediaItemId: String(id) }),
     },
   },
   book: {
@@ -187,6 +190,7 @@ export const MEDIA_TYPE_UI = {
       show: (id) => routes.books.show.href({ mediaItemId: String(id) }),
       log: (id) => routes.books.log.href({ mediaItemId: String(id) }),
       rematch: (id) => routes.books.rematch.href({ mediaItemId: String(id) }),
+      verdict: (id) => routes.books.verdict.href({ mediaItemId: String(id) }),
     },
   },
   game: {
@@ -214,6 +218,7 @@ export const MEDIA_TYPE_UI = {
       show: (id) => routes.games.show.href({ mediaItemId: String(id) }),
       log: (id) => routes.games.log.href({ mediaItemId: String(id) }),
       rematch: (id) => routes.games.rematch.href({ mediaItemId: String(id) }),
+      verdict: (id) => routes.games.verdict.href({ mediaItemId: String(id) }),
     },
   },
 } satisfies Record<ActiveMediaType, MediaTypeUi>

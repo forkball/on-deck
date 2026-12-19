@@ -10,6 +10,9 @@ const mediaLeaves = () => ({
   show: get(':mediaItemId'),
   log: post(':mediaItemId/log'),
   rematch: post(':mediaItemId/rematch'),
+  // "Would I like this?": asks the model to weigh the title against your taste
+  // profile. A POST because it spends a model call and stores the answer.
+  verdict: post(':mediaItemId/verdict'),
 })
 
 export const routes = route({

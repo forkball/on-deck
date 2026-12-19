@@ -188,7 +188,7 @@ interface StoredProfile extends TasteProfileData {
   logSignature?: string
 }
 
-function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
+export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
   try {
     const parsed = JSON.parse(profile.profile) as Partial<StoredProfile>
     return {

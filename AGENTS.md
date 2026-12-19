@@ -121,6 +121,8 @@ where things are and the rules that reach across modules.
   - `imports/`: the Letterboxd, Goodreads and Steam importers, staged as a batch
     the member reviews before it is saved
   - `recommendations/`: the generation pipeline and the daily lucky pick
+  - `tasteVerdicts/`: "Would I like this?" on a detail page, one title
+    weighed against the member's taste profile
   - `profileTitles/`: the credits a member earns and wears as a title
   - `featureFlags/`: gating a feature by member
   - `passwordResets/`: "Forgot your password?"

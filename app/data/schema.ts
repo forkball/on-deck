@@ -224,6 +224,33 @@ export const profileRebuildUsage = table({
   },
 })
 
+// How likely a member is to enjoy a title, strongest first. The labels a
+// member reads are in app/data/tasteVerdicts/prompt.ts.
+export const TASTE_VERDICTS = ['love', 'like', 'mixed', 'skip'] as const
+
+export const tasteVerdicts = table({
+  name: 'taste_verdicts',
+  primaryKey: ['user_id', 'media_item_id'],
+  columns: {
+    user_id: c.integer().notNull().references('users', 'id'),
+    media_item_id: c.integer().notNull().references('media_items', 'id'),
+    verdict: c.enum(TASTE_VERDICTS).notNull(),
+    reason: c.text().notNull(),
+    profile_signature: c.text().notNull(),
+    item_signature: c.text().notNull(),
+    created_at: c.integer().notNull(),
+  },
+})
+
+export const tasteVerdictUsage = table({
+  name: 'taste_verdict_usage',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    user_id: c.integer().notNull().references('users', 'id'),
+    created_at: c.integer().notNull(),
+  },
+})
+
 export const recommendationRunMembers = table({
   name: 'recommendation_run_members',
   primaryKey: ['run_id', 'user_id'],
@@ -432,6 +459,7 @@ export type User = TableRow<typeof users>
 export type MediaItem = TableRow<typeof mediaItems>
 export type UserMediaInteraction = TableRow<typeof userMediaInteractions>
 export type UserTasteProfile = TableRow<typeof userTasteProfiles>
+export type TasteVerdict = TableRow<typeof tasteVerdicts>
 export type UnconfirmedRun = TableRow<typeof unconfirmedRuns>
 export type RecommendationRun = TableRow<typeof recommendationRuns>
 export type RecommendationJob = TableRow<typeof recommendationJobs>
