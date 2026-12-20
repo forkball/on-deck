@@ -496,6 +496,21 @@ export async function countUserMediaLog(db: Db, userId: number, filter: UserLogF
   return Number(rows[0]?.count ?? 0)
 }
 
+// countUserMediaLog for every type in one query, for a profile's counts. A
+// type with nothing logged is absent; an entry whose item no longer resolves
+// is counted under none.
+export async function countUserMediaLogByType(
+  db: Db,
+  userId: number,
+  statuses: readonly InteractionStatus[],
+): Promise<Partial<Record<MediaType, number>>> {
+  const { rows } = await pool.query<{ type: MediaType | null; count: string }>(
+    `select m.type, count(*)::text as count` + LOG_WHERE + `\n      group by m.type`,
+    logFilterParams(userId, { statuses }),
+  )
+  return Object.fromEntries(rows.flatMap((row) => (row.type ? [[row.type, Number(row.count)]] : [])))
+}
+
 // One row of the following feed: a log entry plus who wrote it. The label is
 // resolved here rather than in the page, because the fallback to email lives in
 // displayLabel and the page has no user row to run it on.

@@ -3,7 +3,9 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import {
+  CONSUMPTION_STATUSES,
   countUserMediaLog,
+  countUserMediaLogByType,
   listUserMediaLog,
   matchesLogFilter,
   type UserLogFilter,
@@ -107,6 +109,17 @@ describe('user media log queries', { skip: skipWithoutDatabase }, () => {
     }
   })
 
+  it('counts every type in one go the way it counts one', async () => {
+    const byType = await countUserMediaLogByType(db, userId, CONSUMPTION_STATUSES)
+    for (const type of ['movie', 'tv', 'book', 'game'] as const) {
+      assert.equal(
+        byType[type] ?? 0,
+        await countUserMediaLog(db, userId, { type, statuses: CONSUMPTION_STATUSES }),
+        type,
+      )
+    }
+  })
+
   it('resolves the joined item, so a type filter has something to read', async () => {
     for (const entry of await listUserMediaLog(db, userId, { type: 'movie' })) {
       assert.equal(entry.item?.type, 'movie')
@@ -148,5 +161,6 @@ describe('user media log queries', { skip: skipWithoutDatabase }, () => {
   it('returns nothing for a user with no log', async () => {
     assert.deepEqual(await listUserMediaLog(db, -1), [])
     assert.equal(await countUserMediaLog(db, -1), 0)
+    assert.deepEqual(await countUserMediaLogByType(db, -1, CONSUMPTION_STATUSES), {})
   })
 })
