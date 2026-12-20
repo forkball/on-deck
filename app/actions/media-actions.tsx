@@ -26,7 +26,7 @@ import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import {
   getTasteVerdictAllowance,
   recordTasteVerdict,
-  timeUntil,
+  spentAllowance,
 } from '../data/recommendations/dailyLimit.ts'
 import { describeMissingLogs, findMembersMissingSourceLogs } from '../data/recommendations/missingLogs.ts'
 import { askTasteVerdict, loadTasteVerdict } from '../data/tasteVerdicts/verdicts.ts'
@@ -42,6 +42,7 @@ import { guessWatchRegion, parseWatchRegion } from '../data/watchRegion.ts'
 import { MediaDetailPage } from '../ui/pages/media-detail-page.tsx'
 import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-page.tsx'
 import { formReturnPath, RETURN_TO_PARAM, withReturnTo, withSearchParams } from '../ui/back-link.ts'
+import { capitalize } from '../ui/shared/capitalize.ts'
 
 const SUGGESTION_LIMIT = 6
 
@@ -228,10 +229,16 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const region =
         parseWatchRegion(identity.watch_region) ??
         guessWatchRegion(context.request.headers.get('accept-language'))
+      // A finished title shows no verdict, so it isn't read for one. Chained
+      // off the interaction alone, which still leaves it running alongside the
+      // watch-provider fetch, the slow part.
+      const interactionRead = getUserInteractionForItem(db, identity.id, mediaItemId)
       const [interaction, availability, verdict] = await Promise.all([
-        getUserInteractionForItem(db, identity.id, mediaItemId),
+        interactionRead,
         loadWatchProviders(item, region),
-        loadTasteVerdict(db, identity.id, item, mediaType),
+        interactionRead.then((found) =>
+          found?.status === 'consumed' ? null : loadTasteVerdict(db, identity.id, item, mediaType),
+        ),
       ])
       const from = context.url.searchParams.get(RETURN_TO_PARAM) || undefined
       const watch = availability && { region, providers: availability.providers }
@@ -325,16 +332,15 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const missing = await findMembersMissingSourceLogs(db, [identity.id], sourceTypes)
       if (missing.length > 0) {
         const detail = describeMissingLogs(missing, identity.id)
-        return refuse(`${detail.replace(/^./, (c) => c.toUpperCase())} yet — untick it, or log a few first.`)
+        return refuse(`${capitalize(detail)} yet — untick it, or log a few first.`)
       }
 
       try {
         await askTasteVerdict(db, identity, item, mediaType, sourceTypes, async () => {
-          const allowance = await getTasteVerdictAllowance(db, identity)
-          if (!allowance.unlimited && allowance.remaining <= 0) {
-            const wait = allowance.resetsAt ? timeUntil(allowance.resetsAt) : 'a while'
+          const spent = spentAllowance(await getTasteVerdictAllowance(db, identity))
+          if (spent) {
             throw new VerdictLimitReached(
-              `You've asked about ${allowance.limit} titles today — the next one frees up in ${wait}.`,
+              `You've asked about ${spent.limit} titles today — the next one frees up in ${spent.wait}.`,
             )
           }
           await recordTasteVerdict(db, identity.id)

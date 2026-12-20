@@ -27,6 +27,7 @@ import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
 import { card, CARD_HEADING } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
+import { capitalize } from '../shared/capitalize.ts'
 
 export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
@@ -103,7 +104,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     // Books never have one: Google Books has no series to give, which is why
     // recommendations ask the model instead.
     const seriesNames = [...new Set(series)].filter((name) => name.toLowerCase() !== item.title.toLowerCase())
-    const genres = tags.map((t) => t.replace(/^./, (c) => c.toUpperCase())).join(', ')
+    const genres = tags.map(capitalize).join(', ')
     const years = yearSpan(releaseYear, lastAirYear, showStatus)
     // No type check needed: only a show's detail lookup fills any of these, so
     // every other medium comes out empty on its own.

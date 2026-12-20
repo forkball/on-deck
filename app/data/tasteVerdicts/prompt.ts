@@ -2,11 +2,8 @@ import { createHash } from 'node:crypto'
 
 import { parseMediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType, UserLogEntry } from '../mediaItems.ts'
-import {
-  profilePromptRows,
-  type TasteProfileData,
-  type TasteProfileSettings,
-} from '../recommendations/tasteProfile.ts'
+import { profilePromptRows, type TasteProfileSettings } from '../recommendations/tasteProfile.ts'
+import type { TasteSummary } from '../recommendations/picks.ts'
 import { TASTE_VERDICTS, type MediaItem } from '../schema.ts'
 import { stripPublisherPromo } from '../catalog/blurb.ts'
 import { ACTIVE_MEDIA_TYPES, mediaTypeUiFor } from '../../mediaTypes.ts'
@@ -91,12 +88,16 @@ export const VERDICT_SCHEMA = {
 // The tastes a verdict was asked against, as taste_verdicts.source_types holds
 // them: registry order, each once, so the same choice always stores and signs
 // the same way however the form sent it.
+export function normalizeSourceTypes(types: readonly string[]): MediaType[] {
+  return ACTIVE_MEDIA_TYPES.filter((type) => types.includes(type))
+}
+
 export function serializeSourceTypes(types: readonly MediaType[]): string {
-  return ACTIVE_MEDIA_TYPES.filter((type) => types.includes(type)).join(',')
+  return normalizeSourceTypes(types).join(',')
 }
 
 export function parseSourceTypes(value: string): MediaType[] {
-  return ACTIVE_MEDIA_TYPES.filter((type) => value.split(',').includes(type))
+  return normalizeSourceTypes(value.split(','))
 }
 
 // One signature over every profile the answer drew on, naming each one's type,
@@ -110,7 +111,7 @@ export function sourcesSignature(sources: readonly { mediaType: MediaType; logSi
 
 export interface VerdictSource {
   mediaType: MediaType
-  profile: TasteProfileData & { summary: string }
+  profile: TasteSummary
   examples: ReturnType<typeof tasteExamples>
 }
 

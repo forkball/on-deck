@@ -6,6 +6,7 @@ import type { ShownTasteVerdict } from '../../data/tasteVerdicts/verdicts.ts'
 import type { MediaType } from '../../data/mediaItems.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { card, CARD_HEADING } from '../shared/card.ts'
+import { space } from '../shared/spacing.ts'
 import { Button, CheckboxOption, ChoiceGroup } from '../shared/form-controls.tsx'
 import { joinWithAnd } from '../shared/join-with-and.ts'
 import { formatDay } from './dates.ts'
@@ -50,8 +51,8 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
             <p mix={css({ margin: 0 })}>
               <strong>{TASTE_VERDICT_LABELS[verdict.verdict]}</strong>
             </p>
-            <p mix={css({ margin: '8px 0 0', lineHeight: 1.55 })}>{verdict.reason}</p>
-            <p mix={css({ margin: '8px 0 0', fontSize: '13px', color: 'var(--muted)' })}>
+            <p mix={css({ margin: `${space[2]} 0 0`, lineHeight: 1.55 })}>{verdict.reason}</p>
+            <p mix={css({ margin: `${space[2]} 0 0`, fontSize: '13px', color: 'var(--muted)' })}>
               Based on your {joinWithAnd(verdict.sourceTypes.map((type) => MEDIA_TYPE_UI[type].attributive))}{' '}
               taste · asked {formatDay(verdict.createdAt)}
               {verdict.stale && ' · your log or this entry has changed since'}
@@ -65,7 +66,7 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
         {/* Always offered, not only once the answer is stale: the member may
             want it judged by a different taste. The same question with nothing
             changed is answered from the stored row, for free. */}
-        <form method="post" action={action} mix={css({ marginTop: '12px' })}>
+        <form method="post" action={action} mix={css({ marginTop: space[3] })}>
           <input type="hidden" name="return_to" value={returnTo} />
           <ChoiceGroup legend="Based on my taste in" legendSize="subsection" layout="row">
             {order.map((type) => (
@@ -74,11 +75,11 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
               </CheckboxOption>
             ))}
           </ChoiceGroup>
-          <Button type="submit" variant={verdict ? 'default' : 'primary'} mix={css({ marginTop: '12px' })}>
+          <Button type="submit" variant={verdict ? 'default' : 'primary'} mix={css({ marginTop: space[3] })}>
             {verdict ? 'Ask again' : 'Would I like this?'}
           </Button>
         </form>
-        {error && <p mix={css({ color: 'var(--danger)', margin: '8px 0 0' })}>{error}</p>}
+        {error && <p mix={css({ color: 'var(--danger)', margin: `${space[2]} 0 0` })}>{error}</p>}
       </section>
     )
   }

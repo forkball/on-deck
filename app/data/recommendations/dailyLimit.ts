@@ -84,7 +84,7 @@ export function recordProfileRebuild(db: Db, userId: number): Promise<void> {
 
 // Higher than the others: one is a single short call, and it is asked while
 // browsing, a title at a time.
-export const TASTE_VERDICTS_PER_DAY = 20
+const TASTE_VERDICTS_PER_DAY = 20
 
 export function getTasteVerdictAllowance(db: Db, user: User): Promise<DailyRunAllowance> {
   return allowanceFrom(db, tasteVerdictUsage, user, TASTE_VERDICTS_PER_DAY)
@@ -92,6 +92,13 @@ export function getTasteVerdictAllowance(db: Db, user: User): Promise<DailyRunAl
 
 export function recordTasteVerdict(db: Db, userId: number): Promise<void> {
   return recordUsage(db, tasteVerdictUsage, userId)
+}
+
+// When the allowance is spent, how many it allows and how long until the next
+// one frees up, for the refusal to say; null while any are left.
+export function spentAllowance(allowance: DailyRunAllowance): { limit: number; wait: string } | null {
+  if (allowance.unlimited || allowance.remaining > 0) return null
+  return { limit: allowance.limit, wait: allowance.resetsAt ? timeUntil(allowance.resetsAt) : 'a while' }
 }
 
 // Relative: the server's clock is UTC, so an absolute time would be wrong for

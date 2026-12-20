@@ -12,6 +12,7 @@ import { tasteVerdicts, type MediaItem, type TasteVerdict, type User } from '../
 import {
   buildVerdictPrompt,
   itemSignature,
+  normalizeSourceTypes,
   parseSourceTypes,
   parseTasteVerdict,
   serializeSourceTypes,
@@ -48,40 +49,39 @@ export async function loadTasteVerdict(
   if (!row || !verdict || sourceTypes.length === 0) return null
 
   const createdAt = Number(row.created_at)
-  const [profiles, lastLogChange] = await Promise.all([
+  const [profiles, logChanged] = await Promise.all([
     Promise.all(sourceTypes.map((type) => getTasteProfile(db, userId, type))),
-    lastLogChangeAt(userId, sourceTypes),
+    logChangedSince(userId, sourceTypes, createdAt),
   ])
-  // A profile gone missing can't be the one the answer was written from.
   const signatures = profiles.map((profile) => profile && parseStoredProfile(profile).logSignature)
-  const storedSignature = signatures.every((signature) => signature != null)
-    ? sourcesSignature(
-        signatures.map((signature, index) => ({
-          mediaType: sourceTypes[index],
-          logSignature: signature ?? '',
-        })),
-      )
-    : null
   const stale =
+    logChanged ||
     row.item_signature !== itemSignature(verdictItemFacts(item, mediaType)) ||
-    storedSignature !== row.profile_signature ||
-    (lastLogChange != null && lastLogChange > createdAt)
+    // A profile gone missing can't be the one the answer was written from.
+    signatures.some((signature) => signature == null) ||
+    sourcesSignature(
+      signatures.map((signature, index) => ({ mediaType: sourceTypes[index], logSignature: signature! })),
+    ) !== row.profile_signature
 
   return { verdict, reason: row.reason, sourceTypes, createdAt, stale }
 }
 
-// An aggregate, which the table API can't express. A deleted entry leaves no
-// row to date, so a removal alone isn't seen here — the ask still catches it,
-// since it compares each whole log's signature.
-async function lastLogChangeAt(userId: number, mediaTypes: MediaType[]): Promise<number | null> {
-  const { rows } = await pool.query<{ last: number | null }>(
-    `select max(i.updated_at) as last
-       from user_media_interactions i
-       join media_items m on m.id = i.media_item_id
-      where i.user_id = $1 and m.type = any($2::text[])`,
-    [userId, mediaTypes],
+// Raw SQL for the join the table API can't express. Asks only for rows newer
+// than the answer, a range on the (user_id, updated_at) index, rather than the
+// whole log's latest. A deleted entry leaves no row to date, so a removal alone
+// isn't seen here — the ask still catches it, since it compares each whole
+// log's signature.
+async function logChangedSince(userId: number, mediaTypes: MediaType[], since: number): Promise<boolean> {
+  const { rows } = await pool.query<{ changed: boolean }>(
+    `select exists (
+       select 1
+         from user_media_interactions i
+         join media_items m on m.id = i.media_item_id
+        where i.user_id = $1 and i.updated_at > $3 and m.type = any($2::text[])
+     ) as changed`,
+    [userId, mediaTypes, since],
   )
-  return rows[0]?.last ?? null
+  return rows[0]?.changed ?? false
 }
 
 // `beforeModelCall` is where the caller charges the daily cap: after the stored
@@ -100,13 +100,18 @@ export async function askTasteVerdict(
   beforeModelCall: () => Promise<void>,
 ): Promise<void> {
   const settings = profileSettingsFor(user)
-  const chosen = parseSourceTypes(serializeSourceTypes(sourceTypes))
-  const profiles = await Promise.all(
-    chosen.map(async (type) => ({
-      mediaType: type,
-      profile: await ensureTasteProfile(db, user.id, type, settings),
-    })),
-  )
+  const chosen = normalizeSourceTypes(sourceTypes)
+  // The stored answer is read alongside the profiles, so an unchanged
+  // question — answered from it — waits on one round trip less.
+  const [profiles, stored] = await Promise.all([
+    Promise.all(
+      chosen.map(async (type) => ({
+        mediaType: type,
+        profile: await ensureTasteProfile(db, user.id, type, settings),
+      })),
+    ),
+    db.findOne(tasteVerdicts, { where: { user_id: user.id, media_item_id: item.id } }),
+  ])
   const profileSignature = sourcesSignature(
     profiles.map(({ mediaType: type, profile }) => ({
       mediaType: type,
@@ -116,7 +121,6 @@ export async function askTasteVerdict(
   const facts = verdictItemFacts(item, mediaType)
   const signature = itemSignature(facts)
 
-  const stored = await db.findOne(tasteVerdicts, { where: { user_id: user.id, media_item_id: item.id } })
   if (
     stored &&
     parseTasteVerdict(stored.verdict) &&

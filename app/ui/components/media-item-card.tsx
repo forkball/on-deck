@@ -17,15 +17,12 @@ import { Button, Link } from '../shared/form-controls.tsx'
 import { withReturnTo } from '../back-link.ts'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
+import { capitalize } from '../shared/capitalize.ts'
 
 // The frame every card in a result list shares, marked down its left edge in the
 // media type's colour.
 function cardFrame(hue: string) {
   return css(card({ edge: hue }))
-}
-
-function capitalize(tag: string): string {
-  return tag.replace(/^./, (c) => c.toUpperCase())
 }
 
 // One catalog entry as a row in a list — a search result, a recommendation — so
