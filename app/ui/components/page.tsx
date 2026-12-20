@@ -17,6 +17,17 @@ const MAIN_STYLES = {
 
 const backStyle = css({ margin: '0 0 16px' })
 
+// The heading's own bottom margin (UIkit's) moved onto the row, so the action
+// centres on the heading's text rather than on its margin box.
+const headingRowStyle = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '16px',
+  margin: '0 0 20px',
+})
+const headingInRowStyle = css({ flex: '1 1 auto', margin: 0, minWidth: 0, overflowWrap: 'break-word' })
+const actionInRowStyle = css({ flex: 'none' })
+
 export type PageWidth = keyof typeof MAIN_STYLES
 
 export interface PageProps {
@@ -25,6 +36,10 @@ export interface PageProps {
   // layout (a poster beside the title); `main h1` in app.css still puts
   // it at the same height as everyone else's.
   heading?: string
+  // A control at the far end of the heading's line: the page's one action
+  // (Settings on your profile). A long heading wraps beside it rather than
+  // pushing it onto a line of its own.
+  headingAction?: RemixNode
   // The browser tab's title, before the app name is appended. Defaults to the
   // heading; null leaves the tab reading just the app name.
   title?: string | null
@@ -43,7 +58,16 @@ export interface PageProps {
 // different height from the next one.
 export function Page(handle: Handle<PageProps>) {
   return () => {
-    const { children, heading, title = heading, back, width = 'default', displayName, head } = handle.props
+    const {
+      children,
+      heading,
+      title = heading,
+      headingAction,
+      back,
+      width = 'default',
+      displayName,
+      head,
+    } = handle.props
 
     return (
       <Document title={title ?? undefined} head={head}>
@@ -56,7 +80,15 @@ export function Page(handle: Handle<PageProps>) {
               </Link>
             </p>
           )}
-          {heading !== undefined && <h1>{heading}</h1>}
+          {heading !== undefined &&
+            (headingAction ? (
+              <div mix={headingRowStyle}>
+                <h1 mix={headingInRowStyle}>{heading}</h1>
+                <div mix={actionInRowStyle}>{headingAction}</div>
+              </div>
+            ) : (
+              <h1>{heading}</h1>
+            ))}
           {children}
         </main>
       </Document>
