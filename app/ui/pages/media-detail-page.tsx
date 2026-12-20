@@ -93,8 +93,8 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               : `Updated to match the correct ${ui.itemNoun} on ${ui.catalogName}.`}
           </p>
         )}
-        {/* The same shape for every medium on a wide screen: the poster beside
-              the title, its overview and your log, then one column of panels,
+        {/* The same shape for every medium on a wide screen: the poster with
+              your log under it, beside the title and its overview, then one column of panels,
               each a card with its heading, in a fixed order, the taste verdict
               first. A phone has one column,
               and the head's wrappers step aside (display: contents) so their
@@ -117,59 +117,26 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               [PHONE]: { display: 'contents' },
             })}
           >
-            <Poster
-              src={posterUrl}
-              size="detail"
-              alt={`${item.title} poster`}
-              emptyText="No poster available"
-              mix={css({ [PHONE]: { order: 1 } })}
-            />
+            {/* The poster with your log under it, so the log keeps its place
+                however long the overview beside it runs. */}
             <div
               mix={css({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px',
-                minWidth: 0,
                 [PHONE]: { display: 'contents' },
               })}
             >
-              <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px', [PHONE]: { order: 2 } })}>
-                <MediaTypeTag type={mediaType} />
-                <h1 mix={css({ margin: '0 0 4px' })}>{item.title}</h1>
-                {tagline && (
-                  <p mix={css({ margin: 0, color: 'var(--soft)', fontStyle: 'italic' })}>{tagline}</p>
-                )}
-                {creator && (
-                  <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-                    {/* Every name when there are several: a film's `creator` already
-                        joins them, a book's is only the first. */}
-                    {creators.length > 1 ? ui.creditLabelPlural : ui.creditLabel}:{' '}
-                    <strong>{creators.length > 1 ? creators.join(', ') : creator}</strong>
-                  </p>
-                )}
-              </div>
-              {/* Beside the poster, straight under the credit: what the title is
-                  about is read first, ahead of every panel. */}
-              <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 }, [PHONE]: { order: 3 } })}>
-                {overview ? (
-                  <ExpandableText
-                    // Rows stored before the providers stripped jacket copy still
-                    // carry it; stripping is idempotent, so doing it again on
-                    // cleaned text changes nothing.
-                    text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
-                    id={`overview-${item.id}`}
-                    markdown
-                  />
-                ) : (
-                  <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
-                )}
-              </div>
-              {/* Pushed to the foot of the column, so with a short overview it
-                  sits level with the poster's bottom edge rather than floating. */}
+              <Poster
+                src={posterUrl}
+                size="detail"
+                alt={`${item.title} poster`}
+                emptyText="No poster available"
+                mix={css({ [PHONE]: { order: 1 } })}
+              />
               <div
                 mix={css({
                   ...card(),
-                  marginTop: 'auto',
                   display: 'flex',
                   flexWrap: 'wrap',
                   justifyContent: 'space-between',
@@ -177,7 +144,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                   gap: '12px 16px',
                   // With nothing logged a phone has only the bottom bar's Log to
                   // offer, so the card steps aside and its sentence goes with it.
-                  [PHONE]: interaction ? { order: 4, marginTop: 0 } : { display: 'contents' },
+                  [PHONE]: interaction ? { order: 4 } : { display: 'contents' },
                 })}
               >
                 <div mix={css({ minWidth: 0, [PHONE]: interaction ? {} : { display: 'none' } })}>
@@ -276,6 +243,47 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                     </Button>
                   </div>
                 </Modal>
+              </div>
+            </div>
+            <div
+              mix={css({
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '16px',
+                minWidth: 0,
+                [PHONE]: { display: 'contents' },
+              })}
+            >
+              <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px', [PHONE]: { order: 2 } })}>
+                <MediaTypeTag type={mediaType} />
+                <h1 mix={css({ margin: '0 0 4px' })}>{item.title}</h1>
+                {tagline && (
+                  <p mix={css({ margin: 0, color: 'var(--soft)', fontStyle: 'italic' })}>{tagline}</p>
+                )}
+                {creator && (
+                  <p mix={css({ margin: 0, color: 'var(--soft)' })}>
+                    {/* Every name when there are several: a film's `creator` already
+                        joins them, a book's is only the first. */}
+                    {creators.length > 1 ? ui.creditLabelPlural : ui.creditLabel}:{' '}
+                    <strong>{creators.length > 1 ? creators.join(', ') : creator}</strong>
+                  </p>
+                )}
+              </div>
+              {/* Straight under the credit: what the title is about is read
+                  first, ahead of every panel. */}
+              <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 }, [PHONE]: { order: 3 } })}>
+                {overview ? (
+                  <ExpandableText
+                    // Rows stored before the providers stripped jacket copy still
+                    // carry it; stripping is idempotent, so doing it again on
+                    // cleaned text changes nothing.
+                    text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
+                    id={`overview-${item.id}`}
+                    markdown
+                  />
+                ) : (
+                  <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
+                )}
               </div>
             </div>
           </div>
