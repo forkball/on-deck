@@ -33,9 +33,9 @@ function modalStyle(id: string): CSSStyle {
 // which put modal state in the URL — after submitting and being redirected
 // away, Back returned to the fragment and silently reopened the modal.
 //
-// The trigger is a ToggleLabel drawn as a button. `fab` floats it in the
-// corner on a phone only, where the place it was put may be a long scroll
-// away; all of that is `label.modal-fab` in app.css.
+// The trigger is a ToggleLabel drawn as a button. On a phone a page can open
+// it from its BottomBar instead; `phone` says how the modal sits then, with
+// the rules in app.css under `[data-modal].phone-bar`.
 export function Modal(
   handle: Handle<{
     id: string
@@ -46,11 +46,10 @@ export function Modal(
     // and tooltip — as FloatingDropdown's `icon`.
     triggerIcon?: RemixNode
     title?: string
-    // `raised` floats above a `true` one, for a page with two.
-    fab?: boolean | 'raised'
-    // The fab is the only way in, and only on a phone: a wider screen gets
-    // neither trigger nor box, for content the page shows inline there.
-    phoneOnly?: boolean
+    // `bar`: on a phone the page's BottomBar opens this, so the trigger here
+    // is hidden there. `barOnly`: that is the only way in, and a wider screen,
+    // which shows the content inline, has none of it.
+    phone?: 'bar' | 'barOnly'
     // Renders already open. The server needs this to put a rejected modal
     // form back in front of someone — without it a 400 comes back as a page
     // with the error hidden behind a trigger they'd have to find again.
@@ -71,8 +70,7 @@ export function Modal(
       triggerLabel,
       triggerIcon,
       title,
-      fab,
-      phoneOnly,
+      phone,
       defaultOpen,
       closeButton = true,
       small,
@@ -84,7 +82,11 @@ export function Modal(
       // data-modal and data-modal-toggle are how a form posted in place finds
       // the modal to close (browser/shared/submit-in-place.ts); the classes
       // are only for the styles above.
-      <div mix={css(modalStyle(id))} data-modal>
+      <div
+        mix={css(modalStyle(id))}
+        data-modal
+        class={phone && ['phone-bar', phone === 'barOnly' && 'wide-hidden'].filter(Boolean).join(' ')}
+      >
         <input type="checkbox" id={id} class="modal-toggle" checked={defaultOpen} data-modal-toggle />
 
         {triggerLabel && (
@@ -94,13 +96,6 @@ export function Modal(
             icon={!!triggerIcon}
             aria-label={triggerIcon ? triggerLabel : undefined}
             title={triggerIcon ? triggerLabel : undefined}
-            class={
-              fab
-                ? ['modal-fab', fab === 'raised' && 'raised', phoneOnly && 'phone-only']
-                    .filter(Boolean)
-                    .join(' ')
-                : undefined
-            }
           >
             {triggerIcon ?? triggerLabel}
           </ToggleLabel>

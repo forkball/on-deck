@@ -7,7 +7,7 @@ import { statusLabelsFor } from '../../interactionStatus.ts'
 import { routes } from '../../routes.ts'
 import { FrameForm } from '../../browser/frame-form.tsx'
 import { Page } from '../components/page.tsx'
-import { PencilIcon, PlusIcon } from '../components/trigger-icons.tsx'
+import { PencilIcon, PlusIcon, SparkleIcon } from '../components/trigger-icons.tsx'
 import { ExpandableText } from '../components/expandable-text.tsx'
 import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
@@ -15,7 +15,12 @@ import { NotesField } from '../components/notes-field.tsx'
 import { PlatformList } from '../components/platform-list.tsx'
 import { StatusSelect } from '../components/status-select.tsx'
 import { WhereToWatch, type WhereToWatchProps } from '../components/where-to-watch.tsx'
-import { TasteVerdictPanel, type TasteVerdictProps } from '../components/taste-verdict.tsx'
+import {
+  TASTE_VERDICT_MODAL_ID,
+  TasteVerdictPanel,
+  type TasteVerdictProps,
+} from '../components/taste-verdict.tsx'
+import { BottomBar, BottomBarItem } from '../components/bottom-bar.tsx'
 import { Collapsible } from '../shared/collapsible.tsx'
 import { Field } from '../shared/field.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
@@ -120,6 +125,9 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     const showHref = ui.hrefs.show(item.id)
     const returnTo = from ? withReturnTo(showHref, from) : showHref
     const backLink = backLinkFrom(from)
+    const logModalId = `edit-${mediaType}-${item.id}`
+    const logLabel = interaction ? 'Edit log' : 'Log'
+    const logIcon = interaction ? <PencilIcon /> : <PlusIcon />
 
     return (
       // No heading: the title sits beside the poster, in the layout below.
@@ -170,8 +178,8 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
                 gap: '12px 16px',
-                // With nothing logged a phone has only the floating button to
-                // show, so the card steps aside and its sentence goes with it.
+                // With nothing logged a phone has only the bottom bar's Log to
+                // offer, so the card steps aside and its sentence goes with it.
                 [PHONE]: interaction ? { order: 4 } : { display: 'contents' },
               })}
             >
@@ -196,13 +204,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               </div>
 
               {/* Beside the log it acts on, except on a phone, where the log
-                  is below the synopsis and the button floats so it is always
-                  in reach. */}
+                  is below the synopsis and the bottom bar opens it instead. */}
               <Modal
-                fab
-                id={`edit-${mediaType}-${item.id}`}
-                triggerLabel={interaction ? 'Edit log' : 'Log'}
-                triggerIcon={interaction ? <PencilIcon /> : <PlusIcon />}
+                phone="bar"
+                id={logModalId}
+                triggerLabel={logLabel}
+                triggerIcon={logIcon}
                 title={item.title}
               >
                 <form
@@ -443,6 +450,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             <ImageCarousel images={images} title={item.title} id={`stills-${item.id}`} />
           </section>
         )}
+        <BottomBar>
+          <BottomBarItem for={logModalId} icon={logIcon} label={logLabel} />
+          {tasteVerdict && (
+            <BottomBarItem for={TASTE_VERDICT_MODAL_ID} icon={<SparkleIcon />} label="Would I like it?" />
+          )}
+        </BottomBar>
       </Page>
     )
   }

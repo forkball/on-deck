@@ -162,7 +162,8 @@ type ToggleLabelProps = Props<'label'> & {
   // `primary`: drawn as that button, on a span inside the label, so the label
   // stays a bare click target around it. `plain`: no
   // look of its own, for a toggle whose content is the look (the review drawer).
-  variant?: 'link' | 'button' | 'primary' | 'plain'
+  // `bar`: an icon over its caption, as an item of BottomBar.
+  variant?: 'link' | 'button' | 'primary' | 'plain' | 'bar'
   // The invisible touch target app.css draws around small controls on a phone.
   tapArea?: boolean
   // `button` or `primary` holding only an icon: the square frame FloatingDropdown's
@@ -191,7 +192,13 @@ export function ToggleLabel(handle: Handle<ToggleLabelProps>) {
     return (
       <label
         {...rest}
-        class={joinClasses('toggle-label', variant === 'link' && 'linkish', tapArea && 'tap-area', className)}
+        class={joinClasses(
+          'toggle-label',
+          variant === 'link' && 'linkish',
+          variant === 'bar' && 'bar-item',
+          tapArea && 'tap-area',
+          className,
+        )}
       >
         {children}
       </label>

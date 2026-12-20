@@ -7,11 +7,10 @@ import type { MediaType } from '../../data/mediaItems.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { card, CARD_HEADING } from '../shared/card.ts'
 import { space } from '../shared/spacing.ts'
-import { Button, CheckboxOption, ChoiceGroup } from '../shared/form-controls.tsx'
+import { TasteVerdictForm } from '../../browser/taste-verdict-form.tsx'
 import { joinWithAnd } from '../shared/join-with-and.ts'
 import { formatDay } from './dates.ts'
 import { Modal } from './modal.tsx'
-import { SparkleIcon } from './trigger-icons.tsx'
 import { PHONE } from '../shared/breakpoints.ts'
 
 export interface TasteVerdictProps {
@@ -35,11 +34,13 @@ const EDGE: Record<TasteVerdictKind, string> = {
   skip: 'var(--rule-strong)',
 }
 
+export const TASTE_VERDICT_MODAL_ID = 'taste-verdict'
+
 // "Would I like this?" on the detail page. The answer comes from a model call
 // that takes a few seconds, so the form posts and waits rather than updating in
 // place — see the verdict action in actions/media-actions.tsx.
 //
-// On a phone the question is a floating button above the log's, and the card
+// On a phone the question is asked from the page's BottomBar, and the card
 // only appears once there is an answer to show.
 export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
   return () => {
@@ -82,15 +83,7 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
         </section>
         {/* Opens by itself after a refused ask, so the reason isn't hidden
             behind the button. */}
-        <Modal
-          id="taste-verdict"
-          fab="raised"
-          phoneOnly
-          triggerLabel={verdict ? 'Ask again: would I like this?' : 'Would I like this?'}
-          triggerIcon={<SparkleIcon />}
-          title="Would you like it?"
-          defaultOpen={!!error}
-        >
+        <Modal id={TASTE_VERDICT_MODAL_ID} phone="barOnly" title="Would you like it?" defaultOpen={!!error}>
           {!verdict && <div mix={css({ marginBottom: space[3] })}>{pitch}</div>}
           <AskForm {...handle.props} />
         </Modal>
@@ -110,19 +103,17 @@ function AskForm(handle: Handle<TasteVerdictProps>) {
     const ticked: readonly MediaType[] = verdict?.sourceTypes ?? [mediaType]
     return (
       <>
-        <form method="post" action={action}>
-          <input type="hidden" name="return_to" value={returnTo} />
-          <ChoiceGroup legend="Based on my taste in" legendSize="subsection" layout="row">
-            {order.map((type) => (
-              <CheckboxOption name="source" value={type} checked={ticked.includes(type)}>
-                {MEDIA_TYPE_UI[type].tabLabel}
-              </CheckboxOption>
-            ))}
-          </ChoiceGroup>
-          <Button type="submit" variant={verdict ? 'default' : 'primary'} mix={css({ marginTop: space[3] })}>
-            {verdict ? 'Ask again' : 'Would I like this?'}
-          </Button>
-        </form>
+        <TasteVerdictForm
+          action={action}
+          returnTo={returnTo}
+          sources={order.map((type) => ({
+            value: type,
+            label: MEDIA_TYPE_UI[type].tabLabel,
+            checked: ticked.includes(type),
+          }))}
+          submitLabel={verdict ? 'Ask again' : 'Would I like this?'}
+          primary={!verdict}
+        />
         {error && <p mix={css({ color: 'var(--danger)', margin: `${space[2]} 0 0` })}>{error}</p>}
       </>
     )

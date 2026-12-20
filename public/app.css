@@ -246,59 +246,41 @@ label.choice-label:has(> input:disabled) {
   line-height: 0;
 }
 
-/* Modal's `fab`, floating in the corner on a phone. Larger, with its own
-   paper and shadow, since it sits over the page. Its wrapper steps aside so
-   it leaves no gap where it was placed, and the page keeps room at its end so
-   the last line can scroll out from under it. The width is PHONE in
-   app/ui/shared/breakpoints.ts. */
+/* A Modal a page's BottomBar opens on a phone (its `phone`). There its own
+   trigger is hidden and its wrapper steps aside, leaving no gap where it was
+   placed. The width is PHONE in app/ui/shared/breakpoints.ts. */
 @media (max-width: 600px) {
-  label.modal-fab {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 900;
-  }
-
-  [data-modal]:has(> label.modal-fab) {
+  [data-modal].phone-bar {
     display: contents;
   }
 
-  main:has(label.modal-fab) {
-    padding-bottom: 104px;
-  }
-
-  label.modal-fab.raised {
-    bottom: 96px;
-  }
-
-  main:has(label.modal-fab.raised) {
-    padding-bottom: 176px;
-  }
-
-  label.modal-fab > .uk-button {
-    padding: 4px 24px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-  }
-
-  label.modal-fab > .uk-button-default {
-    background-color: var(--paper);
-  }
-
-  /* An icon fab is the usual round one, big enough to hit without looking. */
-  label.modal-fab > .uk-button.icon {
-    width: 56px;
-    height: 56px;
-    padding: 0;
-    border-radius: 50%;
+  [data-modal].phone-bar > label.toggle-label {
+    display: none;
   }
 }
 
-/* A `phoneOnly` Modal, above the phone width: the page shows its content
-   inline instead, so neither the trigger nor the box is there. */
 @media (min-width: 601px) {
-  [data-modal]:has(> label.phone-only) {
+  [data-modal].wide-hidden {
     display: none;
   }
+}
+
+/* An item of BottomBar: the icon over a short caption, the whole slot a
+   target. */
+label.bar-item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+label.bar-item:active {
+  background-color: var(--paper-sunk);
 }
 
 /* ToggleLabel: a <label> that opens a modal or drawer is a control, so it
