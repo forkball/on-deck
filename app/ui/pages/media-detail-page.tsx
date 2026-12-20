@@ -98,24 +98,39 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           </p>
         )}
         {/* The same shape for every medium, in one DOM order that is also the
-            phone's: the title, year and credit, the poster beside the
+            phone's: the title, credit and year, the poster beside the
             overview, the taste verdict while nothing is logged, your log,
             the work's details in one card, and the screenshots. */}
         <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
           <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
             {/* What kind of thing it is, as a small label over the heading;
-                then title, year, creator and the description: the order a
+                then title, creator, year and the description: the order a
                 work is asked about. Above the poster, so the heading has the
                 whole width and the description starts level with the poster. */}
             <MediaTypeTag type={mediaType} />
             <h1 mix={css({ margin: 0 })}>{item.title}</h1>
-            {years && <p mix={css({ margin: 0, fontSize: '18px', color: 'var(--soft)' })}>{years}</p>}
-            {creator && (
-              <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-                {/* Every name when there are several: a film's `creator` already
-                    joins them, a book's is only the first. */}
-                {creators.length > 1 ? ui.creditLabelPlural : ui.creditLabel}:{' '}
-                <strong>{creators.length > 1 ? creators.join(', ') : creator}</strong>
+            {/* Unlabelled: the type above says whether the name directed,
+                wrote or developed it. */}
+            {(creator || years) && (
+              <p
+                mix={css({
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '0 10px',
+                  margin: 0,
+                  fontSize: '18px',
+                  color: 'var(--soft)',
+                })}
+              >
+                {creator && (
+                  // Every name when there are several: a film's `creator`
+                  // already joins them, a book's is only the first.
+                  <strong mix={css({ color: 'var(--text)' })}>
+                    {creators.length > 1 ? creators.join(', ') : creator}
+                  </strong>
+                )}
+                {creator && years && <span aria-hidden="true">·</span>}
+                {years && <span>{years}</span>}
               </p>
             )}
           </div>
