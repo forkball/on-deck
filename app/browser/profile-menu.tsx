@@ -88,6 +88,10 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
             const details = node
             const summary = details.querySelector('summary')
 
+            const sync = () => summary?.setAttribute('aria-expanded', String(details.open))
+            sync()
+            details.addEventListener('toggle', sync, { signal })
+
             document.addEventListener(
               'click',
               (event) => {
@@ -97,10 +101,30 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
               },
               { signal },
             )
+
+            details.addEventListener(
+              'keydown',
+              (event) => {
+                if (event.key !== 'Escape' || !details.open) return
+                details.open = false
+                summary?.focus()
+              },
+              { signal },
+            )
+
+            // Tabbing past the last item leaves the menu open over the page.
+            details.addEventListener(
+              'focusout',
+              (event) => {
+                const next = event.relatedTarget as Node | null
+                if (next && !details.contains(next)) details.open = false
+              },
+              { signal },
+            )
           }),
         ]}
       >
-        <summary aria-haspopup="true" class="tap-area">
+        <summary aria-expanded="false" class="tap-area">
           <span class="trigger-label">{displayName || 'My Profile'}</span>
           <span class="chevron" aria-hidden="true">
             ▾
