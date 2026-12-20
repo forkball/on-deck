@@ -12,7 +12,7 @@ export interface MediaTabLinksProps {
   // A callback rather than fixed per-type props, so callers can preserve their
   // own query string across the switch.
   hrefFor: (type: ActiveMediaType) => string
-  // Given, a People tab at the far end of the bar: the search pages offer
+  // Given, a Users tab at the far end of the bar: the search pages offer
   // finding people beside finding things, so the two are one Search in the nav.
   peopleHref?: string
   // The viewer's order for the media types (parseMediaOrder); the registry's
@@ -65,7 +65,7 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
             aria-current={current === 'people' ? 'page' : undefined}
             mix={[tab, css({ marginLeft: 'auto' })]}
           >
-            People
+            Users
           </Link>
         )}
         <ActiveTabScroller />
