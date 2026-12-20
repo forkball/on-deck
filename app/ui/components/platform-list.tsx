@@ -6,7 +6,7 @@ import { platformFamilies } from '../../data/catalog/igdb.ts'
 // A plain line rather than chips: a game on every console is six of them, and
 // beside the genre chips they bury the genres.
 const listStyle = css({
-  margin: '4px 0 0',
+  marginTop: '4px',
   fontSize: '13px',
   color: 'var(--soft)',
 })
@@ -28,6 +28,6 @@ export function PlatformList(handle: Handle<{ platforms: string[] }>) {
     const families = platformFamilies(handle.props.platforms)
     if (families.length === 0) return <></>
 
-    return <p mix={listStyle}>{families.join(' · ')}</p>
+    return <div mix={listStyle}>{families.join(' · ')}</div>
   }
 }
