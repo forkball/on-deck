@@ -229,27 +229,24 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const region =
         parseWatchRegion(identity.watch_region) ??
         guessWatchRegion(context.request.headers.get('accept-language'))
-      // A finished title shows no verdict, so it isn't read for one. Chained
+      // A logged title shows no verdict, so it isn't read for one. Chained
       // off the interaction alone, which still leaves it running alongside the
       // watch-provider fetch, the slow part.
       const interactionRead = getUserInteractionForItem(db, identity.id, mediaItemId)
       const [interaction, availability, verdict] = await Promise.all([
         interactionRead,
         loadWatchProviders(item, region),
-        interactionRead.then((found) =>
-          found?.status === 'consumed' ? null : loadTasteVerdict(db, identity.id, item, mediaType),
-        ),
+        interactionRead.then((found) => (found ? null : loadTasteVerdict(db, identity.id, item, mediaType))),
       ])
       const from = context.url.searchParams.get(RETURN_TO_PARAM) || undefined
       const watch = availability && { region, providers: availability.providers }
-      const tasteVerdict =
-        interaction?.status === 'consumed'
-          ? null
-          : {
-              verdict,
-              order: parseMediaOrder(identity.media_order),
-              error: context.url.searchParams.get('verdictError') || undefined,
-            }
+      const tasteVerdict = interaction
+        ? null
+        : {
+            verdict,
+            order: parseMediaOrder(identity.media_order),
+            error: context.url.searchParams.get('verdictError') || undefined,
+          }
 
       return context.render(
         <MediaDetailPage
