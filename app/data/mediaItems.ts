@@ -326,7 +326,7 @@ export async function updateInteraction(
 
   const now = Date.now()
   const refinish = isRefinish(existing, input.status)
-  if (refinish) await recordEarlierConsumption(db, interactionId, existing.consumed_at ?? null)
+  if (refinish) await recordEarlierConsumption(db, interactionId, existing)
 
   return db.update(userMediaInteractions, interactionId, {
     status: input.status,

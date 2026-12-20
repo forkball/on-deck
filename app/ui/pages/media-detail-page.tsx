@@ -194,18 +194,21 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                     <p mix={css({ margin: 0 })}>
                       <strong>{statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}</strong>
                     </p>
-                    {(interaction.rating != null || interaction.disliked) && (
+                    {/* With several times through, each shows its own in
+                        the list below, the latest's being these. */}
+                    {times.length < 2 && (interaction.rating != null || interaction.disliked) && (
                       <p mix={css({ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 0' })}>
                         <Rated values={interaction} showValue />
                       </p>
                     )}
-                    {interaction.notes && (
+                    {times.length < 2 && interaction.notes && (
                       <p mix={css({ margin: '8px 0 0', fontStyle: 'italic' })}>"{interaction.notes}"</p>
                     )}
                     <ConsumptionTimes
                       interactionId={interaction.id}
                       times={times}
                       mediaType={mediaType}
+                      title={item.title}
                       returnTo={returnTo}
                     />
                   </>

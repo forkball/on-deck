@@ -105,6 +105,15 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
       sameOrigin: SAME_ORIGIN,
     },
     {
+      name: 'interactions.updateTime',
+      request: async () => ({
+        path: `/interactions/${await loggedInteractionId()}/times/latest`,
+        body: { _method: 'PUT', rating: '3', notes: '' },
+      }),
+      fallback: () => '/profile?saved=1',
+      sameOrigin: SAME_ORIGIN,
+    },
+    {
       name: 'interactions.forgetTime',
       request: async () => {
         const id = await loggedInteractionId()

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
-import { forgetConsumption, listConsumptions, logAgain } from '../app/data/consumptions.ts'
+import { forgetConsumption, listConsumptions, logAgain, updateConsumption } from '../app/data/consumptions.ts'
 import {
   listUserMediaLog,
   logInteraction,
@@ -24,6 +24,17 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
 
   const DAY = 86_400_000
   const FIRST = Date.UTC(2024, 0, 1)
+  const UNRATED = { rating: null, disliked: null, notes: null }
+
+  // Each time through as [rating, disliked, notes], newest first.
+  const opinions = async () => {
+    const interaction = await db.find(userMediaInteractions, interactionId)
+    return (await listConsumptions(db, interaction!)).map(({ rating, disliked, notes }) => [
+      rating,
+      disliked,
+      notes,
+    ])
+  }
 
   const times = async () => {
     const interaction = await db.find(userMediaInteractions, interactionId)
@@ -58,8 +69,8 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
 
   it('keeps every time through, newest first', async () => {
     assert.deepEqual(await times(), [FIRST])
-    assert.equal(await logAgain(interactionId, me.id, FIRST + DAY), true)
-    assert.equal(await logAgain(interactionId, me.id, FIRST + 2 * DAY), true)
+    assert.equal(await logAgain(interactionId, me.id, UNRATED, FIRST + DAY), true)
+    assert.equal(await logAgain(interactionId, me.id, UNRATED, FIRST + 2 * DAY), true)
     assert.deepEqual(await times(), [FIRST + 2 * DAY, FIRST + DAY, FIRST])
 
     const [entry] = await listUserMediaLog(db, me.id)
@@ -67,15 +78,63 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
     assert.equal(entry.interaction.consumed_at, FIRST + 2 * DAY)
   })
 
+  it('gives each time its own rating and note, the latest being the log', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', rating: 3, notes: 'fine' })
+    await logAgain(interactionId, me.id, { rating: null, disliked: true, notes: 'worse' }, FIRST + DAY)
+    await logAgain(
+      interactionId,
+      me.id,
+      { rating: 4.5, disliked: null, notes: 'it clicked' },
+      FIRST + 2 * DAY,
+    )
+
+    assert.deepEqual(await opinions(), [
+      [4.5, null, 'it clicked'],
+      [null, true, 'worse'],
+      [3, null, 'fine'],
+    ])
+    const log = await db.find(userMediaInteractions, interactionId)
+    assert.equal(log!.rating, 4.5)
+    assert.equal(log!.notes, 'it clicked')
+  })
+
+  it('rewrites one time, earlier or latest, and leaves the others', async () => {
+    await logAgain(interactionId, me.id, { rating: 4, disliked: null, notes: 'second' }, FIRST + DAY)
+    const interaction = await db.find(userMediaInteractions, interactionId)
+    const [, earlier] = await listConsumptions(db, interaction!)
+
+    assert.equal(await updateConsumption(interactionId, me.id, earlier.key, { ...UNRATED, rating: 2 }), true)
+    assert.equal(
+      await updateConsumption(interactionId, me.id, 'latest', { ...UNRATED, notes: 'redone' }),
+      true,
+    )
+    assert.deepEqual(await opinions(), [
+      [null, null, 'redone'],
+      [2, null, null],
+    ])
+
+    assert.equal(await updateConsumption(interactionId, other.id, earlier.key, UNRATED), false)
+    assert.equal(await updateConsumption(interactionId, other.id, 'latest', UNRATED), false)
+  })
+
+  it('promotes the rating and note with the time when the latest is forgotten', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', rating: 3, notes: 'first' })
+    await logAgain(interactionId, me.id, { rating: 5, disliked: null, notes: 'second' }, FIRST + DAY)
+    await forgetConsumption(interactionId, me.id, 'latest')
+
+    const log = await db.find(userMediaInteractions, interactionId)
+    assert.deepEqual([log!.consumed_at, log!.rating, log!.notes], [FIRST, 3, 'first'])
+  })
+
   it("refuses someone else's log", async () => {
-    assert.equal(await logAgain(interactionId, other.id), false)
+    assert.equal(await logAgain(interactionId, other.id, UNRATED), false)
     assert.equal(await forgetConsumption(interactionId, other.id, 'latest'), false)
     assert.deepEqual(await times(), [FIRST])
   })
 
   it('forgets an earlier time, or the latest by promoting the one before it', async () => {
-    await logAgain(interactionId, me.id, FIRST + DAY)
-    await logAgain(interactionId, me.id, FIRST + 2 * DAY)
+    await logAgain(interactionId, me.id, UNRATED, FIRST + DAY)
+    await logAgain(interactionId, me.id, UNRATED, FIRST + 2 * DAY)
     const interaction = await db.find(userMediaInteractions, interactionId)
     const [, middle] = await listConsumptions(db, interaction!)
 
@@ -91,9 +150,14 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
   })
 
   it('counts finishing an in-progress reread as another time through', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', rating: 3, notes: 'first read' })
     await updateInteraction(db, interactionId, me.id, { status: 'in_progress' })
     assert.deepEqual(await times(), [FIRST])
-    await updateInteraction(db, interactionId, me.id, { status: 'consumed' })
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', rating: 4, notes: 'second read' })
+    assert.deepEqual(await opinions(), [
+      [4, null, 'second read'],
+      [3, null, 'first read'],
+    ])
     const [latest, earlier] = await times()
     assert.ok(latest! > FIRST)
     assert.equal(earlier, FIRST)
@@ -109,12 +173,12 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
       [interactionId],
     )
     assert.deepEqual(await times(), [])
-    await logAgain(interactionId, me.id, FIRST)
+    await logAgain(interactionId, me.id, UNRATED, FIRST)
     assert.deepEqual(await times(), [FIRST])
   })
 
   it('goes with the log when it is deleted', async () => {
-    await logAgain(interactionId, me.id)
+    await logAgain(interactionId, me.id, UNRATED)
     await db.delete(userMediaInteractions, interactionId)
     const { rows } = await pool.query('select 1 from earlier_consumptions where interaction_id = $1', [
       interactionId,
@@ -131,11 +195,12 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
     )
     const targetId = rows[0].id
     try {
-      await logAgain(interactionId, me.id, FIRST + DAY)
+      await logAgain(interactionId, me.id, UNRATED, FIRST + DAY)
       // Older than the fixture's log, so the fixture's survives the merge.
       await pool.query(
-        `insert into user_media_interactions (user_id, media_item_id, status, consumed_at, created_at, updated_at)
-         values ($1, $2, 'consumed', $3, 0, 0)`,
+        `insert into user_media_interactions
+           (user_id, media_item_id, status, consumed_at, rating, notes, created_at, updated_at)
+         values ($1, $2, 'consumed', $3, 2.5, 'the other entry', 0, 0)`,
         [me.id, targetId, FIRST - DAY],
       )
 
@@ -149,6 +214,8 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
         (await listConsumptions(db, survivor!)).map(({ at }) => at),
         [FIRST + DAY, FIRST, FIRST - DAY],
       )
+      const [, , merged] = await listConsumptions(db, survivor!)
+      assert.deepEqual([merged.rating, merged.notes], [2.5, 'the other entry'])
     } finally {
       // The merge deleted the fixture's item; put one back for the tests after.
       await pool.query('delete from user_media_interactions where media_item_id = $1', [targetId])
@@ -163,16 +230,27 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
   })
 
   it('logs again and takes it back through the routes', async () => {
-    const again = await post(`/interactions/${interactionId}/again`, {}, cookie)
+    const again = await post(`/interactions/${interactionId}/again`, { rating: '4', notes: 'again' }, cookie)
     assert.equal(again.status, 303)
     assert.equal((await times()).length, 2)
+
+    const edit = await post(
+      `/interactions/${interactionId}/times/latest`,
+      { _method: 'PUT', rating: 'disliked', notes: '' },
+      cookie,
+    )
+    assert.equal(edit.status, 303)
+    assert.deepEqual((await opinions())[0], [null, true, null])
+
+    const page = await get(`/movies/${itemId}`, cookie)
+    assert.match(page.body, /Watched 2 times/)
+    assert.match(page.body, /Remove this time/)
 
     const forget = await post(`/interactions/${interactionId}/times/latest`, { _method: 'DELETE' }, cookie)
     assert.equal(forget.status, 303)
     assert.deepEqual(await times(), [FIRST])
 
-    const page = await get(`/movies/${itemId}`, cookie)
-    assert.match(page.body, /Log a rewatch/)
+    assert.match((await get(`/movies/${itemId}`, cookie)).body, /Log a rewatch/)
 
     const bad = await post(`/interactions/${interactionId}/times/nope`, { _method: 'DELETE' }, cookie)
     assert.equal(bad.status, 404)

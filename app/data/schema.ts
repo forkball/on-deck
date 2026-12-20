@@ -133,13 +133,17 @@ export const userMediaInteractions = table({
 })
 
 // The times through a title before the latest, which is the interaction's own
-// consumed_at — see the 20261220120000 migration.
+// — see the 20261220120000 migration. Rating, disliked and notes follow the
+// same rules as on user_media_interactions.
 export const earlierConsumptions = table({
   name: 'earlier_consumptions',
   columns: {
     id: c.integer().primaryKey().autoIncrement(),
     interaction_id: c.integer().notNull().references('user_media_interactions', 'id'),
     consumed_at: c.integer().nullable(),
+    rating: c.decimal(3, 1).nullable(),
+    disliked: c.boolean().nullable(),
+    notes: c.text().nullable(),
     created_at: c.integer().notNull(),
   },
 })
