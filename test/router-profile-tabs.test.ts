@@ -56,6 +56,16 @@ describe('profile tabs', { skip: skipWithoutDatabase, concurrency: true }, () =>
     assert.match(waited.body, /href="\/profile\?tab=movie&amp;wait=1"/)
   })
 
+  it('heads the page with Settings, then the counts', async () => {
+    const { body } = await get('/profile', cookie)
+    const settings = body.indexOf('href="/profile/edit"')
+    const followers = body.indexOf('href="/profile/followers"')
+    assert.ok(settings > body.indexOf('<h1>') && settings < followers, 'Settings sits above the counts')
+    // Nothing logged: each type's count is there, but leads nowhere.
+    assert.match(body, />0<\/span><span[^>]*>movies<\/span>/)
+    assert.doesNotMatch(body, /href="\/profile\/watched\?type=movie"/)
+  })
+
   it('answers the frame with the tabs alone', async () => {
     const response = await get('/profile?tab=titles', cookie, { 'X-Remix-Target': PROFILE_TABS_FRAME })
     assert.equal(response.status, 200)

@@ -27,7 +27,12 @@ import { updateMediaOrder, updateProfileSettings, updateWatchRegion } from '../.
 import { parseWatchRegion } from '../../data/watchRegion.ts'
 
 import { countFollowers, countFollowing, listFollowedUsers, listFollowers } from '../../data/follows.ts'
-import { CONSUMPTION_STATUSES, countUserMediaLog, listUserMediaLog } from '../../data/mediaItems.ts'
+import {
+  CONSUMPTION_STATUSES,
+  countUserMediaLog,
+  countUserMediaLogByType,
+  listUserMediaLog,
+} from '../../data/mediaItems.ts'
 import { loadMediaSummaries } from '../../data/mediaSummary.ts'
 import type { User } from '../../data/schema.ts'
 import { requireAuth } from '../../middleware/auth.ts'
@@ -119,10 +124,13 @@ export default createController(routes.profile, {
 
       // The title check waits on the feed, so whatever the feed just logged
       // can earn one; everything else loads alongside it.
-      const [worn, followingCount, followersCount, waitingImports] = await Promise.all([
-        syncLetterboxdBeforeReading(db, auth.identity)
+      // The counts wait on it too, so they include what it brought in.
+      const synced = syncLetterboxdBeforeReading(db, auth.identity)
+      const [worn, logged, followingCount, followersCount, waitingImports] = await Promise.all([
+        synced
           .then(() => checkTitleUnlocksQuietly(db, auth.identity.id))
           .then(() => loadWornTitle(db, auth.identity.id)),
+        synced.then(() => countUserMediaLogByType(db, auth.identity.id, CONSUMPTION_STATUSES)),
         countFollowing(db, auth.identity.id),
         countFollowers(db, auth.identity.id),
         loadWaitingImports(db, auth.identity.id),
@@ -137,6 +145,7 @@ export default createController(routes.profile, {
           bio={auth.identity.bio ?? ''}
           followingCount={followingCount}
           followersCount={followersCount}
+          logged={logged}
           saved={context.url.searchParams.get('saved') === '1'}
           rebuilt={context.url.searchParams.get('rebuilt') === '1'}
           rebuildError={context.url.searchParams.get('rebuildError') ?? undefined}

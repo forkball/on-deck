@@ -13,6 +13,7 @@ import { CreditGroups, TITLES_TAB, type Credit } from '../../ui/components/credi
 import { UserTitle } from '../../ui/components/user-title.tsx'
 import { composeTitle } from '../../data/profileTitles/catalog.ts'
 import { MediaTabs } from '../../ui/components/media-tabs.tsx'
+import { ProfileStats } from '../../ui/components/profile-stats.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
 import { Button, Link } from '../../ui/shared/form-controls.tsx'
 
@@ -100,29 +101,23 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
 
     return (
       // Laid out like your own profile (profile/page.tsx) — heading, title,
-      // counts, tabs, log, then the taste profile — so the two read as one page
+      // its one action, counts, tabs, log, then the taste profile — so the two read as one page
       // seen from either side.
       <Page title={label} heading={label} displayName={displayName}>
         {/* Worn in public: shown even on a private profile, like the name. */}
         <UserTitle title={composeTitle(user.title_adjective, user.title_noun)} />
-        <p mix={css({ margin: '-8px 0 16px', color: 'var(--soft)' })}>
-          {locked ? (
-            <>
-              {followingCount} following · {followersCount} follower{followersCount === 1 ? '' : 's'}
-            </>
-          ) : (
-            <>
-              <Link href={routes.users.following.href({ userId: String(user.id) })}>
-                {followingCount} following
-              </Link>{' '}
-              ·{' '}
-              <Link href={routes.users.followers.href({ userId: String(user.id) })}>
-                {followersCount} follower{followersCount === 1 ? '' : 's'}
-              </Link>
-            </>
-          )}
-        </p>
         <FollowButton userId={user.id} following={viewerFollows} returnTo={returnTo} />
+        <ProfileStats
+          logged={
+            media ? Object.fromEntries(ACTIVE_MEDIA_TYPES.map((type) => [type, media[type].total])) : null
+          }
+          order={mediaOrder ?? ACTIVE_MEDIA_TYPES}
+          logHref={(type) => routes.users.watched.href({ userId: user.id }, { searchParams: { type } })}
+          followersCount={followersCount}
+          followingCount={followingCount}
+          followersHref={locked ? null : routes.users.followers.href({ userId: String(user.id) })}
+          followingHref={locked ? null : routes.users.following.href({ userId: String(user.id) })}
+        />
 
         {locked ? (
           <p>This profile is private. Follow {label} to see their bio and log.</p>
