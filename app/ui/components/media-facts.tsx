@@ -16,6 +16,9 @@ export interface MediaFactsProps {
   catalogPage: CatalogPage | null
 }
 
+// The year sits under a detail page's title rather than among these: after the
+// title it is the first thing asked about a work.
+//
 // A detail page's facts as labelled tiles rather than lines joined by "·": every
 // medium gets the same panel, and a fact a catalog didn't give is simply absent
 // instead of leaving a line that reads differently from one type to the next.
@@ -81,8 +84,7 @@ interface Fact {
 
 function factsFor(mediaType: ActiveMediaType, title: string, metadata: MediaMetadata): Fact[] {
   const {
-    releaseYear,
-    lastAirYear,
+    tagline,
     showStatus,
     tags,
     runtimeMinutes,
@@ -99,7 +101,7 @@ function factsFor(mediaType: ActiveMediaType, title: string, metadata: MediaMeta
   const seriesNames = [...new Set(series)].filter((name) => name.toLowerCase() !== title.toLowerCase())
 
   const candidates: (Fact | null)[] = [
-    text(mediaType === 'tv' ? 'Aired' : 'Released', yearSpan(releaseYear, lastAirYear, showStatus)),
+    tagline ? { label: 'Tagline', value: tagline, wide: true } : null,
     // Only a movie's runtime is the length of the thing itself — a show's is one
     // episode — and pages and time-to-beat are only ever filled for books and games.
     text('Runtime', mediaType === 'movie' ? formatRuntime(runtimeMinutes) : null),
@@ -151,6 +153,10 @@ const SHOW_STATUS_LABELS: Record<string, string> = {
 // year when that is all there is to say — which is every medium but TV, since
 // only a show has a status. Open-ended only on TMDB's say-so: a show with no
 // status and an old last air date is not "still going".
+export function releaseYears({ releaseYear, lastAirYear, showStatus }: MediaMetadata): string | null {
+  return yearSpan(releaseYear, lastAirYear, showStatus)
+}
+
 function yearSpan(first: number | null, last: number | null, status: string | null): string | null {
   if (!first) return null
   if (status === 'Returning Series' || status === 'In Production') return `${first}–`

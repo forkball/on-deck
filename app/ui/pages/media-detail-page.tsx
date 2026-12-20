@@ -13,7 +13,7 @@ import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
 import { PosterLightbox } from '../components/poster-lightbox.tsx'
 import { NotesField } from '../components/notes-field.tsx'
-import { hasMediaFacts, MediaFacts } from '../components/media-facts.tsx'
+import { hasMediaFacts, MediaFacts, releaseYears } from '../components/media-facts.tsx'
 import { CastList } from '../components/cast-list.tsx'
 import { StatusSelect } from '../components/status-select.tsx'
 import { WhereToWatch, type WhereToWatchProps } from '../components/where-to-watch.tsx'
@@ -74,7 +74,8 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     } = handle.props
     const ui = MEDIA_TYPE_UI[mediaType]
     const metadata = parseMediaMetadata(item.metadata)
-    const { releaseYear, posterUrl, overview, creator, creators, cast, tagline, images } = metadata
+    const { releaseYear, posterUrl, overview, creator, creators, cast, images } = metadata
+    const years = releaseYears(metadata)
     const catalogPage = catalogPageFor(item)
     const showHref = ui.hrefs.show(item.id)
     const returnTo = from ? withReturnTo(showHref, from) : showHref
@@ -121,11 +122,24 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             />
             <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 })}>
               <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
-                <MediaTypeTag type={mediaType} />
-                <h1 mix={css({ margin: '0 0 4px' })}>{item.title}</h1>
-                {tagline && (
-                  <p mix={css({ margin: 0, color: 'var(--soft)', fontStyle: 'italic' })}>{tagline}</p>
-                )}
+                <h1 mix={css({ margin: 0 })}>{item.title}</h1>
+                {/* Title, year, creator, then the description: the order a work
+                    is asked about. What kind of thing it is rides with the
+                    year, quieter. */}
+                <p
+                  mix={css({
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '4px 12px',
+                    margin: 0,
+                    fontSize: '18px',
+                    color: 'var(--soft)',
+                  })}
+                >
+                  {years && <span>{years}</span>}
+                  <MediaTypeTag type={mediaType} />
+                </p>
                 {creator && (
                   <p mix={css({ margin: 0, color: 'var(--soft)' })}>
                     {/* Every name when there are several: a film's `creator` already
