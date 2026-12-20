@@ -26,7 +26,7 @@ const SIZES = {
   // The day's lucky pick.
   feature: { width: '72px', radius: '4px', crop: false },
   // The head of a detail page.
-  detail: { width: '220px', radius: '8px', crop: false },
+  detail: { width: '180px', radius: '8px', crop: false },
   // As wide as its column: a tile in the import picker's grid.
   fill: { width: '100%', radius: '3px', crop: true },
 } as const
