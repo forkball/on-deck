@@ -18,7 +18,7 @@ const cardStyle = css({ margin: '2px 0 0', fontSize: '13px' })
 // own heading, so one margin fits both.
 //
 // `card` is the same line under a name in a list of people — follow lists and
-// People search — sized to the card rather than to a page heading.
+// Users search — sized to the card rather than to a page heading.
 export function UserTitle(handle: Handle<{ title: string | null; card?: boolean }>) {
   return () => {
     const { title, card } = handle.props

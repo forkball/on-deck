@@ -54,7 +54,7 @@ export function Nav(handle: Handle<{ authed: boolean; displayName?: string }>) {
               <ProfileMenu
                 displayName={displayName || 'My Profile'}
                 links={[
-                  // One entry for both: People is a tab on the search pages.
+                  // One entry for both: Users is a tab on the search pages.
                   { href: routes.media.href(), label: 'Search' },
                   {
                     href: routes.recommendations.index.href(),

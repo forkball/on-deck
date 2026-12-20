@@ -1,6 +1,6 @@
 import type { Handle } from 'remix/component'
 
-import { PHASE_LABELS, type GenerationPhase } from '../../data/recommendations/jobs.ts'
+import { phaseLabels, type GenerationPhase } from '../../data/recommendations/jobs.ts'
 import { GenerationProgress } from '../../browser/generation-progress.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { routes } from '../../routes.ts'
@@ -9,6 +9,7 @@ export interface GeneratingPageProps {
   jobId: string
   phase: GenerationPhase
   phases: GenerationPhase[]
+  memberCount: number
   status: string
   queuedAhead: number | null
   retrying: boolean
@@ -23,8 +24,20 @@ export interface GeneratingPageProps {
 // with a quieter poll.
 export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
   return () => {
-    const { jobId, phase, phases, status, queuedAhead, retrying, error, statusHref, formHref, displayName } =
-      handle.props
+    const {
+      jobId,
+      phase,
+      phases,
+      memberCount,
+      status,
+      queuedAhead,
+      retrying,
+      error,
+      statusHref,
+      formHref,
+      displayName,
+    } = handle.props
+    const labels = phaseLabels(memberCount)
 
     return (
       <Page
@@ -45,14 +58,14 @@ export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
           statusHref={statusHref}
           formHref={formHref}
           homeHref={routes.home.href()}
-          initialLabel={PHASE_LABELS[phase]}
+          initialLabel={labels[phase]}
           initialPhase={phase}
           initialStatus={status}
           initialQueuedAhead={queuedAhead}
           initialRetrying={retrying}
           initialError={error ?? null}
           phases={phases}
-          labels={PHASE_LABELS}
+          labels={labels}
           key={jobId}
         />
       </Page>
