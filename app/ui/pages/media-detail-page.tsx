@@ -93,168 +93,28 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               : `Updated to match the correct ${ui.itemNoun} on ${ui.catalogName}.`}
           </p>
         )}
-        {/* The same shape for every medium on a wide screen: the poster with
-              your log under it, beside the title and its overview, then one column of panels,
-              each a card with its heading, in a fixed order, the taste verdict
-              first. A phone has one column,
-              and the head's wrappers step aside (display: contents) so their
-              pieces can be reordered: poster, title and credits, the overview,
-              your log, then the rest. One copy of each piece, in one DOM order,
-              either way. */}
-        <div
-          mix={css({
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '16px',
-          })}
-        >
+        {/* The same shape for every medium, in one DOM order that is also the
+              phone's: the poster beside the title and its overview, then one
+              column of cards, each with its heading, in a fixed order — your
+              log, the taste verdict, then the reference panels. */}
+        <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
           <div
             mix={css({
               display: 'grid',
-              gridTemplateColumns: '220px minmax(0, 1fr)',
+              gridTemplateColumns: '180px minmax(0, 1fr)',
               gap: '24px',
               marginBottom: '8px',
-              [PHONE]: { display: 'contents' },
+              [PHONE]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', marginBottom: 0 },
             })}
           >
-            {/* The poster with your log under it, so the log keeps its place
-                however long the overview beside it runs. */}
-            <div
-              mix={css({
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                [PHONE]: { display: 'contents' },
-              })}
-            >
-              <Poster
-                src={posterUrl}
-                size="detail"
-                alt={`${item.title} poster`}
-                emptyText="No poster available"
-                mix={css({ [PHONE]: { order: 1 } })}
-              />
-              <div
-                mix={css({
-                  ...card(),
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '12px 16px',
-                  // With nothing logged a phone has only the bottom bar's Log to
-                  // offer, so the card steps aside and its sentence goes with it.
-                  [PHONE]: interaction ? { order: 4 } : { display: 'contents' },
-                })}
-              >
-                <div mix={css({ minWidth: 0, [PHONE]: interaction ? {} : { display: 'none' } })}>
-                  {interaction ? (
-                    <>
-                      <p mix={css({ margin: 0 })}>
-                        <strong>
-                          {statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}
-                        </strong>
-                      </p>
-                      {(interaction.rating != null || interaction.disliked) && (
-                        <p
-                          mix={css({ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 0' })}
-                        >
-                          <Rated values={interaction} showValue />
-                        </p>
-                      )}
-                      {interaction.notes && (
-                        <p mix={css({ margin: '8px 0 0', fontStyle: 'italic' })}>"{interaction.notes}"</p>
-                      )}
-                    </>
-                  ) : (
-                    <p mix={css({ margin: 0, color: 'var(--soft)' })}>You haven't logged this one yet.</p>
-                  )}
-                </div>
-
-                {/* Named in words rather than by an icon alone, beside the log
-                    it acts on; a phone opens it from the bottom bar instead. */}
-                <Modal phone="bar" id={logModalId} triggerLabel={logLabel} title={item.title}>
-                  <form
-                    id={`edit-${mediaType}-form-${item.id}`}
-                    method="post"
-                    action={
-                      interaction
-                        ? routes.interactions.update.href({ interactionId: String(interaction.id) })
-                        : ui.hrefs.log(item.id)
-                    }
-                    mix={css({ display: 'flex', flexDirection: 'column', gap: '12px' })}
-                  >
-                    {interaction && <input type="hidden" name="_method" value="PUT" />}
-                    <input type="hidden" name="return_to" value={returnTo} />
-                    <Field label="Status">
-                      <StatusSelect
-                        mediaType={mediaType}
-                        name="status"
-                        defaultValue={interaction?.status ?? 'want_to_consume'}
-                      />
-                    </Field>
-                    <div class="watched-only-fields" mix={css({ flexDirection: 'column', gap: '12px' })}>
-                      <div>
-                        <p mix={css({ margin: '0 0 4px' })}>Rating</p>
-                        <StarRatingInput
-                          name="rating"
-                          idPrefix={`rating-${item.id}`}
-                          defaultValue={interaction?.rating ?? null}
-                          disliked={interaction?.disliked ?? null}
-                        />
-                      </div>
-                      <NotesField defaultValue={interaction?.notes} />
-                    </div>
-                    <FrameForm />
-                  </form>
-                  {/* Delete left, save right — see media-log-edit-modal.tsx.
-                    Delete only exists once something is logged, which is why
-                    Save is pushed right with a margin rather than by
-                    space-between: with nothing to delete it would otherwise
-                    slide back to the left edge. */}
-                  <div
-                    mix={css({
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      marginTop: '12px',
-                    })}
-                  >
-                    {interaction && (
-                      <form
-                        method="post"
-                        action={routes.interactions.destroy.href({ interactionId: String(interaction.id) })}
-                      >
-                        <input type="hidden" name="_method" value="DELETE" />
-                        <input type="hidden" name="return_to" value={returnTo} />
-                        <Button type="submit" variant="danger">
-                          Delete log
-                        </Button>
-                        <FrameForm />
-                      </form>
-                    )}
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      form={`edit-${mediaType}-form-${item.id}`}
-                      mix={css({ marginLeft: 'auto' })}
-                    >
-                      {interaction ? 'Update' : 'Save'}
-                    </Button>
-                  </div>
-                </Modal>
-              </div>
-            </div>
-            <div
-              mix={css({
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-                minWidth: 0,
-                [PHONE]: { display: 'contents' },
-              })}
-            >
-              <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px', [PHONE]: { order: 2 } })}>
+            <Poster
+              src={posterUrl}
+              size="detail"
+              alt={`${item.title} poster`}
+              emptyText="No poster available"
+            />
+            <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 })}>
+              <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
                 <MediaTypeTag type={mediaType} />
                 <h1 mix={css({ margin: '0 0 4px' })}>{item.title}</h1>
                 {tagline && (
@@ -271,7 +131,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               </div>
               {/* Straight under the credit: what the title is about is read
                   first, ahead of every panel. */}
-              <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 }, [PHONE]: { order: 3 } })}>
+              <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 } })}>
                 {overview ? (
                   <ExpandableText
                     // Rows stored before the providers stripped jacket copy still
@@ -287,11 +147,125 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               </div>
             </div>
           </div>
-          {/* Everything after the head — on a phone, after your log.
-                Spaced by its own gap, so none of the panels in it carry an
-                outer margin: whichever comes first sits flush, in either
-                layout. */}
-          <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', [PHONE]: { order: 5 } })}>
+          <div
+            mix={css({
+              ...card(),
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px 16px',
+              // With nothing logged a phone has only the bottom bar's Log to
+              // offer, so the card steps aside and its sentence goes with it.
+              ...(interaction ? {} : { [PHONE]: { display: 'contents' } }),
+            })}
+          >
+            <div
+              mix={css({ flex: '1 1 240px', minWidth: 0, [PHONE]: interaction ? {} : { display: 'none' } })}
+            >
+              {interaction ? (
+                <>
+                  <p
+                    mix={css({
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: '8px 12px',
+                      margin: 0,
+                    })}
+                  >
+                    <strong>{statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}</strong>
+                    {(interaction.rating != null || interaction.disliked) && (
+                      <span mix={css({ display: 'flex', alignItems: 'center', gap: '8px' })}>
+                        <Rated values={interaction} showValue />
+                      </span>
+                    )}
+                  </p>
+                  {interaction.notes && (
+                    <p mix={css({ margin: '8px 0 0', fontStyle: 'italic' })}>"{interaction.notes}"</p>
+                  )}
+                </>
+              ) : (
+                <p mix={css({ margin: 0, color: 'var(--soft)' })}>You haven't logged this one yet.</p>
+              )}
+            </div>
+
+            {/* Named in words rather than by an icon alone, beside the log
+                it acts on; a phone opens it from the bottom bar instead. */}
+            <Modal phone="bar" id={logModalId} triggerLabel={logLabel} title={item.title}>
+              <form
+                id={`edit-${mediaType}-form-${item.id}`}
+                method="post"
+                action={
+                  interaction
+                    ? routes.interactions.update.href({ interactionId: String(interaction.id) })
+                    : ui.hrefs.log(item.id)
+                }
+                mix={css({ display: 'flex', flexDirection: 'column', gap: '12px' })}
+              >
+                {interaction && <input type="hidden" name="_method" value="PUT" />}
+                <input type="hidden" name="return_to" value={returnTo} />
+                <Field label="Status">
+                  <StatusSelect
+                    mediaType={mediaType}
+                    name="status"
+                    defaultValue={interaction?.status ?? 'want_to_consume'}
+                  />
+                </Field>
+                <div class="watched-only-fields" mix={css({ flexDirection: 'column', gap: '12px' })}>
+                  <div>
+                    <p mix={css({ margin: '0 0 4px' })}>Rating</p>
+                    <StarRatingInput
+                      name="rating"
+                      idPrefix={`rating-${item.id}`}
+                      defaultValue={interaction?.rating ?? null}
+                      disliked={interaction?.disliked ?? null}
+                    />
+                  </div>
+                  <NotesField defaultValue={interaction?.notes} />
+                </div>
+                <FrameForm />
+              </form>
+              {/* Delete left, save right — see media-log-edit-modal.tsx.
+                Delete only exists once something is logged, which is why
+                Save is pushed right with a margin rather than by
+                space-between: with nothing to delete it would otherwise
+                slide back to the left edge. */}
+              <div
+                mix={css({
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  marginTop: '12px',
+                })}
+              >
+                {interaction && (
+                  <form
+                    method="post"
+                    action={routes.interactions.destroy.href({ interactionId: String(interaction.id) })}
+                  >
+                    <input type="hidden" name="_method" value="DELETE" />
+                    <input type="hidden" name="return_to" value={returnTo} />
+                    <Button type="submit" variant="danger">
+                      Delete log
+                    </Button>
+                    <FrameForm />
+                  </form>
+                )}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  form={`edit-${mediaType}-form-${item.id}`}
+                  mix={css({ marginLeft: 'auto' })}
+                >
+                  {interaction ? 'Update' : 'Save'}
+                </Button>
+              </div>
+            </Modal>
+          </div>
+          {/* Spaced by its own gap, so none of the panels in it carry an outer
+              margin: whichever comes first sits flush. */}
+          <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
             {tasteVerdict && (
               <TasteVerdictPanel
                 {...tasteVerdict}
