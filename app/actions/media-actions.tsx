@@ -14,6 +14,7 @@ import {
 } from '../data/catalog/provider.ts'
 import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
 import { upsertSeriesItem } from '../data/catalog/series.ts'
+import { listConsumptions } from '../data/consumptions.ts'
 import type { Db } from '../data/db.ts'
 import {
   getMediaItemDetail,
@@ -233,10 +234,11 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       // off the interaction alone, which still leaves it running alongside the
       // watch-provider fetch, the slow part.
       const interactionRead = getUserInteractionForItem(db, identity.id, mediaItemId)
-      const [interaction, availability, verdict] = await Promise.all([
+      const [interaction, availability, verdict, times] = await Promise.all([
         interactionRead,
         loadWatchProviders(item, region),
         interactionRead.then((found) => (found ? null : loadTasteVerdict(db, identity.id, item, mediaType))),
+        interactionRead.then((found) => (found ? listConsumptions(db, found) : [])),
       ])
       const from = context.url.searchParams.get(RETURN_TO_PARAM) || undefined
       const watch = availability && { region, providers: availability.providers }
@@ -253,6 +255,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
           mediaType={mediaType}
           item={item}
           interaction={interaction}
+          times={times}
           from={from}
           displayName={displayLabel(identity)}
           canRematch={identity.is_admin}

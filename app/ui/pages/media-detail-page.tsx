@@ -1,6 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
+import type { Consumption } from '../../data/consumptions.ts'
 import type { MediaItem, UserMediaInteraction } from '../../data/schema.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { statusLabelsFor } from '../../interactionStatus.ts'
@@ -8,6 +9,7 @@ import { routes } from '../../routes.ts'
 import { FrameForm } from '../../browser/frame-form.tsx'
 import { Page } from '../components/page.tsx'
 import { PencilIcon, PlusIcon, SparkleIcon } from '../components/trigger-icons.tsx'
+import { ConsumptionTimes } from '../components/consumption-times.tsx'
 import { ExpandableText } from '../components/expandable-text.tsx'
 import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
@@ -39,6 +41,8 @@ export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
   item: MediaItem
   interaction: UserMediaInteraction | null
+  // Every time through the title, newest first — see data/consumptions.ts.
+  times: Consumption[]
   from?: string
   displayName: string
   // Repointing a media_items row changes it for everyone who logged that work,
@@ -63,6 +67,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
       mediaType,
       item,
       interaction,
+      times,
       from,
       displayName,
       canRematch,
@@ -197,6 +202,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                     {interaction.notes && (
                       <p mix={css({ margin: '8px 0 0', fontStyle: 'italic' })}>"{interaction.notes}"</p>
                     )}
+                    <ConsumptionTimes
+                      interactionId={interaction.id}
+                      times={times}
+                      mediaType={mediaType}
+                      returnTo={returnTo}
+                    />
                   </>
                 ) : (
                   <p mix={css({ margin: 0, color: 'var(--soft)' })}>You haven't logged this one yet.</p>

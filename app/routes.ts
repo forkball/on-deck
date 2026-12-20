@@ -46,6 +46,11 @@ export const routes = route({
   interactions: route('interactions', {
     update: put(':interactionId'),
     destroy: del(':interactionId'),
+    // A rewatch, a replay, a reread: another time through, dated today.
+    again: post(':interactionId/again'),
+    // One time through taken back. `:timeId` is an earlier time's id, or
+    // `latest` for the one on the log itself — see data/consumptions.ts.
+    forgetTime: del(':interactionId/times/:timeId'),
   }),
   profile: route('profile', {
     index: get('/'),

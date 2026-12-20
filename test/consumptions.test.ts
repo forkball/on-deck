@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { after, before, beforeEach, describe, it } from 'node:test'
+
+import { db, pool } from '../app/data/db.ts'
+import { forgetConsumption, listConsumptions, logAgain } from '../app/data/consumptions.ts'
+import {
+  listUserMediaLog,
+  logInteraction,
+  rematchMediaItem,
+  updateInteraction,
+} from '../app/data/mediaItems.ts'
+import { userMediaInteractions } from '../app/data/schema.ts'
+import { get, loginAs, post } from './support/router.ts'
+import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp, type TestUser } from './support/db.ts'
+
+// Logging a title again: the latest time through stays on the log row, the
+// ones before it move to earlier_consumptions.
+describe('logging a title again', { skip: skipWithoutDatabase }, () => {
+  let me: TestUser
+  let other: TestUser
+  let cookie: string
+  let itemId: number
+  let interactionId: number
+
+  const DAY = 86_400_000
+  const FIRST = Date.UTC(2024, 0, 1)
+
+  const times = async () => {
+    const interaction = await db.find(userMediaInteractions, interactionId)
+    return (await listConsumptions(db, interaction!)).map(({ at }) => at)
+  }
+
+  before(async () => {
+    const login = await loginAs('consumptions')
+    me = login.user
+    cookie = login.cookie
+    other = await insertUser('consumptions-other')
+    const { rows } = await pool.query<{ id: number }>(
+      `insert into media_items (type, external_source, external_id, title, metadata, created_at)
+       values ('movie', 'test', $1, 'Rewatch Fixture', '{}'::jsonb, $2) returning id`,
+      [`consumptions-${uniqueStamp()}`, Date.now()],
+    )
+    itemId = rows[0].id
+  })
+
+  beforeEach(async () => {
+    await pool.query('delete from user_media_interactions where user_id = $1', [me.id])
+    await logInteraction(db, me.id, itemId, { status: 'consumed', consumedAt: FIRST })
+    const row = await db.findOne(userMediaInteractions, { where: { user_id: me.id, media_item_id: itemId } })
+    interactionId = row!.id
+  })
+
+  after(async () => {
+    await deleteUsers([me.id, other.id])
+    await pool.query('delete from media_items where id = $1', [itemId])
+    await pool.end()
+  })
+
+  it('keeps every time through, newest first', async () => {
+    assert.deepEqual(await times(), [FIRST])
+    assert.equal(await logAgain(interactionId, me.id, FIRST + DAY), true)
+    assert.equal(await logAgain(interactionId, me.id, FIRST + 2 * DAY), true)
+    assert.deepEqual(await times(), [FIRST + 2 * DAY, FIRST + DAY, FIRST])
+
+    const [entry] = await listUserMediaLog(db, me.id)
+    assert.equal(entry.earlierCount, 2)
+    assert.equal(entry.interaction.consumed_at, FIRST + 2 * DAY)
+  })
+
+  it("refuses someone else's log", async () => {
+    assert.equal(await logAgain(interactionId, other.id), false)
+    assert.equal(await forgetConsumption(interactionId, other.id, 'latest'), false)
+    assert.deepEqual(await times(), [FIRST])
+  })
+
+  it('forgets an earlier time, or the latest by promoting the one before it', async () => {
+    await logAgain(interactionId, me.id, FIRST + DAY)
+    await logAgain(interactionId, me.id, FIRST + 2 * DAY)
+    const interaction = await db.find(userMediaInteractions, interactionId)
+    const [, middle] = await listConsumptions(db, interaction!)
+
+    assert.equal(await forgetConsumption(interactionId, me.id, middle.key), true)
+    assert.deepEqual(await times(), [FIRST + 2 * DAY, FIRST])
+
+    assert.equal(await forgetConsumption(interactionId, me.id, 'latest'), true)
+    assert.deepEqual(await times(), [FIRST])
+
+    // The last one left goes by deleting the log, not this.
+    assert.equal(await forgetConsumption(interactionId, me.id, 'latest'), false)
+    assert.deepEqual(await times(), [FIRST])
+  })
+
+  it('counts finishing an in-progress reread as another time through', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'in_progress' })
+    assert.deepEqual(await times(), [FIRST])
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed' })
+    const [latest, earlier] = await times()
+    assert.ok(latest! > FIRST)
+    assert.equal(earlier, FIRST)
+
+    // Saving an already finished log is an edit, not another time.
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', notes: 'still good' })
+    assert.equal((await times()).length, 2)
+  })
+
+  it('records nothing for a title never finished', async () => {
+    await pool.query(
+      "update user_media_interactions set status = 'want_to_consume', consumed_at = null where id = $1",
+      [interactionId],
+    )
+    assert.deepEqual(await times(), [])
+    await logAgain(interactionId, me.id, FIRST)
+    assert.deepEqual(await times(), [FIRST])
+  })
+
+  it('goes with the log when it is deleted', async () => {
+    await logAgain(interactionId, me.id)
+    await db.delete(userMediaInteractions, interactionId)
+    const { rows } = await pool.query('select 1 from earlier_consumptions where interaction_id = $1', [
+      interactionId,
+    ])
+    assert.equal(rows.length, 0)
+  })
+
+  it("keeps the losing log's finishes when a rematch merges two entries", async () => {
+    const externalId = `consumptions-merge-${uniqueStamp()}`
+    const { rows } = await pool.query<{ id: number }>(
+      `insert into media_items (type, external_source, external_id, title, metadata, created_at)
+       values ('movie', 'test', $1, 'Merge Target', '{}'::jsonb, $2) returning id`,
+      [externalId, Date.now()],
+    )
+    const targetId = rows[0].id
+    try {
+      await logAgain(interactionId, me.id, FIRST + DAY)
+      // Older than the fixture's log, so the fixture's survives the merge.
+      await pool.query(
+        `insert into user_media_interactions (user_id, media_item_id, status, consumed_at, created_at, updated_at)
+         values ($1, $2, 'consumed', $3, 0, 0)`,
+        [me.id, targetId, FIRST - DAY],
+      )
+
+      const outcome = await rematchMediaItem(db, 'movie', itemId, externalId, async () => null, 'test', '')
+      assert.equal(outcome.ok && outcome.merged, true)
+
+      const survivor = await db.findOne(userMediaInteractions, {
+        where: { user_id: me.id, media_item_id: targetId },
+      })
+      assert.deepEqual(
+        (await listConsumptions(db, survivor!)).map(({ at }) => at),
+        [FIRST + DAY, FIRST, FIRST - DAY],
+      )
+    } finally {
+      // The merge deleted the fixture's item; put one back for the tests after.
+      await pool.query('delete from user_media_interactions where media_item_id = $1', [targetId])
+      await pool.query('delete from media_items where id = $1', [targetId])
+      const { rows: restored } = await pool.query<{ id: number }>(
+        `insert into media_items (type, external_source, external_id, title, metadata, created_at)
+         values ('movie', 'test', $1, 'Rewatch Fixture', '{}'::jsonb, $2) returning id`,
+        [`consumptions-${uniqueStamp()}`, Date.now()],
+      )
+      itemId = restored[0].id
+    }
+  })
+
+  it('logs again and takes it back through the routes', async () => {
+    const again = await post(`/interactions/${interactionId}/again`, {}, cookie)
+    assert.equal(again.status, 303)
+    assert.equal((await times()).length, 2)
+
+    const forget = await post(`/interactions/${interactionId}/times/latest`, { _method: 'DELETE' }, cookie)
+    assert.equal(forget.status, 303)
+    assert.deepEqual(await times(), [FIRST])
+
+    const page = await get(`/movies/${itemId}`, cookie)
+    assert.match(page.body, /Log a rewatch/)
+
+    const bad = await post(`/interactions/${interactionId}/times/nope`, { _method: 'DELETE' }, cookie)
+    assert.equal(bad.status, 404)
+  })
+})

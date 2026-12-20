@@ -64,6 +64,8 @@ interface StatusVerbs {
   want: string
   inProgress: string
   done: string
+  // Another time through, as a noun: "Log a rewatch".
+  repeat: string
 }
 
 interface MediaTypeUi {
@@ -104,9 +106,24 @@ interface MediaTypeUi {
   }
 }
 
-const WATCH_VERBS: StatusVerbs = { want: 'Want to watch', inProgress: 'Watching', done: 'Watched' }
-const READ_VERBS: StatusVerbs = { want: 'Want to read', inProgress: 'Reading', done: 'Read' }
-const PLAY_VERBS: StatusVerbs = { want: 'Want to play', inProgress: 'Playing', done: 'Played' }
+const WATCH_VERBS: StatusVerbs = {
+  want: 'Want to watch',
+  inProgress: 'Watching',
+  done: 'Watched',
+  repeat: 'rewatch',
+}
+const READ_VERBS: StatusVerbs = {
+  want: 'Want to read',
+  inProgress: 'Reading',
+  done: 'Read',
+  repeat: 'reread',
+}
+const PLAY_VERBS: StatusVerbs = {
+  want: 'Want to play',
+  inProgress: 'Playing',
+  done: 'Played',
+  repeat: 'replay',
+}
 
 export const MEDIA_TYPE_UI = {
   movie: {

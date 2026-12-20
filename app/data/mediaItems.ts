@@ -2,6 +2,7 @@ import { and, eq, inList } from 'remix/data-table'
 
 import { parseMediaMetadata, type MediaMetadata } from './mediaMetadata.ts'
 
+import { foldConsumptionsInto, isRefinish, recordEarlierConsumption } from './consumptions.ts'
 import { pool, type Db } from './db.ts'
 import {
   INTERACTION_STATUSES,
@@ -97,7 +98,8 @@ export type RematchMediaItemResult =
   | { ok: false; error: string }
 
 // The unique (user_id, media_item_id) constraint won't allow keeping both logs,
-// so the more recently updated wins.
+// so the more recently updated wins, and the other's finishes become earlier
+// times on it.
 async function mergeInteractionsInto(db: Db, fromMediaItemId: number, toMediaItemId: number): Promise<void> {
   const interactions = await db.findMany(userMediaInteractions, { where: { media_item_id: fromMediaItemId } })
 
@@ -109,10 +111,13 @@ async function mergeInteractionsInto(db: Db, fromMediaItemId: number, toMediaIte
     if (!existingOnTarget) {
       await db.update(userMediaInteractions, interaction.id, { media_item_id: toMediaItemId })
     } else if (interaction.updated_at > existingOnTarget.updated_at) {
+      await foldConsumptionsInto(db, existingOnTarget, interaction.id)
       await db.delete(userMediaInteractions, existingOnTarget.id)
       await db.update(userMediaInteractions, interaction.id, { media_item_id: toMediaItemId })
+    } else {
+      // The target's log is newer; this one is cascade-deleted with its item.
+      await foldConsumptionsInto(db, interaction, existingOnTarget.id)
     }
-    // else: the target's log is newer — leave it to be cascade-deleted.
   }
 }
 
@@ -320,6 +325,9 @@ export async function updateInteraction(
   if (!existing || existing.user_id !== userId) return null
 
   const now = Date.now()
+  const refinish = isRefinish(existing, input.status)
+  if (refinish) await recordEarlierConsumption(db, interactionId, existing.consumed_at ?? null)
+
   return db.update(userMediaInteractions, interactionId, {
     status: input.status,
     // Same three-state rule as logInteraction: undefined leaves it, null clears
@@ -328,8 +336,11 @@ export async function updateInteraction(
     ...(input.rating !== undefined ? { rating: input.rating } : {}),
     ...(input.disliked !== undefined ? { disliked: input.disliked } : {}),
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
-    consumed_at:
-      input.status === 'consumed' ? (existing.consumed_at ?? now) : (existing.consumed_at ?? undefined),
+    consumed_at: refinish
+      ? now
+      : input.status === 'consumed'
+        ? (existing.consumed_at ?? now)
+        : (existing.consumed_at ?? undefined),
     updated_at: now,
   })
 }
@@ -394,6 +405,7 @@ export function matchesLogFilter(entry: UserLogEntry, filter: UserLogFilter): bo
 // same two tables can't select a subset toLogEntry then reads as null.
 const LOG_SELECT = `select i.id, i.user_id, i.media_item_id, i.status, i.rating, i.disliked, i.notes,
             i.consumed_at, i.created_at, i.updated_at,
+            (select count(*)::int from earlier_consumptions e where e.interaction_id = i.id) as earlier_count,
             m.id as m_id, m.type as m_type, m.external_source as m_external_source,
             m.external_id as m_external_id, m.title as m_title, m.metadata as m_metadata,
             m.popularity_score as m_popularity_score, m.created_at as m_created_at`
@@ -433,6 +445,7 @@ interface LogRow {
   consumed_at: number | null
   created_at: number
   updated_at: number
+  earlier_count: number
   m_id: number | null
   m_type: MediaType | null
   m_external_source: string | null
@@ -443,8 +456,15 @@ interface LogRow {
   m_created_at: number | null
 }
 
-function toLogEntry(row: LogRow): UserLogEntry {
+// A log entry as the lists show it: with how many times through came before
+// the latest, so a row can say "Watched 3 times".
+export interface ListedLogEntry extends UserLogEntry {
+  earlierCount: number
+}
+
+function toLogEntry(row: LogRow): ListedLogEntry {
   return {
+    earlierCount: row.earlier_count,
     interaction: {
       id: row.id,
       user_id: row.user_id,
@@ -499,7 +519,7 @@ export async function countUserMediaLog(db: Db, userId: number, filter: UserLogF
 // One row of the following feed: a log entry plus who wrote it. The label is
 // resolved here rather than in the page, because the fallback to email lives in
 // displayLabel and the page has no user row to run it on.
-export interface FollowingLogEntry extends UserLogEntry {
+export interface FollowingLogEntry extends ListedLogEntry {
   actor: { id: number; label: string }
 }
 

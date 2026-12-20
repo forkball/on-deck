@@ -5,6 +5,7 @@ import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
+import { forgetConsumption, logAgain } from '../../data/consumptions.ts'
 import { deleteInteraction, parseRatingSubmission, updateInteraction } from '../../data/mediaItems.ts'
 import { checkTitleUnlocksQuietly } from '../../data/profileTitles/unlocks.ts'
 import { notFound, parseIdParam } from '../route-params.ts'
@@ -18,6 +19,10 @@ const updateSchema = f.object({
   rating: f.field(s.defaulted(s.string(), '')),
   notes: f.field(s.defaulted(s.string(), '')),
 })
+
+function savedProfileHref(): string {
+  return routes.profile.index.href(null, { searchParams: { saved: 1 } })
+}
 
 export default createController(routes.interactions, {
   middleware: [requireAuth<User>()],
@@ -51,10 +56,30 @@ export default createController(routes.interactions, {
       }
       await checkTitleUnlocksQuietly(db, auth.identity.id)
 
-      return redirect(
-        formReturnPath(formData) ?? routes.profile.index.href(null, { searchParams: { saved: 1 } }),
-        303,
-      )
+      return redirect(formReturnPath(formData) ?? savedProfileHref(), 303)
+    },
+
+    async again(context) {
+      const interactionId = parseIdParam(context.params.interactionId)
+      if (interactionId == null) return notFound()
+
+      const userId = context.get(Auth).identity.id
+      const db = context.get(Database)
+      if (!(await logAgain(interactionId, userId))) return notFound()
+      await checkTitleUnlocksQuietly(db, userId)
+
+      return redirect(formReturnPath(context.get(FormData)) ?? savedProfileHref(), 303)
+    },
+
+    async forgetTime(context) {
+      const interactionId = parseIdParam(context.params.interactionId)
+      const { timeId } = context.params
+      const key = timeId === 'latest' ? timeId : parseIdParam(timeId)
+      if (interactionId == null || key == null) return notFound()
+
+      if (!(await forgetConsumption(interactionId, context.get(Auth).identity.id, key))) return notFound()
+
+      return redirect(formReturnPath(context.get(FormData)) ?? savedProfileHref(), 303)
     },
 
     async destroy(context) {
@@ -73,7 +98,7 @@ export default createController(routes.interactions, {
         return new Response('Not Found', { status: 404 })
       }
 
-      return redirect(returnTo ?? routes.profile.index.href(null, { searchParams: { saved: 1 } }), 303)
+      return redirect(returnTo ?? savedProfileHref(), 303)
     },
   },
 })

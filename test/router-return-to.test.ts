@@ -99,6 +99,22 @@ describe('return_to on form posts', { skip: skipWithoutDatabase }, () => {
       sameOrigin: SAME_ORIGIN,
     },
     {
+      name: 'interactions.again',
+      request: async () => ({ path: `/interactions/${await loggedInteractionId()}/again`, body: {} }),
+      fallback: () => '/profile?saved=1',
+      sameOrigin: SAME_ORIGIN,
+    },
+    {
+      name: 'interactions.forgetTime',
+      request: async () => {
+        const id = await loggedInteractionId()
+        await post(`/interactions/${id}/again`, {}, cookie)
+        return { path: `/interactions/${id}/times/latest`, body: { _method: 'DELETE' } }
+      },
+      fallback: () => '/profile?saved=1',
+      sameOrigin: SAME_ORIGIN,
+    },
+    {
       name: 'movies.log',
       request: async () => ({ path: `/movies/${itemId}/log`, body: { status: 'want_to_consume' } }),
       fallback: () => '/movies/search',

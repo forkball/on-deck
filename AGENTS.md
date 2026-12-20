@@ -112,7 +112,7 @@ where things are and the rules that reach across modules.
   middleware list, kept out of `router.ts` so `context.ts` can derive the action
   context types from it without a cycle.
 - `app/data/` is persistence and the services built on it:
-  - root: `db`, `schema`, `mediaItems`, `mediaMetadata`, `users`, `follows`,
+  - root: `db`, `schema`, `mediaItems`, `consumptions`, `mediaMetadata`, `users`, `follows`,
     `notifications`, `feed`, `mediaSummary`, `watchProviders`, `watchRegion`,
     `titles`, `mail`
   - `catalog/`: the external metadata providers behind `CatalogProvider`

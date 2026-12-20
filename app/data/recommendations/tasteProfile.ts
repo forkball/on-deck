@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { requestStructured } from './claude.ts'
 import type { Db } from '../db.ts'
-import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
+import { listUserMediaLog, type MediaType, type UserLogEntry } from '../mediaItems.ts'
 import { userTasteProfiles, type UserTasteProfile } from '../schema.ts'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 
@@ -83,7 +83,7 @@ const PROFILE_SCHEMA = {
 }
 
 export interface RegeneratedTasteProfile extends UpsertTasteProfileInput {
-  log: Awaited<ReturnType<typeof listUserMediaLog>>
+  log: LogEntry[]
 }
 
 // Not the whole log once someone has narrowed it. Callers still need the log
@@ -201,7 +201,7 @@ export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
   }
 }
 
-type LogEntry = Awaited<ReturnType<typeof listUserMediaLog>>[number]
+type LogEntry = UserLogEntry
 
 // Exactly the fields the prompt is built from, and nothing else. Timestamps and
 // a row count aren't enough — rematching a title rewrites what the model reads

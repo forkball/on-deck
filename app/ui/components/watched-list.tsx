@@ -61,6 +61,7 @@ export function WatchedList(handle: Handle<WatchedListProps>) {
               interaction={interaction}
               item={item}
               detailHref={detailHref}
+              earlierCount={entry.earlierCount}
               actions={actions?.(entry)}
             />
           )
