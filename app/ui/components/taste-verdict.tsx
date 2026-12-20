@@ -11,6 +11,7 @@ import { TasteVerdictForm } from '../../browser/taste-verdict-form.tsx'
 import { joinWithAnd } from '../shared/join-with-and.ts'
 import { formatDay } from './dates.ts'
 import { Modal } from './modal.tsx'
+import { SparkleIcon } from './trigger-icons.tsx'
 import { PHONE } from '../shared/breakpoints.ts'
 
 export interface TasteVerdictProps {
@@ -60,7 +61,24 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
             [PHONE]: verdict ? {} : { display: 'none' },
           })}
         >
-          <h2 mix={css(CARD_HEADING)}>Would you like it?</h2>
+          {/* Larger than the other cards' headings and marked with the same
+              sparkle as the phone's button: while nothing is logged it is the
+              question the page is for. */}
+          <h2
+            mix={css({
+              ...CARD_HEADING,
+              display: 'flex',
+              alignItems: 'center',
+              gap: space[2],
+              margin: `0 0 ${space[2]}`,
+              fontSize: '20px',
+              color: 'var(--ink)',
+              '& svg': { color: 'var(--accent)' },
+            })}
+          >
+            <SparkleIcon />
+            Would you like it?
+          </h2>
           {verdict ? (
             <>
               <p mix={css({ margin: 0 })}>
