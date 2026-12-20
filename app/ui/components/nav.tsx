@@ -61,10 +61,8 @@ export function Nav(handle: Handle<{ authed: boolean; displayName?: string }>) {
                     label: 'Recommendations',
                   },
                   { href: routes.profile.index.href(), label: 'Profile' },
-                  ...(signedInUser(getContext())?.is_admin
-                    ? [{ href: routes.admin.index.href(), label: 'Admin' }]
-                    : []),
                 ]}
+                adminHref={signedInUser(getContext())?.is_admin ? routes.admin.index.href() : undefined}
                 logoutHref={routes.auth.logout.href()}
               />
             </div>
