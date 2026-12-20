@@ -14,16 +14,14 @@ import { Poster } from '../ui/shared/poster.tsx'
 // words would drift.
 export const LUCKY_PICK_LABEL = "Today's lucky pick"
 
-// The day's pick as the landing page shows it. Lives beside home-page, its
-// only user.
+// The day's pick, on the landing page and the lucky-pick page.
 export interface LuckyPickCardProps {
   pick: LuckyPick
   // Where the "back" link on the detail page should return to. Each place this
   // appears is a different answer.
   returnTo: string
-  // The card names itself by default. The home page turns that off because it
-  // heads the column the card sits in — the label is still on screen, once,
-  // above the card rather than inside it.
+  // The card names itself by default. Pages that already head it with the label
+  // turn that off, so it is on screen once.
   showLabel?: boolean
 }
 
