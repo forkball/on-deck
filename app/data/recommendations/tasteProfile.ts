@@ -169,7 +169,7 @@ export async function regenerateTasteProfile(
   }
 
   const parsed = await requestStructured<UpsertTasteProfileInput>('profile.model', {
-    model: 'claude-sonnet-5',
+    model: 'claude-sonnet-5-5',
     // Shared with the reasoning, which is what fills a budget here: the output
     // is small and fixed, but the thinking grows with the log it reads.
     max_tokens: 8000,
@@ -188,7 +188,7 @@ interface StoredProfile extends TasteProfileData {
   logSignature?: string
 }
 
-function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
+export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
   try {
     const parsed = JSON.parse(profile.profile) as Partial<StoredProfile>
     return {

@@ -15,6 +15,7 @@ import { NotesField } from '../components/notes-field.tsx'
 import { PlatformList } from '../components/platform-list.tsx'
 import { StatusSelect } from '../components/status-select.tsx'
 import { WhereToWatch, type WhereToWatchProps } from '../components/where-to-watch.tsx'
+import { TasteVerdictPanel, type TasteVerdictProps } from '../components/taste-verdict.tsx'
 import { Collapsible } from '../shared/collapsible.tsx'
 import { Field } from '../shared/field.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
@@ -26,6 +27,7 @@ import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
 import { card, CARD_HEADING } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
+import { capitalize } from '../shared/capitalize.ts'
 
 export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
@@ -42,6 +44,9 @@ export interface MediaDetailPageProps {
   merged?: boolean
   // Movies and TV only, and only once availability has been fetched.
   watch?: Omit<WhereToWatchProps, 'title' | 'returnTo'> | null
+  // "Would you like it?". Left out for a title already finished, where the
+  // member knows the answer.
+  tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'order' | 'error'> | null
 }
 
 // Where the page drops to one column. Matches the activity feed's.
@@ -62,6 +67,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
       rematched,
       merged,
       watch,
+      tasteVerdict,
     } = handle.props
     const ui = MEDIA_TYPE_UI[mediaType]
     const {
@@ -98,7 +104,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     // Books never have one: Google Books has no series to give, which is why
     // recommendations ask the model instead.
     const seriesNames = [...new Set(series)].filter((name) => name.toLowerCase() !== item.title.toLowerCase())
-    const genres = tags.map((t) => t.replace(/^./, (c) => c.toUpperCase())).join(', ')
+    const genres = tags.map(capitalize).join(', ')
     const years = yearSpan(releaseYear, lastAirYear, showStatus)
     // No type check needed: only a show's detail lookup fills any of these, so
     // every other medium comes out empty on its own.
@@ -338,6 +344,14 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                   outer margin: whichever comes first sits flush, in either
                   layout. */}
             <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', [PHONE]: { order: 5 } })}>
+              {tasteVerdict && (
+                <TasteVerdictPanel
+                  {...tasteVerdict}
+                  action={ui.hrefs.verdict(item.id)}
+                  returnTo={returnTo}
+                  mediaType={mediaType}
+                />
+              )}
               {cast.length > 0 && (
                 // Boxed like the log box and Where to watch, so the page reads
                 // as the title's details and then a few distinct panels.

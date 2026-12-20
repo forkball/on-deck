@@ -341,7 +341,10 @@ export async function requestPicks(
   const { picks } = await requestStructured<{ picks: Pick[] }>(
     'picks.model',
     {
-      model: 'claude-sonnet-5',
+      // The one call whose answer the member came for, made in a background job
+      // nobody watches tick: the most capable model is worth its wait here, and
+      // knowing the long tail of each medium is most of the job.
+      model: 'claude-opus-5-5',
       max_tokens: maxTokens,
       output_config: {
         effort: 'medium',

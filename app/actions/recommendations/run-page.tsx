@@ -17,6 +17,7 @@ import { getCatalogProvider } from '../../data/catalog/provider.ts'
 import { DEFAULT_MEDIA_TYPE, mediaTypeUiFor, parseMediaType } from '../../mediaTypes.ts'
 import { backLinkFrom } from '../../ui/back-link.ts'
 import { formatDay } from '../../ui/components/dates.ts'
+import { capitalize } from '../../ui/shared/capitalize.ts'
 
 const PLAYER_TYPE_LABELS: Record<string, string> = {
   singleplayer: 'Singleplayer',
@@ -47,7 +48,7 @@ const SERIES_NOTE =
 
 function sourceLabel(type: MediaType): string {
   const { attributive } = mediaTypeUiFor(type)
-  return `${attributive.replace(/^./, (c) => c.toUpperCase())} taste`
+  return `${capitalize(attributive)} taste`
 }
 
 export function describeParams(params: GenerationParams, mediaType: MediaType): ParamLine[] {
@@ -56,7 +57,7 @@ export function describeParams(params: GenerationParams, mediaType: MediaType): 
   ]
   if (params.genre) {
     lines.push({
-      text: `Genre: ${params.genre.replace(/^./, (c) => c.toUpperCase())}`,
+      text: `Genre: ${capitalize(params.genre)}`,
       modelNote: genreMissNeedsLookup(mediaType) ? BOOK_GENRE_NOTE : undefined,
     })
   }

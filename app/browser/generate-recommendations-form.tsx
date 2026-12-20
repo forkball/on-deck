@@ -19,6 +19,7 @@ import {
   TextInput,
 } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
+import { capitalize } from '../ui/shared/capitalize.ts'
 
 export type { FriendOption }
 
@@ -342,7 +343,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                     <Select name="genre" defaultValue="">
                       <option value="">Any</option>
                       {genres.map((genre) => (
-                        <option value={genre}>{genre.replace(/^./, (c) => c.toUpperCase())}</option>
+                        <option value={genre}>{capitalize(genre)}</option>
                       ))}
                     </Select>
                   </Field>

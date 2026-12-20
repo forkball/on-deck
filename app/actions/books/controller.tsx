@@ -5,7 +5,7 @@ import { requireAuth } from '../../middleware/auth.ts'
 import { routes } from '../../routes.ts'
 import { createMediaActions } from '../media-actions.tsx'
 
-// See movies/controller.tsx — all six handlers are shared; only the route map
+// See movies/controller.tsx — every handler is shared; only the route map
 // and the media type differ.
 export default createController(routes.books, {
   middleware: [requireAuth<User>()],

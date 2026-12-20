@@ -13,7 +13,7 @@ const TIGHT_BUDGET_RATIO = 0.9
 // max_tokens caps the reasoning and the JSON together — `thinking` is unset and
 // these models think by default — so a call can spend its whole allowance
 // thinking and leave nothing for the answer.
-function recordUsage(name: string, maxTokens: number, response: Anthropic.Message): void {
+function recordUsage(name: string, maxTokens: number, response: Anthropic.Beta.BetaMessage): void {
   const { usage } = response
   const share = Math.round((usage.output_tokens / maxTokens) * 100)
   const line =
@@ -30,20 +30,30 @@ function recordUsage(name: string, maxTokens: number, response: Anthropic.Messag
 
 // The API reports what a call spent, never what it was allowed, so the budget
 // has to be read off the request to be measured against.
+//
+// Every call opts into server-side refusal fallbacks: a request a safety
+// classifier declines is re-run on a model chosen by the decline's category,
+// rather than failing the run. Only the beta endpoint takes them.
 export async function requestStructured<T>(
   name: string,
-  params: Anthropic.MessageCreateParamsNonStreaming,
+  params: Anthropic.Beta.MessageCreateParamsNonStreaming,
   // Handed the answer as it arrived, before parsing. The picks call keeps it, so a
   // run that came back wrong can be read rather than guessed at — see
   // transcripts.ts.
   onRaw?: (text: string) => void,
 ): Promise<T> {
-  const response = await track(name, () => claude.messages.create(params))
+  const response = await track(name, () =>
+    claude.beta.messages.create({
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      ...params,
+    }),
+  )
 
   // Ahead of the checks below, which both throw.
   recordUsage(name, params.max_tokens, response)
 
-  const textBlock = response.content.find((b): b is Anthropic.TextBlock => b.type === 'text')
+  const textBlock = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
   if (!textBlock) {
     throw new Error(`No text block in Claude response — stop_reason: ${response.stop_reason}`)
   }

@@ -23,22 +23,36 @@ import {
   parseRatingSubmission,
 } from '../data/mediaItems.ts'
 import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
+import {
+  getTasteVerdictAllowance,
+  recordTasteVerdict,
+  spentAllowance,
+} from '../data/recommendations/dailyLimit.ts'
+import { describeMissingLogs, findMembersMissingSourceLogs } from '../data/recommendations/missingLogs.ts'
+import { askTasteVerdict, loadTasteVerdict } from '../data/tasteVerdicts/verdicts.ts'
 import { INTERACTION_SOURCES, INTERACTION_STATUSES, type MediaItem, type User } from '../data/schema.ts'
 import type { AuthedControllerContext, MediaItemControllerContext } from '../middleware/context.ts'
 import { notFound, parseIdParam } from './route-params.ts'
 import { displayLabel } from '../data/users.ts'
 import { formatDuration, logger } from '../log.ts'
-import { MEDIA_TYPE_UI, parseMediaOrder, type ActiveMediaType } from '../mediaTypes.ts'
+import { MEDIA_TYPE_UI, parseMediaOrder, parseMediaTypes, type ActiveMediaType } from '../mediaTypes.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import { loadWatchProviders } from '../data/watchProviders.ts'
 import { guessWatchRegion, parseWatchRegion } from '../data/watchRegion.ts'
 import { MediaDetailPage } from '../ui/pages/media-detail-page.tsx'
 import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-page.tsx'
-import { formReturnPath, RETURN_TO_PARAM, withReturnTo } from '../ui/back-link.ts'
+import { formReturnPath, RETURN_TO_PARAM, withReturnTo, withSearchParams } from '../ui/back-link.ts'
+import { capitalize } from '../ui/shared/capitalize.ts'
 
 const SUGGESTION_LIMIT = 6
 
 const searchLog = logger('search')
+
+const verdictLog = logger('verdict')
+
+// Thrown from inside askTasteVerdict when it needs the model and today's
+// allowance is spent, so the stored answer is still served when it is current.
+class VerdictLimitReached extends Error {}
 
 const SEARCH_INITIAL_VISIBLE = 10
 
@@ -46,6 +60,11 @@ const logSchema = f.object({
   status: f.field(s.enum_(INTERACTION_STATUSES)),
   rating: f.field(s.defaulted(s.string(), '')),
   notes: f.field(s.defaulted(s.string(), '')),
+})
+
+// Which of the member's tastes to judge the title by: the form's checkboxes.
+const verdictSchema = f.object({
+  source: f.fields(s.array(s.string()).transform(parseMediaTypes)),
 })
 
 // The pasted catalog link. Left empty, it is refused below with the provider's
@@ -64,6 +83,20 @@ const rematchSchema = f.object({
 export function createMediaActions(mediaType: ActiveMediaType) {
   const ui = MEDIA_TYPE_UI[mediaType]
   const provider = getCatalogProvider(mediaType)
+
+  // The member and the item a :mediaItemId route is about, or null for an id
+  // that names nothing.
+  async function loadItem(context: MediaItemControllerContext) {
+    const mediaItemId = parseIdParam(context.params.mediaItemId)
+    if (mediaItemId == null) return null
+
+    const db: Db = context.get(Database)
+    const item = await getMediaItemDetail(db, mediaItemId)
+    if (!item) return null
+
+    const identity: User = context.get(Auth).identity
+    return { identity, db, item }
+  }
 
   return {
     async search(context: AuthedControllerContext) {
@@ -178,15 +211,10 @@ export function createMediaActions(mediaType: ActiveMediaType) {
     },
 
     async show(context: MediaItemControllerContext) {
-      const auth = context.get(Auth)
-      const identity: User = auth.identity
-
-      const mediaItemId = parseIdParam(context.params.mediaItemId)
-      if (mediaItemId == null) return notFound()
-
-      const db: Db = context.get(Database)
-      const item = await getMediaItemDetail(db, mediaItemId)
-      if (!item) return new Response('Not Found', { status: 404 })
+      const loaded = await loadItem(context)
+      if (!loaded) return notFound()
+      const { identity, db, item } = loaded
+      const mediaItemId = item.id
 
       // Scheduled, not awaited: the credit line is all this fills in and the
       // page renders without it, so it lands on the next view rather than making
@@ -201,12 +229,27 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const region =
         parseWatchRegion(identity.watch_region) ??
         guessWatchRegion(context.request.headers.get('accept-language'))
-      const [interaction, availability] = await Promise.all([
-        getUserInteractionForItem(db, identity.id, mediaItemId),
+      // A finished title shows no verdict, so it isn't read for one. Chained
+      // off the interaction alone, which still leaves it running alongside the
+      // watch-provider fetch, the slow part.
+      const interactionRead = getUserInteractionForItem(db, identity.id, mediaItemId)
+      const [interaction, availability, verdict] = await Promise.all([
+        interactionRead,
         loadWatchProviders(item, region),
+        interactionRead.then((found) =>
+          found?.status === 'consumed' ? null : loadTasteVerdict(db, identity.id, item, mediaType),
+        ),
       ])
       const from = context.url.searchParams.get(RETURN_TO_PARAM) || undefined
       const watch = availability && { region, providers: availability.providers }
+      const tasteVerdict =
+        interaction?.status === 'consumed'
+          ? null
+          : {
+              verdict,
+              order: parseMediaOrder(identity.media_order),
+              error: context.url.searchParams.get('verdictError') || undefined,
+            }
 
       return context.render(
         <MediaDetailPage
@@ -220,6 +263,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
           rematched={context.url.searchParams.get('rematched') === '1'}
           merged={context.url.searchParams.get('merged') === '1'}
           watch={watch}
+          tasteVerdict={tasteVerdict}
         />,
       )
     },
@@ -264,6 +308,50 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       if (from) query.set(RETURN_TO_PARAM, from)
 
       return redirect(`${successPath}?${query.toString()}`, 303)
+    },
+
+    // Answers by redirecting back to the detail page, which shows the stored
+    // verdict; a refusal comes back as ?verdictError=. Only an error this
+    // action words itself is shown: anything thrown is logged and the page says
+    // something generic.
+    async verdict(context: MediaItemControllerContext) {
+      const loaded = await loadItem(context)
+      if (!loaded) return notFound()
+      const { identity, db, item } = loaded
+      const mediaItemId = item.id
+
+      const formData = context.get(FormData)
+      const returnTo = formReturnPath(formData) ?? ui.hrefs.show(mediaItemId)
+      const refuse = (message: string) => redirect(withSearchParams(returnTo, { verdictError: message }), 303)
+
+      const parsed = s.parseSafe(verdictSchema, formData)
+      if (!parsed.success) return new Response('Invalid request', { status: 400 })
+      const sourceTypes = parsed.value.source
+      if (sourceTypes.length === 0) return refuse('Pick at least one of your tastes to judge it by.')
+
+      const missing = await findMembersMissingSourceLogs(db, [identity.id], sourceTypes)
+      if (missing.length > 0) {
+        const detail = describeMissingLogs(missing, identity.id)
+        return refuse(`${capitalize(detail)} yet — untick it, or log a few first.`)
+      }
+
+      try {
+        await askTasteVerdict(db, identity, item, mediaType, sourceTypes, async () => {
+          const spent = spentAllowance(await getTasteVerdictAllowance(db, identity))
+          if (spent) {
+            throw new VerdictLimitReached(
+              `You've asked about ${spent.limit} titles today — the next one frees up in ${spent.wait}.`,
+            )
+          }
+          await recordTasteVerdict(db, identity.id)
+        })
+      } catch (error) {
+        if (error instanceof VerdictLimitReached) return refuse(error.message)
+        verdictLog.error(`${mediaType} ${mediaItemId} for user ${identity.id} failed`, error)
+        return refuse("Couldn't get an answer just now. Try again in a minute.")
+      }
+
+      return redirect(returnTo, 303)
     },
 
     async log(context: MediaItemControllerContext) {

@@ -6,7 +6,7 @@ import { platformFamilies } from '../catalog/igdb.ts'
 import { upsertCatalogItem, type CatalogSearchResult } from '../catalog/provider.ts'
 import type { Db } from '../db.ts'
 import { isFollowing } from '../follows.ts'
-import { countUserMediaLog, listUserMediaLog, CONSUMPTION_STATUSES, type MediaType } from '../mediaItems.ts'
+import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
 import { createNotification } from '../notifications.ts'
 import { checkTitleUnlocksQuietly } from '../profileTitles/unlocks.ts'
 import { mediaItems, users } from '../schema.ts'
@@ -113,42 +113,6 @@ export interface GenerateOptions {
 export type GenerateRecommendationsOutcome =
   | { kind: 'run'; runId: number; prunedOldestRun: boolean }
   | { kind: 'unconfirmed'; unconfirmedRunId: number }
-
-export interface MissingSourceLogs {
-  userId: number
-  label: string
-  missing: MediaType[]
-}
-
-// Callers must block generation on a non-empty result: an empty log yields an
-// empty profile, and the run would silently ignore that person.
-export async function findMembersMissingSourceLogs(
-  db: Db,
-  memberUserIds: number[],
-  sourceTypes: MediaType[],
-): Promise<MissingSourceLogs[]> {
-  const checked = await Promise.all(
-    memberUserIds.map(async (memberId) => {
-      const [user, counts] = await Promise.all([
-        db.find(users, memberId),
-        // Rejections don't count — a log of nothing but "not interested" gives
-        // the profile nothing to work from.
-        Promise.all(
-          sourceTypes.map((type) =>
-            countUserMediaLog(db, memberId, { type, statuses: CONSUMPTION_STATUSES }),
-          ),
-        ),
-      ])
-      return {
-        userId: memberId,
-        label: user ? displayLabel(user) : `User ${memberId}`,
-        missing: sourceTypes.filter((_, index) => counts[index] === 0),
-      }
-    }),
-  )
-
-  return checked.filter((entry) => entry.missing.length > 0)
-}
 
 export async function generateRecommendations(
   db: Db,

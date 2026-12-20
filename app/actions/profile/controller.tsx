@@ -9,7 +9,7 @@ import { syncLetterboxdBeforeReading } from '../../data/imports/letterboxdSync.t
 import {
   getProfileRebuildAllowance,
   recordProfileRebuild,
-  timeUntil,
+  spentAllowance,
 } from '../../data/recommendations/dailyLimit.ts'
 import {
   parseProfileLogLimit,
@@ -255,14 +255,13 @@ export default createController(routes.profile, {
         )
       }
 
-      const allowance = await getProfileRebuildAllowance(db, auth.identity)
-      if (!allowance.unlimited && allowance.remaining <= 0) {
-        const wait = allowance.resetsAt ? timeUntil(allowance.resetsAt) : 'a while'
+      const spent = spentAllowance(await getProfileRebuildAllowance(db, auth.identity))
+      if (spent) {
         return redirect(
           routes.profile.index.href(null, {
             searchParams: {
               tab: mediaType,
-              rebuildError: `You've used all ${allowance.limit} profile rebuilds for today — the next one frees up in ${wait}.`,
+              rebuildError: `You've used all ${spent.limit} profile rebuilds for today — the next one frees up in ${spent.wait}.`,
             },
           }),
           303,
