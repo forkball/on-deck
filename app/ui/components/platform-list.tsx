@@ -3,14 +3,15 @@ import { css } from 'remix/component'
 
 import { platformFamilies } from '../../data/catalog/igdb.ts'
 
+// A plain line rather than chips: a game on every console is six of them, and
+// beside the genre chips they bury the genres.
 const listStyle = css({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: '4px',
-  marginTop: '4px',
+  margin: '4px 0 0',
+  fontSize: '13px',
+  color: 'var(--soft)',
 })
 
-// The small rounded label a card's genres and platforms share.
+// The small rounded label a card's genres and your log share.
 export const chipStyle = css({
   fontSize: '11px',
   padding: '2px 8px',
@@ -27,14 +28,6 @@ export function PlatformList(handle: Handle<{ platforms: string[] }>) {
     const families = platformFamilies(handle.props.platforms)
     if (families.length === 0) return <></>
 
-    return (
-      <div mix={listStyle}>
-        {families.map((family) => (
-          <span key={family} mix={chipStyle}>
-            {family}
-          </span>
-        ))}
-      </div>
-    )
+    return <p mix={listStyle}>{families.join(' · ')}</p>
   }
 }

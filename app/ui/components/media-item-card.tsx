@@ -18,6 +18,7 @@ import { withReturnTo } from '../back-link.ts'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
 import { capitalize } from '../shared/capitalize.ts'
+import { cardTags } from './card-tags.ts'
 
 // The frame every card in a result list shares, marked down its left edge in the
 // media type's colour.
@@ -51,7 +52,9 @@ export function MediaItemCard(
 ) {
   return () => {
     const { item, mediaType, interaction, returnTo, children, lazyImage, footer } = handle.props
-    const { releaseYear, posterUrl, creator, tags, platforms } = parseMediaMetadata(item.metadata)
+    const metadata = parseMediaMetadata(item.metadata)
+    const { releaseYear, posterUrl, creator, platforms } = metadata
+    const tags = cardTags(metadata.tags)
     const ui = MEDIA_TYPE_UI[mediaType]
     const detailHref = withReturnTo(ui.hrefs.show(item.id), returnTo)
     const byline = [creator, releaseYear].filter(Boolean).join(' · ')
