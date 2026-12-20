@@ -17,17 +17,23 @@ export type GenerationPhase =
   | 'verifying'
   | 'saving'
 
+function profilesLabel(memberCount: number): string {
+  if (memberCount <= 1) return 'Reading what you’ve logged…'
+  if (memberCount === 2) return 'Reading what you both have logged…'
+  return `Reading what all ${memberCount} of you have logged…`
+}
+
 // One per real await in generateRecommendations — adding a stage there means
 // adding it here too.
-export const PHASE_LABELS: Record<GenerationPhase, string> = {
-  profiles: 'Reading what everyone has logged…',
+export const phaseLabels = (memberCount: number): Record<GenerationPhase, string> => ({
+  profiles: profilesLabel(memberCount),
   picks: 'Choosing picks…',
   matching: 'Looking each one up…',
   genres: 'Checking genres…',
   lengths: 'Checking lengths…',
   verifying: 'Making sure they match…',
   saving: 'Saving your picks…',
-}
+})
 
 export const PHASE_ORDER: GenerationPhase[] = [
   'profiles',
@@ -57,6 +63,8 @@ export interface GenerationJob {
   // A lucky draw, read off the params, so the pages around the job can send
   // someone back to the draw rather than the general form.
   lucky: boolean
+  // Everyone in the run, the asker included, for the labels that name them.
+  memberCount: number
   // Back in the queue to wait out a catalog that wasn't answering, as opposed to
   // a run that hasn't started. The generating page keeps its steps for this one.
   retrying: boolean
@@ -72,30 +80,34 @@ async function sweep(db: Db): Promise<void> {
   await db.deleteMany(recommendationJobs, { where: lt('updated_at', Date.now() - JOB_TTL_MS) })
 }
 
+const isPhase = (phase: string): phase is GenerationPhase => PHASE_ORDER.includes(phase as GenerationPhase)
+
 function parsePhases(raw: string): GenerationPhase[] {
-  const phases = raw.split(',').filter((phase): phase is GenerationPhase => phase in PHASE_LABELS)
+  const phases = raw.split(',').filter(isPhase)
   return phases.length > 0 ? phases : PHASE_ORDER
 }
 
 // Unparseable params read as an ordinary run; the worker refuses those anyway.
-function isLuckyParams(raw: string): boolean {
+function parseParams(raw: string): Partial<JobParams> {
   try {
-    return (JSON.parse(raw) as Partial<JobParams>).lucky === true
+    return JSON.parse(raw) as Partial<JobParams>
   } catch {
-    return false
+    return {}
   }
 }
 
 function toJob(row: RecommendationJob): GenerationJob {
+  const params = parseParams(row.params)
   return {
     userId: row.user_id,
     status: (row.status as JobStatus) ?? 'running',
     phases: parsePhases(row.phases),
-    phase: (row.phase in PHASE_LABELS ? row.phase : 'profiles') as GenerationPhase,
+    phase: isPhase(row.phase) ? row.phase : 'profiles',
     runId: row.run_id ?? undefined,
     unconfirmedRunId: row.unconfirmed_run_id ?? undefined,
     prunedOldestRun: row.pruned_oldest_run === 1,
-    lucky: isLuckyParams(row.params),
+    lucky: params.lucky === true,
+    memberCount: Array.isArray(params.memberIds) ? params.memberIds.length : 1,
     retrying: row.status === 'queued' && row.retry_at != null,
     error: row.error ?? undefined,
     startedAt: Number(row.created_at),
