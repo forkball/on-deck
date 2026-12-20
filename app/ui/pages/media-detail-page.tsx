@@ -103,25 +103,13 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             the work's details in one card, and the screenshots. */}
         <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
           <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
+            {/* What kind of thing it is, as a small label over the heading;
+                then title, year, creator and the description: the order a
+                work is asked about. Above the poster, so the heading has the
+                whole width and the description starts level with the poster. */}
+            <MediaTypeTag type={mediaType} />
             <h1 mix={css({ margin: 0 })}>{item.title}</h1>
-            {/* Title, year, creator, then the description: the order a work
-                is asked about. What kind of thing it is rides with the
-                year, quieter. Above the poster, so the heading has the whole
-                width and the description starts level with the poster. */}
-            <p
-              mix={css({
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: '4px 12px',
-                margin: 0,
-                fontSize: '18px',
-                color: 'var(--soft)',
-              })}
-            >
-              {years && <span>{years}</span>}
-              <MediaTypeTag type={mediaType} />
-            </p>
+            {years && <p mix={css({ margin: 0, fontSize: '18px', color: 'var(--soft)' })}>{years}</p>}
             {creator && (
               <p mix={css({ margin: 0, color: 'var(--soft)' })}>
                 {/* Every name when there are several: a film's `creator` already
