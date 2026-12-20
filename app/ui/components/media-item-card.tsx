@@ -9,7 +9,6 @@ import { FrameForm } from '../../browser/frame-form.tsx'
 import { FloatingDropdown } from './floating-dropdown.tsx'
 import { PencilIcon, PlusIcon } from './trigger-icons.tsx'
 import { NotesField } from './notes-field.tsx'
-import { PlatformList, chipStyle } from './platform-list.tsx'
 import { DislikedDisplay, StarIcon, StarRatingInput } from './star-rating.tsx'
 import { StatusSelect } from './status-select.tsx'
 import { Field } from '../shared/field.tsx'
@@ -17,8 +16,6 @@ import { Button, Link } from '../shared/form-controls.tsx'
 import { withReturnTo } from '../back-link.ts'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
-import { capitalize } from '../shared/capitalize.ts'
-import { cardTags } from './card-tags.ts'
 
 // The frame every card in a result list shares, marked down its left edge in the
 // media type's colour.
@@ -26,11 +23,21 @@ function cardFrame(hue: string) {
   return css(card({ edge: hue }))
 }
 
+// The small rounded label your log is shown in.
+const chipStyle = css({
+  fontSize: '11px',
+  padding: '2px 8px',
+  borderRadius: '999px',
+  border: '1px solid var(--rule)',
+  color: 'var(--soft)',
+})
+
 // One catalog entry as a row in a list — a search result, a recommendation — so
 // the two read as the same thing: cover, title and year with the log control
-// beside them, then whatever the page has to say about it, then its tags. The
-// page supplies that text (`children`): the model's reason on a run, the
-// catalog's blurb in search.
+// beside them, then whatever the page has to say about it. The page supplies that
+// text (`children`): the model's reason on a run, the catalog's blurb in search.
+// Genres and platforms are left to the detail page; as chips under that text
+// they read as noise, and the text already says what kind of thing it is.
 //
 // Renders the <li> itself; the caller owns the <ul> and its spacing.
 export function MediaItemCard(
@@ -52,9 +59,7 @@ export function MediaItemCard(
 ) {
   return () => {
     const { item, mediaType, interaction, returnTo, children, lazyImage, footer } = handle.props
-    const metadata = parseMediaMetadata(item.metadata)
-    const { releaseYear, posterUrl, creator, platforms } = metadata
-    const tags = cardTags(metadata.tags)
+    const { releaseYear, posterUrl, creator } = parseMediaMetadata(item.metadata)
     const ui = MEDIA_TYPE_UI[mediaType]
     const detailHref = withReturnTo(ui.hrefs.show(item.id), returnTo)
     const byline = [creator, releaseYear].filter(Boolean).join(' · ')
@@ -199,27 +204,6 @@ export function MediaItemCard(
             </div>
           </div>
           {children}
-          {tags.length > 0 && (
-            <div
-              mix={css({
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                gap: '4px',
-                marginTop: '8px',
-                fontSize: '13px',
-                color: 'var(--soft)',
-              })}
-            >
-              {tags.map((tag) => (
-                <span key={tag} mix={chipStyle}>
-                  {capitalize(tag)}
-                </span>
-              ))}
-            </div>
-          )}
-          {/* Empty for everything but games, so no other type renders a gap here. */}
-          <PlatformList platforms={platforms} />
         </div>
         {footer && <div mix={css({ flexBasis: '100%', minWidth: 0 })}>{footer}</div>}
       </li>
