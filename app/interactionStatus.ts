@@ -31,13 +31,15 @@ export function statusLabel(status: string, mediaType?: unknown): string {
   return statusLabelsFor(type)[status] ?? status
 }
 
+// Set in public/app.css, which says how they are kept apart from the media-type
+// stripes the pill sits beside.
 const STATUS_BADGE_COLORS: Record<InteractionStatus, string> = {
-  want_to_consume: '#1d4ed8',
-  in_progress: '#b45309',
-  consumed: '#15803d',
-  not_interested: '#6b7280',
+  want_to_consume: 'var(--status-want)',
+  in_progress: 'var(--status-progress)',
+  consumed: 'var(--status-done)',
+  not_interested: 'var(--status-skip)',
 }
 
 export function statusBadgeColor(status: string): string {
-  return STATUS_BADGE_COLORS[status as InteractionStatus] ?? '#555'
+  return STATUS_BADGE_COLORS[status as InteractionStatus] ?? 'var(--soft)'
 }

@@ -22,9 +22,9 @@
    primary button, the active tab, the focus ring. It is a dusty video-store
    blue rather than UIkit's #1e87f0, which is 3.6:1 on white and fails as text;
    --marquee-soft is the faded gold that goes with it, only ever a fill: the
-   brand's ticket and selected text. The four media-type tokens
-   (placeholders for now) mark which kind of thing a card is; MEDIA_TYPE_UI
-   names them, so code picks one by type rather than by hex. */
+   brand's ticket and selected text. The media-type tokens mark which kind of
+   thing a card is; MEDIA_TYPE_UI names them, so code picks one by type rather
+   than by hex. */
 :root {
   --paper: #fff;
   --paper-tint: #f8f8f8;
@@ -62,15 +62,22 @@
   --attention-ink: #8a5a1e;
   /* A filled rating star. A fill only, never text. */
   --star: #f5b301;
-  /* Media-type colours are not chosen yet. Each type has its own token, so
-     cards and the type tag are already marked by type and get their colour
-     here in one place; until then all four share this neutral placeholder.
-     Whatever replaces it only ever draws a line or a dot, never text. */
-  --media-placeholder: #b8ab96;
-  --movie: var(--media-placeholder);
-  --tv: var(--media-placeholder);
-  --book: var(--media-placeholder);
-  --game: var(--media-placeholder);
+  /* Media-type colours. Only ever a line or a dot, never text, so each clears
+     3:1 on --paper (WCAG's floor for a mark that carries meaning). Checked
+     against simulated deuteranopia, protanopia and tritanopia: no two of them
+     collapse together. Kept off --accent's blue, --success's green and
+     --danger's red, so a card's stripe never reads as a state. */
+  --movie: #c0583a;
+  --tv: #2a7f8f;
+  --book: #7b5ea7;
+  --game: #a07a14;
+  /* A logged status, as the pill on a card: its text and border, so each
+     clears 4.5:1 on --paper. In progress is raspberry rather than orange,
+     which beside film's rust and game's ochre read as the same colour. */
+  --status-want: #1d4ed8;
+  --status-progress: #a3195b;
+  --status-done: #15803d;
+  --status-skip: #6b7280;
 }
 
 /* UIkit sets border-box only on its own components; the app's layout is
@@ -713,30 +720,14 @@ details[open] > summary .disclosure-chevron {
   color: var(--accent);
 }
 
-/* A card's log (media-item-card.tsx): on the byline when the screen is
-   narrow, beside the title when it is wide. Rendered in both places and
-   switched here, since which fits is a question of width. */
+/* A card's log (media-item-card.tsx), beside the title. */
 .card-log {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: var(--soft);
-}
-
-.card-log--wide {
-  display: none;
   margin-left: 10px;
   vertical-align: middle;
-}
-
-@media (min-width: 640px) {
-  .card-log--wide {
-    display: inline-flex;
-  }
-
-  .card-log--narrow {
-    display: none;
-  }
+  font-size: 13px;
+  color: var(--soft);
 }
