@@ -257,6 +257,14 @@ label.modal-fab > .uk-button-default {
   background-color: var(--paper);
 }
 
+/* An icon fab is the usual round one, big enough to hit without looking. */
+label.modal-fab > .uk-button.icon {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+}
+
 /* ToggleLabel: a <label> that opens a modal or drawer is a control, so it
    gets the pointer a control gets. */
 label.toggle-label {

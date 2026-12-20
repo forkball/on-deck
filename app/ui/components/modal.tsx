@@ -78,7 +78,9 @@ export function Modal(
       // data-modal and data-modal-toggle are how a form posted in place finds
       // the modal to close (browser/shared/submit-in-place.ts); the classes
       // are only for the styles above.
-      <div mix={css(modalStyle(id))} data-modal>
+      // A fab's wrapper keeps a fab's height in the flow, so the end of the
+      // page can scroll out from under the button rather than stay behind it.
+      <div mix={[css(modalStyle(id)), fab && css({ height: '56px' })]} data-modal>
         <input type="checkbox" id={id} class="modal-toggle" checked={defaultOpen} data-modal-toggle />
 
         {triggerLabel && (
