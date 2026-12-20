@@ -13,7 +13,7 @@ import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
 import { PosterLightbox } from '../components/poster-lightbox.tsx'
 import { NotesField } from '../components/notes-field.tsx'
-import { MediaFacts } from '../components/media-facts.tsx'
+import { hasMediaFacts, MediaFacts } from '../components/media-facts.tsx'
 import { CastList } from '../components/cast-list.tsx'
 import { StatusSelect } from '../components/status-select.tsx'
 import { WhereToWatch, type WhereToWatchProps } from '../components/where-to-watch.tsx'
@@ -80,6 +80,10 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     const returnTo = from ? withReturnTo(showHref, from) : showHref
     const backLink = backLinkFrom(from)
     const logModalId = `edit-${mediaType}-${item.id}`
+    const factsProps = { mediaType, title: item.title, metadata, catalogPage }
+    const panelCount = [tasteVerdict, hasMediaFacts(factsProps), cast.length > 0, watch].filter(
+      Boolean,
+    ).length
     const logLabel = interaction ? 'Edit log' : 'Log'
     const logIcon = interaction ? <PencilIcon /> : <PlusIcon />
 
@@ -94,9 +98,10 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           </p>
         )}
         {/* The same shape for every medium, in one DOM order that is also the
-              phone's: the poster beside the title and its overview, then one
-              column of cards, each with its heading, in a fixed order — your
-              log, the taste verdict, then the reference panels. */}
+              phone's: the poster beside the title and its overview, then
+              your log across the width, then the panels — each a card with its
+              heading, the taste verdict first — in two columns, and the
+              screenshots across the width again. */}
         <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
           <div
             mix={css({
@@ -282,22 +287,34 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           {/* Spaced by its own gap, so none of the panels in it carry an outer
               margin: whichever comes first sits flush. */}
           <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
-            {tasteVerdict && (
-              <TasteVerdictPanel
-                {...tasteVerdict}
-                action={ui.hrefs.verdict(item.id)}
-                returnTo={returnTo}
-                mediaType={mediaType}
-              />
+            {/* Two balanced columns on a wide screen, filled top to bottom in
+                this order, so every medium's panels share the width however
+                many it has. One panel alone keeps the full width rather than
+                leaving half a row empty. Each panel's bottom margin is dropped
+                where its column ends, so the gap after the columns is the
+                stack's own. */}
+            {panelCount > 0 && (
+              <div
+                mix={css({
+                  columns: panelCount > 1 ? 2 : 'auto',
+                  columnGap: '16px',
+                  '& > *': { breakInside: 'avoid', marginBottom: '16px' },
+                  [PHONE]: { columns: 'auto' },
+                })}
+              >
+                {tasteVerdict && (
+                  <TasteVerdictPanel
+                    {...tasteVerdict}
+                    action={ui.hrefs.verdict(item.id)}
+                    returnTo={returnTo}
+                    mediaType={mediaType}
+                  />
+                )}
+                <MediaFacts {...factsProps} />
+                <CastList cast={cast} />
+                {watch && <WhereToWatch {...watch} title={item.title} returnTo={returnTo} />}
+              </div>
             )}
-            <MediaFacts
-              mediaType={mediaType}
-              title={item.title}
-              metadata={metadata}
-              catalogPage={catalogPage}
-            />
-            <CastList cast={cast} />
-            {watch && <WhereToWatch {...watch} title={item.title} returnTo={returnTo} />}
             {images.length > 0 && (
               <section mix={css(card())}>
                 <h2 mix={css(CARD_HEADING)}>Screenshots</h2>

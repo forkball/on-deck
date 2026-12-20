@@ -23,7 +23,7 @@ export function MediaFacts(handle: Handle<MediaFactsProps>) {
   return () => {
     const { mediaType, title, metadata, catalogPage } = handle.props
     const facts = factsFor(mediaType, title, metadata)
-    if (facts.length === 0 && !catalogPage) return <></>
+    if (!hasMediaFacts(handle.props)) return <></>
 
     return (
       <section mix={css(card())}>
@@ -32,7 +32,7 @@ export function MediaFacts(handle: Handle<MediaFactsProps>) {
           <dl
             mix={css({
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
               gap: '12px 16px',
               margin: '4px 0 0',
             })}
@@ -64,6 +64,12 @@ export function MediaFacts(handle: Handle<MediaFactsProps>) {
       </section>
     )
   }
+}
+
+// Whether the panel has anything to show, for a page laying out its panels
+// before it renders them.
+export function hasMediaFacts({ mediaType, title, metadata, catalogPage }: MediaFactsProps): boolean {
+  return catalogPage != null || factsFor(mediaType, title, metadata).length > 0
 }
 
 interface Fact {
