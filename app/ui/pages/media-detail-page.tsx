@@ -94,8 +94,9 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           </p>
         )}
         {/* The same shape for every medium on a wide screen: the poster beside
-              the title with your log under it, then one column of panels, each
-              a card with its heading, in a fixed order. A phone has one column,
+              the title, its overview and your log, then one column of panels,
+              each a card with its heading, in a fixed order, the taste verdict
+              first. A phone has one column,
               and the head's wrappers step aside (display: contents) so their
               pieces can be reordered: poster, title and credits, the overview,
               your log, then the rest. One copy of each piece, in one DOM order,
@@ -147,8 +148,24 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                   </p>
                 )}
               </div>
-              {/* Pushed to the foot of the column, level with the poster's
-                  bottom edge, so a short title doesn't leave it floating. */}
+              {/* Beside the poster, straight under the credit: what the title is
+                  about is read first, ahead of every panel. */}
+              <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 }, [PHONE]: { order: 3 } })}>
+                {overview ? (
+                  <ExpandableText
+                    // Rows stored before the providers stripped jacket copy still
+                    // carry it; stripping is idempotent, so doing it again on
+                    // cleaned text changes nothing.
+                    text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
+                    id={`overview-${item.id}`}
+                    markdown
+                  />
+                ) : (
+                  <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
+                )}
+              </div>
+              {/* Pushed to the foot of the column, so with a short overview it
+                  sits level with the poster's bottom edge rather than floating. */}
               <div
                 mix={css({
                   ...card(),
@@ -262,32 +279,11 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               </div>
             </div>
           </div>
-          <section mix={css({ ...card(), lineHeight: 1.55, '& p': { margin: 0 }, [PHONE]: { order: 3 } })}>
-            <h2 mix={css(CARD_HEADING)}>Overview</h2>
-            {overview ? (
-              <ExpandableText
-                // Rows stored before the providers stripped jacket copy still
-                // carry it; stripping is idempotent, so doing it again on
-                // cleaned text changes nothing.
-                text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
-                id={`overview-${item.id}`}
-                markdown
-              />
-            ) : (
-              <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
-            )}
-          </section>
-          {/* Everything after the overview — on a phone, after your log.
+          {/* Everything after the head — on a phone, after your log.
                 Spaced by its own gap, so none of the panels in it carry an
                 outer margin: whichever comes first sits flush, in either
                 layout. */}
           <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', [PHONE]: { order: 5 } })}>
-            <MediaFacts
-              mediaType={mediaType}
-              title={item.title}
-              metadata={metadata}
-              catalogPage={catalogPage}
-            />
             {tasteVerdict && (
               <TasteVerdictPanel
                 {...tasteVerdict}
@@ -296,6 +292,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 mediaType={mediaType}
               />
             )}
+            <MediaFacts
+              mediaType={mediaType}
+              title={item.title}
+              metadata={metadata}
+              catalogPage={catalogPage}
+            />
             <CastList cast={cast} />
             {watch && <WhereToWatch {...watch} title={item.title} returnTo={returnTo} />}
             {images.length > 0 && (
