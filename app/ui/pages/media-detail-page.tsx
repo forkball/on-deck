@@ -82,9 +82,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     const backLink = backLinkFrom(from)
     const logModalId = `edit-${mediaType}-${item.id}`
     const factsProps = { mediaType, title: item.title, metadata, catalogPage }
-    const panelCount = [tasteVerdict, hasMediaFacts(factsProps), cast.length > 0, watch].filter(
-      Boolean,
-    ).length
+    const panelCount = [hasMediaFacts(factsProps), cast.length > 0, watch].filter(Boolean).length
     const logLabel = interaction ? 'Edit log' : 'Log'
     const logIcon = interaction ? <PencilIcon /> : <PlusIcon />
 
@@ -100,9 +98,9 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
         )}
         {/* The same shape for every medium, in one DOM order that is also the
               phone's: the poster beside the title and its overview, then
-              your log across the width, then the panels — each a card with its
-              heading, the taste verdict first — in two columns, and the
-              screenshots across the width again. */}
+              the taste verdict while nothing is logged, your log across the
+              width, then the panels — each a card with its heading — in two
+              columns, and the screenshots across the width again. */}
         <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
           <div
             mix={css({
@@ -169,6 +167,16 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               </div>
             </div>
           </div>
+          {/* Only offered while nothing is logged, and then it is the question
+              the page is for: across the width, ahead of the log. */}
+          {tasteVerdict && (
+            <TasteVerdictPanel
+              {...tasteVerdict}
+              action={ui.hrefs.verdict(item.id)}
+              returnTo={returnTo}
+              mediaType={mediaType}
+            />
+          )}
           <div
             mix={css({
               ...card(),
@@ -316,14 +324,6 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                   [PHONE]: { columns: 'auto' },
                 })}
               >
-                {tasteVerdict && (
-                  <TasteVerdictPanel
-                    {...tasteVerdict}
-                    action={ui.hrefs.verdict(item.id)}
-                    returnTo={returnTo}
-                    mediaType={mediaType}
-                  />
-                )}
                 <MediaFacts {...factsProps} />
                 <CastList cast={cast} />
                 {watch && <WhereToWatch {...watch} title={item.title} returnTo={returnTo} />}
@@ -380,10 +380,10 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           </div>
         </div>
         <BottomBar>
-          <BottomBarItem for={logModalId} icon={logIcon} label={logLabel} />
           {tasteVerdict && (
             <BottomBarItem for={TASTE_VERDICT_MODAL_ID} icon={<SparkleIcon />} label="Would I like it?" />
           )}
+          <BottomBarItem for={logModalId} icon={logIcon} label={logLabel} />
         </BottomBar>
       </Page>
     )
