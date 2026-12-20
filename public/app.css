@@ -246,23 +246,43 @@ label.choice-label:has(> input:disabled) {
   line-height: 0;
 }
 
-/* The floating-action trigger (Modal's `fab`) is deliberately larger, and
-   floats over the page, so it carries its own paper and shadow. */
-label.modal-fab > .uk-button {
-  padding: 4px 24px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
-}
+/* Modal's `fab`, floating in the corner on a phone. Larger, with its own
+   paper and shadow, since it sits over the page. Its wrapper steps aside so
+   it leaves no gap where it was placed, and the page keeps room at its end so
+   the last line can scroll out from under it. The width is the detail page's
+   PHONE. */
+@media (max-width: 600px) {
+  label.modal-fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 900;
+  }
 
-label.modal-fab > .uk-button-default {
-  background-color: var(--paper);
-}
+  [data-modal]:has(> label.modal-fab) {
+    display: contents;
+  }
 
-/* An icon fab is the usual round one, big enough to hit without looking. */
-label.modal-fab > .uk-button.icon {
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border-radius: 50%;
+  main:has(label.modal-fab) {
+    padding-bottom: 104px;
+  }
+
+  label.modal-fab > .uk-button {
+    padding: 4px 24px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  }
+
+  label.modal-fab > .uk-button-default {
+    background-color: var(--paper);
+  }
+
+  /* An icon fab is the usual round one, big enough to hit without looking. */
+  label.modal-fab > .uk-button.icon {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+  }
 }
 
 /* ToggleLabel: a <label> that opens a modal or drawer is a control, so it

@@ -33,8 +33,9 @@ function modalStyle(id: string): CSSStyle {
 // which put modal state in the URL — after submitting and being redirected
 // away, Back returned to the fragment and silently reopened the modal.
 //
-// The trigger is a ToggleLabel drawn as a button; the fab's larger frame,
-// paper and shadow are `label.modal-fab` in app.css.
+// The trigger is a ToggleLabel drawn as a button. `fab` floats it in the
+// corner on a phone only, where the place it was put may be a long scroll
+// away; all of that is `label.modal-fab` in app.css.
 export function Modal(
   handle: Handle<{
     id: string
@@ -78,9 +79,7 @@ export function Modal(
       // data-modal and data-modal-toggle are how a form posted in place finds
       // the modal to close (browser/shared/submit-in-place.ts); the classes
       // are only for the styles above.
-      // A fab's wrapper keeps a fab's height in the flow, so the end of the
-      // page can scroll out from under the button rather than stay behind it.
-      <div mix={[css(modalStyle(id)), fab && css({ height: '56px' })]} data-modal>
+      <div mix={css(modalStyle(id))} data-modal>
         <input type="checkbox" id={id} class="modal-toggle" checked={defaultOpen} data-modal-toggle />
 
         {triggerLabel && (
@@ -91,7 +90,6 @@ export function Modal(
             aria-label={triggerIcon ? triggerLabel : undefined}
             title={triggerIcon ? triggerLabel : undefined}
             class={fab ? 'modal-fab' : undefined}
-            mix={fab ? css({ position: 'fixed', bottom: '24px', right: '24px', zIndex: 900 }) : undefined}
           >
             {triggerIcon ?? triggerLabel}
           </ToggleLabel>
