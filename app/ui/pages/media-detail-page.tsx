@@ -11,6 +11,7 @@ import { PencilIcon, PlusIcon, SparkleIcon } from '../components/trigger-icons.t
 import { ExpandableText } from '../components/expandable-text.tsx'
 import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
+import { PosterLightbox } from '../components/poster-lightbox.tsx'
 import { NotesField } from '../components/notes-field.tsx'
 import { MediaFacts } from '../components/media-facts.tsx'
 import { CastList } from '../components/cast-list.tsx'
@@ -32,7 +33,6 @@ import { backLinkFrom, withReturnTo } from '../back-link.ts'
 import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
 import { card, CARD_HEADING } from '../shared/card.ts'
-import { Poster } from '../shared/poster.tsx'
 import { PHONE } from '../shared/breakpoints.ts'
 
 export interface MediaDetailPageProps {
@@ -107,12 +107,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               [PHONE]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', marginBottom: 0 },
             })}
           >
-            <Poster
-              src={posterUrl}
-              size="detail"
-              alt={`${item.title} poster`}
-              emptyText="No poster available"
-            />
+            <PosterLightbox id={`poster-${item.id}`} src={posterUrl} title={item.title} />
             <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 })}>
               <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
                 <MediaTypeTag type={mediaType} />
