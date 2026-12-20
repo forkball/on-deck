@@ -4,7 +4,6 @@ import { css } from 'remix/component'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import type { LuckyPick } from '../data/recommendations/lucky.ts'
 import { mediaTypeUiFor } from '../mediaTypes.ts'
-import { routes } from '../routes.ts'
 import { withReturnTo } from '../ui/back-link.ts'
 import { Link } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
@@ -19,7 +18,7 @@ export const LUCKY_PICK_LABEL = "Today's lucky pick"
 // only user.
 export interface LuckyPickCardProps {
   pick: LuckyPick
-  // Where the "back" link on the run page should return to. Each place this
+  // Where the "back" link on the detail page should return to. Each place this
   // appears is a different answer.
   returnTo: string
   // The card names itself by default. The home page turns that off because it
@@ -33,9 +32,9 @@ export function LuckyPickCard(handle: Handle<LuckyPickCardProps>) {
     const { pick, returnTo, showLabel = true } = handle.props
     const { releaseYear, posterUrl } = parseMediaMetadata(pick.metadata)
     const ui = mediaTypeUiFor(pick.mediaType)
-    // The run page, not the bare media detail page: it carries the reason
-    // this was picked and a way back.
-    const pickHref = withReturnTo(routes.recommendations.show.href({ runId: String(pick.runId) }), returnTo)
+    // The detail page rather than the run page: the card already shows the
+    // reason, so the run page would only repeat it.
+    const pickHref = withReturnTo(ui.hrefs.show(pick.mediaItemId), returnTo)
 
     return (
       <div mix={css({ ...card(), display: 'flex', gap: '14px' })}>
