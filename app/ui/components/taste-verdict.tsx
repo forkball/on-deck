@@ -24,6 +24,9 @@ export interface TasteVerdictProps {
   // The member's tab order, which the taste choices follow.
   order: readonly ActiveMediaType[]
   error?: string
+  // The page is the redirect after an answer, so the phone's modal, where the
+  // question was asked, opens onto it.
+  justAsked?: boolean
 }
 
 // The stripe down the card's edge: green for a match, through amber, to grey
@@ -79,32 +82,50 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
             <SparkleIcon />
             Would you like it?
           </h2>
-          {verdict ? (
-            <>
-              <p mix={css({ margin: 0 })}>
-                <strong>{TASTE_VERDICT_LABELS[verdict.verdict]}</strong>
-              </p>
-              <p mix={css({ margin: `${space[2]} 0 0`, lineHeight: 1.55 })}>{verdict.reason}</p>
-              <p mix={css({ margin: `${space[2]} 0 0`, fontSize: '13px', color: 'var(--muted)' })}>
-                Based on your{' '}
-                {joinWithAnd(verdict.sourceTypes.map((type) => MEDIA_TYPE_UI[type].attributive))} taste ·
-                asked {formatDay(verdict.createdAt)}
-                {verdict.stale && ' · your log or this entry has changed since'}
-              </p>
-            </>
-          ) : (
-            pitch
-          )}
+          {verdict ? <VerdictAnswer verdict={verdict} /> : pitch}
           <div mix={css({ marginTop: space[3], [PHONE]: { display: 'none' } })}>
             <AskForm {...handle.props} />
           </div>
         </section>
-        {/* Opens by itself after a refused ask, so the reason isn't hidden
-            behind the button. */}
-        <Modal id={TASTE_VERDICT_MODAL_ID} phone="barOnly" title="Would you like it?" defaultOpen={!!error}>
-          {!verdict && <div mix={css({ marginBottom: space[3] })}>{pitch}</div>}
+        {/* Opens by itself after an ask, so the answer, or the reason there
+            is none, is where the member is looking rather than further down
+            the page. */}
+        <Modal
+          id={TASTE_VERDICT_MODAL_ID}
+          phone="barOnly"
+          title="Would you like it?"
+          defaultOpen={!!error || !!handle.props.justAsked}
+        >
+          <div
+            mix={css(
+              verdict
+                ? { ...card({ edge: EDGE[verdict.verdict] }), marginBottom: space[3] }
+                : { marginBottom: space[3] },
+            )}
+          >
+            {verdict ? <VerdictAnswer verdict={verdict} /> : pitch}
+          </div>
           <AskForm {...handle.props} />
         </Modal>
+      </>
+    )
+  }
+}
+
+function VerdictAnswer(handle: Handle<{ verdict: ShownTasteVerdict }>) {
+  return () => {
+    const { verdict } = handle.props
+    return (
+      <>
+        <p mix={css({ margin: 0 })}>
+          <strong>{TASTE_VERDICT_LABELS[verdict.verdict]}</strong>
+        </p>
+        <p mix={css({ margin: `${space[2]} 0 0`, lineHeight: 1.55 })}>{verdict.reason}</p>
+        <p mix={css({ margin: `${space[2]} 0 0`, fontSize: '13px', color: 'var(--muted)' })}>
+          Based on your {joinWithAnd(verdict.sourceTypes.map((type) => MEDIA_TYPE_UI[type].attributive))}{' '}
+          taste · asked {formatDay(verdict.createdAt)}
+          {verdict.stale && ' · your log or this entry has changed since'}
+        </p>
       </>
     )
   }
