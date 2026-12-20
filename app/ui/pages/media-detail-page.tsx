@@ -34,6 +34,7 @@ import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
 import { card, CARD_HEADING } from '../shared/card.ts'
 import { PHONE } from '../shared/breakpoints.ts'
+import { space } from '../shared/spacing.ts'
 
 export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
@@ -82,7 +83,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     const backLink = backLinkFrom(from)
     const logModalId = `edit-${mediaType}-${item.id}`
     const factsProps = { mediaType, title: item.title, metadata, catalogPage }
-    const panelCount = [hasMediaFacts(factsProps), cast.length > 0, watch].filter(Boolean).length
+    const hasPanels = hasMediaFacts(factsProps) || cast.length > 0 || watch != null
     const logLabel = interaction ? 'Edit log' : 'Log'
     const logIcon = interaction ? <PencilIcon /> : <PlusIcon />
 
@@ -97,11 +98,39 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           </p>
         )}
         {/* The same shape for every medium, in one DOM order that is also the
-              phone's: the poster beside the title and its overview, then
-              the taste verdict while nothing is logged, your log across the
-              width, then the panels — each a card with its heading — in two
-              columns, and the screenshots across the width again. */}
+            phone's: the title, year and credit, the poster beside the
+            overview, the taste verdict while nothing is logged, your log,
+            the work's details in one card, and the screenshots. */}
         <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
+          <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
+            <h1 mix={css({ margin: 0 })}>{item.title}</h1>
+            {/* Title, year, creator, then the description: the order a work
+                is asked about. What kind of thing it is rides with the
+                year, quieter. Above the poster, so the heading has the whole
+                width and the description starts level with the poster. */}
+            <p
+              mix={css({
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '4px 12px',
+                margin: 0,
+                fontSize: '18px',
+                color: 'var(--soft)',
+              })}
+            >
+              {years && <span>{years}</span>}
+              <MediaTypeTag type={mediaType} />
+            </p>
+            {creator && (
+              <p mix={css({ margin: 0, color: 'var(--soft)' })}>
+                {/* Every name when there are several: a film's `creator` already
+                    joins them, a book's is only the first. */}
+                {creators.length > 1 ? ui.creditLabelPlural : ui.creditLabel}:{' '}
+                <strong>{creators.length > 1 ? creators.join(', ') : creator}</strong>
+              </p>
+            )}
+          </div>
           <div
             mix={css({
               display: 'grid',
@@ -118,53 +147,23 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               src={posterUrl}
               title={item.title}
             />
-            <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 })}>
-              <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
-                <h1 mix={css({ margin: 0 })}>{item.title}</h1>
-                {/* Title, year, creator, then the description: the order a work
-                    is asked about. What kind of thing it is rides with the
-                    year, quieter. */}
-                <p
-                  mix={css({
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: '4px 12px',
-                    margin: 0,
-                    fontSize: '18px',
-                    color: 'var(--soft)',
-                  })}
-                >
-                  {years && <span>{years}</span>}
-                  <MediaTypeTag type={mediaType} />
-                </p>
-                {creator && (
-                  <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-                    {/* Every name when there are several: a film's `creator` already
-                        joins them, a book's is only the first. */}
-                    {creators.length > 1 ? ui.creditLabelPlural : ui.creditLabel}:{' '}
-                    <strong>{creators.length > 1 ? creators.join(', ') : creator}</strong>
-                  </p>
-                )}
-              </div>
-              {/* Straight under the credit: what the title is about is read
-                  first, ahead of every panel. Cut level with the poster, so the
-                  head stays as tall as the poster and the cards start under it. */}
-              <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 } })}>
-                {overview ? (
-                  <ExpandableText
-                    // Rows stored before the providers stripped jacket copy still
-                    // carry it; stripping is idempotent, so doing it again on
-                    // cleaned text changes nothing.
-                    text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
-                    id={`overview-${item.id}`}
-                    markdown
-                    fitBeside={`poster-box-${item.id}`}
-                  />
-                ) : (
-                  <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
-                )}
-              </div>
+            {/* Beside the poster: what the title is about is read first,
+                ahead of every panel. Cut level with the poster, so the cards
+                start under it. */}
+            <div mix={css({ lineHeight: 1.55, minWidth: 0, '& p': { margin: 0 } })}>
+              {overview ? (
+                <ExpandableText
+                  // Rows stored before the providers stripped jacket copy still
+                  // carry it; stripping is idempotent, so doing it again on
+                  // cleaned text changes nothing.
+                  text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
+                  id={`overview-${item.id}`}
+                  markdown
+                  fitBeside={`poster-box-${item.id}`}
+                />
+              ) : (
+                <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
+              )}
             </div>
           </div>
           {/* Only offered while nothing is logged, and then it is the question
@@ -309,19 +308,18 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
           {/* Spaced by its own gap, so none of the panels in it carry an outer
               margin: whichever comes first sits flush. */}
           <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}>
-            {/* Two balanced columns on a wide screen, filled top to bottom in
-                this order, so every medium's panels share the width however
-                many it has. One panel alone keeps the full width rather than
-                leaving half a row empty. Each panel's bottom margin is dropped
-                where its column ends, so the gap after the columns is the
-                stack's own. */}
-            {panelCount > 0 && (
+            {/* Everything about the work itself in one card, a section each,
+                ruled apart, rather than a card each: cards of unequal height
+                leave gaps however they are arranged. */}
+            {hasPanels && (
               <div
                 mix={css({
-                  columns: panelCount > 1 ? 2 : 'auto',
-                  columnGap: '16px',
-                  '& > *': { breakInside: 'avoid', marginBottom: '16px' },
-                  [PHONE]: { columns: 'auto' },
+                  ...card(),
+                  '& > * + *': {
+                    borderTop: '1px solid var(--rule)',
+                    marginTop: space[4],
+                    paddingTop: space[4],
+                  },
                 })}
               >
                 <MediaFacts {...factsProps} />

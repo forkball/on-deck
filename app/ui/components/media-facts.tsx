@@ -4,7 +4,7 @@ import { css } from 'remix/component'
 import type { CatalogPage } from '../../data/catalog/links.ts'
 import type { MediaMetadata } from '../../data/mediaMetadata.ts'
 import type { ActiveMediaType } from '../../mediaTypes.ts'
-import { card, CARD_HEADING } from '../shared/card.ts'
+import { CARD_HEADING } from '../shared/card.ts'
 import { capitalize } from '../shared/capitalize.ts'
 import { Link } from '../shared/form-controls.tsx'
 import { PlatformList } from './platform-list.tsx'
@@ -29,7 +29,7 @@ export function MediaFacts(handle: Handle<MediaFactsProps>) {
     if (!hasMediaFacts(handle.props)) return <></>
 
     return (
-      <section mix={css(card())}>
+      <section>
         <h2 mix={css(CARD_HEADING)}>Details</h2>
         {facts.length > 0 && (
           <dl

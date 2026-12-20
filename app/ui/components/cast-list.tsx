@@ -2,7 +2,8 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import type { CastMember } from '../../data/mediaMetadata.ts'
-import { card, CARD_HEADING } from '../shared/card.ts'
+import { CARD_HEADING } from '../shared/card.ts'
+import { PHONE } from '../shared/breakpoints.ts'
 
 export function CastList(handle: Handle<{ cast: CastMember[] }>) {
   return () => {
@@ -10,16 +11,18 @@ export function CastList(handle: Handle<{ cast: CastMember[] }>) {
     if (cast.length === 0) return <></>
 
     return (
-      <section mix={css(card())}>
+      <section>
         <h2 mix={css(CARD_HEADING)}>Cast</h2>
         {/* Two aligned columns rather than "Name as Character" run together: a
             bold name and its part at the same size read as one long line. The
-            part is the lesser half, so it is smaller and lighter. */}
+            part is the lesser half, so it is smaller and lighter. Two pairs
+            to a row across a wide card, so a long cast isn't a tall strip. */}
         <dl
           mix={css({
             display: 'grid',
-            gridTemplateColumns: 'minmax(0, max-content) 1fr',
+            gridTemplateColumns: 'repeat(2, minmax(0, max-content) 1fr)',
             gap: '4px 16px',
+            [PHONE]: { gridTemplateColumns: 'minmax(0, max-content) 1fr' },
             alignItems: 'baseline',
             margin: 0,
           })}
