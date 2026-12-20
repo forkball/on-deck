@@ -50,8 +50,8 @@ export interface MediaDetailPageProps {
   merged?: boolean
   // Movies and TV only, and only once availability has been fetched.
   watch?: Omit<WhereToWatchProps, 'title' | 'returnTo'> | null
-  // "Would you like it?". Left out for a title already finished, where the
-  // member knows the answer.
+  // "Would you like it?". Left out once the title is logged: the member has
+  // already decided about it.
   tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'order' | 'error'> | null
 }
 

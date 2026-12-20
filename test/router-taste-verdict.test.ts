@@ -159,10 +159,12 @@ describe('taste verdicts', { skip: skipWithoutDatabase }, () => {
     assert.match(page.body, /Ask again/)
   })
 
-  it("leaves the question off a title you've finished", async () => {
-    const movie = await insertMovie('Already Seen')
-    await post(`/movies/${movie.id}/log`, { status: 'consumed' }, cookie)
-    const page = await get(`/movies/${movie.id}`, cookie)
-    assert.doesNotMatch(page.body, /Would you like it\?/)
+  it("leaves the question off a title you've logged, finished or not", async () => {
+    for (const status of ['want_to_consume', 'consumed']) {
+      const movie = await insertMovie(`Logged ${status}`)
+      await post(`/movies/${movie.id}/log`, { status }, cookie)
+      const page = await get(`/movies/${movie.id}`, cookie)
+      assert.doesNotMatch(page.body, /Would you like it\?/)
+    }
   })
 })
