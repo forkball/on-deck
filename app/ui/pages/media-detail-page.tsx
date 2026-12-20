@@ -213,21 +213,17 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                       </span>
                     )}
                   </p>
-                  {/* A one-line preview: the whole note is a tap away in the
-                      log it opens, so it doesn't push the page down here. */}
+                  {/* A preview that opens in place, so a long note doesn't push
+                      the page down until it is asked for. */}
                   {interaction.notes && (
-                    <p
-                      title={interaction.notes}
-                      mix={css({
-                        margin: '8px 0 0',
-                        fontStyle: 'italic',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      })}
-                    >
-                      "{interaction.notes}"
-                    </p>
+                    <div mix={css({ margin: '8px 0 0', fontStyle: 'italic', lineHeight: 1.5 })}>
+                      <ExpandableText
+                        text={`"${interaction.notes}"`}
+                        id={`log-note-${item.id}`}
+                        maxLines={2}
+                        measured
+                      />
+                    </div>
                   )}
                 </>
               ) : (
