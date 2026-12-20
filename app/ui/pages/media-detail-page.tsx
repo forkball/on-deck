@@ -172,10 +172,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 justifyContent: 'space-between',
                 alignItems: 'flex-start',
                 gap: '12px 16px',
-                [PHONE]: { order: 4 },
+                // With nothing logged a phone has only the floating button to
+                // show, so the card steps aside and its sentence goes with it.
+                [PHONE]: interaction ? { order: 4 } : { display: 'contents' },
               })}
             >
-              <div>
+              <div mix={interaction ? undefined : css({ [PHONE]: { display: 'none' } })}>
                 {interaction ? (
                   <>
                     <p mix={css({ margin: 0 })}>
@@ -195,11 +197,11 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 )}
               </div>
 
-              {/* Deliberately not `fab`: the trigger belongs with the log
-                      it acts on, rather than floating over unrelated content in
-                      the viewport corner. The surrounding box is already
-                      space-between for exactly this. */}
+              {/* Beside the log it acts on, except on a phone, where the log
+                  is below the synopsis and the button floats so it is always
+                  in reach. */}
               <Modal
+                fab
                 id={`edit-${mediaType}-${item.id}`}
                 triggerLabel={interaction ? 'Edit log' : 'Log'}
                 triggerIcon={interaction ? <PencilIcon /> : <PlusIcon />}
