@@ -7,7 +7,7 @@ import { statusLabelsFor } from '../../interactionStatus.ts'
 import { routes } from '../../routes.ts'
 import { FrameForm } from '../../browser/frame-form.tsx'
 import { Page } from '../components/page.tsx'
-import { PencilIcon, PlusIcon } from '../components/log-icons.tsx'
+import { PencilIcon, PlusIcon } from '../components/trigger-icons.tsx'
 import { ExpandableText } from '../components/expandable-text.tsx'
 import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
@@ -28,6 +28,7 @@ import { MediaTypeTag } from '../components/media-type-tag.tsx'
 import { card, CARD_HEADING } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
 import { capitalize } from '../shared/capitalize.ts'
+import { PHONE } from '../shared/breakpoints.ts'
 
 export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
@@ -48,9 +49,6 @@ export interface MediaDetailPageProps {
   // member knows the answer.
   tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'order' | 'error'> | null
 }
-
-// Where the page drops to one column. Matches the activity feed's.
-const PHONE = '@media (max-width: 600px)'
 
 // Shared by every media type's detail route. Everything type-specific comes
 // from MEDIA_TYPE_UI.

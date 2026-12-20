@@ -249,8 +249,8 @@ label.choice-label:has(> input:disabled) {
 /* Modal's `fab`, floating in the corner on a phone. Larger, with its own
    paper and shadow, since it sits over the page. Its wrapper steps aside so
    it leaves no gap where it was placed, and the page keeps room at its end so
-   the last line can scroll out from under it. The width is the detail page's
-   PHONE. */
+   the last line can scroll out from under it. The width is PHONE in
+   app/ui/shared/breakpoints.ts. */
 @media (max-width: 600px) {
   label.modal-fab {
     position: fixed;
@@ -265,6 +265,14 @@ label.choice-label:has(> input:disabled) {
 
   main:has(label.modal-fab) {
     padding-bottom: 104px;
+  }
+
+  label.modal-fab.raised {
+    bottom: 96px;
+  }
+
+  main:has(label.modal-fab.raised) {
+    padding-bottom: 176px;
   }
 
   label.modal-fab > .uk-button {
@@ -282,6 +290,14 @@ label.choice-label:has(> input:disabled) {
     height: 56px;
     padding: 0;
     border-radius: 50%;
+  }
+}
+
+/* A `phoneOnly` Modal, above the phone width: the page shows its content
+   inline instead, so neither the trigger nor the box is there. */
+@media (min-width: 601px) {
+  [data-modal]:has(> label.phone-only) {
+    display: none;
   }
 }
 

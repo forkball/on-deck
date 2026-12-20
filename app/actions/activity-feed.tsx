@@ -9,6 +9,7 @@ import { RunListItem } from '../ui/components/run-list.tsx'
 import { WatchedListItem } from '../ui/components/watched-list-item.tsx'
 import { formatDayRange } from '../ui/components/dates.ts'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
+import { PHONE } from '../ui/shared/breakpoints.ts'
 
 // The id the list is reached by. The auto-loader appends to it from the browser
 // and the fragment route renders rows for it, so the two have to agree on a
@@ -105,7 +106,7 @@ const GROUP_STYLE = css({
   // crowding it, so it drops to its own line, left-aligned under the title.
   // The chevron stays on the title's line, at the right edge after the count:
   // `order` moves it ahead of the date, which then wraps under both.
-  '@media (max-width: 600px)': {
+  [PHONE]: {
     '& > details > summary': { alignItems: 'center' },
     '& .rule': { display: 'none' },
     // Grows to take the line's width, leaving the chevron at the end of it —

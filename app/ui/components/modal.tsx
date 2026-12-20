@@ -46,7 +46,11 @@ export function Modal(
     // and tooltip — as FloatingDropdown's `icon`.
     triggerIcon?: RemixNode
     title?: string
-    fab?: boolean
+    // `raised` floats above a `true` one, for a page with two.
+    fab?: boolean | 'raised'
+    // The fab is the only way in, and only on a phone: a wider screen gets
+    // neither trigger nor box, for content the page shows inline there.
+    phoneOnly?: boolean
     // Renders already open. The server needs this to put a rejected modal
     // form back in front of someone — without it a 400 comes back as a page
     // with the error hidden behind a trigger they'd have to find again.
@@ -68,6 +72,7 @@ export function Modal(
       triggerIcon,
       title,
       fab,
+      phoneOnly,
       defaultOpen,
       closeButton = true,
       small,
@@ -89,7 +94,13 @@ export function Modal(
             icon={!!triggerIcon}
             aria-label={triggerIcon ? triggerLabel : undefined}
             title={triggerIcon ? triggerLabel : undefined}
-            class={fab ? 'modal-fab' : undefined}
+            class={
+              fab
+                ? ['modal-fab', fab === 'raised' && 'raised', phoneOnly && 'phone-only']
+                    .filter(Boolean)
+                    .join(' ')
+                : undefined
+            }
           >
             {triggerIcon ?? triggerLabel}
           </ToggleLabel>
