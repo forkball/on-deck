@@ -9,7 +9,7 @@ import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { DrawLuckyForm } from '../../browser/draw-lucky-form.tsx'
 import type { FriendOption } from '../../browser/friend-picker.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
-import { Link } from '../../ui/shared/form-controls.tsx'
+import { LuckyPickCard } from '../lucky-pick-card.tsx'
 
 export interface LuckyPickPageProps {
   friends: FriendOption[]
@@ -58,13 +58,11 @@ export function LuckyPickPage(handle: Handle<LuckyPickPageProps>) {
         {error && <ErrorNotice error={error} link={errorLink} />}
 
         {lucky.pick ? (
-          <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-            You've already drawn today's pick —{' '}
-            <Link href={routes.recommendations.show.href({ runId: String(lucky.pick.runId) })}>
-              take a look
-            </Link>
-            .
-          </p>
+          <LuckyPickCard
+            pick={lucky.pick}
+            returnTo={routes.recommendations.luckyPage.href(null, { searchParams: { mediaType } })}
+            showLabel={false}
+          />
         ) : (
           <DrawLuckyForm
             friends={friends}
