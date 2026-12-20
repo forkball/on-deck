@@ -26,7 +26,7 @@ export interface FollowListPageProps {
 }
 
 // Shared by /profile/following, /profile/followers, /users/:id/following,
-// and /users/:id/followers — same row shape as the "Search people"
+// and /users/:id/followers — same row shape as the "Search users"
 // results (UserCard), just sourced from a follow list instead of a name search.
 export function FollowListPage(handle: Handle<FollowListPageProps>) {
   return () => {

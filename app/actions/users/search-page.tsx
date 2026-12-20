@@ -26,7 +26,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
 
     return (
       // Wide, like the media searches, so the shared tab bar sits the same.
-      <Page heading="Search people" width="wide" displayName={displayName}>
+      <Page heading="Search users" width="wide" displayName={displayName}>
         <MediaTabLinks
           current="people"
           order={mediaOrder}
@@ -38,7 +38,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
           searchHref={routes.users.search.href()}
           suggestHref={routes.users.suggest.href()}
           pickHrefTemplate={routes.users.show.href({ userId: SUGGESTION_KEY_PLACEHOLDER })}
-          label="Search people"
+          label="Search users"
           placeholder="Search for a person…"
         />
 

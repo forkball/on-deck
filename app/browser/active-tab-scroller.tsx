@@ -2,7 +2,7 @@ import { clientEntry, ref } from 'remix/component'
 
 // Brings the active tab into view in a tab bar that scrolls sideways
 // (TAB_BAR_SCROLL in ui/components/tabs.tsx). Without it a page opened on a
-// tab past the edge — People on a narrow phone, a profile linked to its last
+// tab past the edge — Users on a narrow phone, a profile linked to its last
 // tab — shows a bar with nothing marked as current.
 //
 // A leaf sentinel like FloatingDropdownCloser: the bar is server-rendered, so

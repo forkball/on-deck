@@ -10,7 +10,7 @@ import { UserTitle } from './user-title.tsx'
 import { card } from '../shared/card.ts'
 
 // Framed like a media search result (media-item-card.tsx) — the same padding,
-// the coloured left edge and the action pinned to the top — so People reads as
+// the coloured left edge and the action pinned to the top — so Users reads as
 // one more tab of the same search.
 const cardStyle = css({
   display: 'flex',
@@ -20,7 +20,7 @@ const cardStyle = css({
   ...card({ edge: 'var(--accent)' }),
 })
 
-// One person in a list of people: People search and the four follow lists.
+// One person in a list of people: Users search and the four follow lists.
 export function UserCard(
   handle: Handle<{
     user: User
