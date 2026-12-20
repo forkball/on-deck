@@ -102,12 +102,18 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             mix={css({
               display: 'grid',
               gridTemplateColumns: '180px minmax(0, 1fr)',
+              alignItems: 'start',
               gap: '24px',
               marginBottom: '8px',
               [PHONE]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: '16px', marginBottom: 0 },
             })}
           >
-            <PosterLightbox id={`poster-${item.id}`} src={posterUrl} title={item.title} />
+            <PosterLightbox
+              id={`poster-${item.id}`}
+              boxId={`poster-box-${item.id}`}
+              src={posterUrl}
+              title={item.title}
+            />
             <div mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 })}>
               <div mix={css({ display: 'flex', flexDirection: 'column', gap: '8px' })}>
                 <MediaTypeTag type={mediaType} />
@@ -125,7 +131,8 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 )}
               </div>
               {/* Straight under the credit: what the title is about is read
-                  first, ahead of every panel. */}
+                  first, ahead of every panel. Cut level with the poster, so the
+                  head stays as tall as the poster and the cards start under it. */}
               <div mix={css({ lineHeight: 1.55, '& p': { margin: 0 } })}>
                 {overview ? (
                   <ExpandableText
@@ -135,6 +142,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                     text={mediaType === 'book' ? stripPublisherPromo(overview) : overview}
                     id={`overview-${item.id}`}
                     markdown
+                    fitBeside={`poster-box-${item.id}`}
                   />
                 ) : (
                   <p mix={css({ color: 'var(--soft)' })}>No description available.</p>
@@ -176,8 +184,21 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                       </span>
                     )}
                   </p>
+                  {/* A one-line preview: the whole note is a tap away in the
+                      log it opens, so it doesn't push the page down here. */}
                   {interaction.notes && (
-                    <p mix={css({ margin: '8px 0 0', fontStyle: 'italic' })}>"{interaction.notes}"</p>
+                    <p
+                      title={interaction.notes}
+                      mix={css({
+                        margin: '8px 0 0',
+                        fontStyle: 'italic',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      })}
+                    >
+                      "{interaction.notes}"
+                    </p>
                   )}
                 </>
               ) : (

@@ -1,6 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
+import { TextFitter } from '../../browser/text-fitter.tsx'
 import { Markdown, markdownToPlainText } from './markdown.tsx'
 
 // Roughly one clamped line at the detail page's width. Only decides whether a
@@ -16,15 +17,18 @@ type CSSStyle = Parameters<typeof css>[0]
 // they collapse and a multi-paragraph synopsis renders as one block.
 const paragraphStyle = { whiteSpace: 'pre-line' } as const
 
+const HIDDEN_CHECKBOX = { position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }
+
+// Opened: the text whole, and "Read less" in place of "Read more".
+function openRules(style: Record<string, unknown>, id: string, open: Record<string, string>) {
+  style[`&:has(#${id}:checked) .clamped`] = open
+  style[`&:has(#${id}:checked) .more`] = { display: 'none' }
+  style[`&:has(#${id}:checked) .less`] = { display: 'block' }
+}
+
 function clampStyle(id: string, maxLines: number): CSSStyle {
   const style: Record<string, unknown> = {
-    '& input[type="checkbox"]': {
-      position: 'absolute',
-      width: 0,
-      height: 0,
-      opacity: 0,
-      pointerEvents: 'none',
-    },
+    '& input[type="checkbox"]': HIDDEN_CHECKBOX,
     '& .clamped': {
       ...paragraphStyle,
       display: '-webkit-box',
@@ -36,9 +40,26 @@ function clampStyle(id: string, maxLines: number): CSSStyle {
     '& .toggle': { display: 'block', marginTop: '6px' },
     '& .less': { display: 'none' },
   }
-  style[`&:has(#${id}:checked) .clamped`] = { display: 'block', overflow: 'visible' }
-  style[`&:has(#${id}:checked) .more`] = { display: 'none' }
-  style[`&:has(#${id}:checked) .less`] = { display: 'block' }
+  openRules(style, id, { display: 'block', overflow: 'visible' })
+  return style as CSSStyle
+}
+
+// Cut at a height TextFitter measures rather than at a line count, and only
+// once it has said the text runs past it: unmarked, the text shows whole. Faded
+// at the cut rather than ending on a clipped line.
+function fitStyle(id: string): CSSStyle {
+  const style: Record<string, unknown> = {
+    '& input[type="checkbox"]': HIDDEN_CHECKBOX,
+    '& .clamped': { ...paragraphStyle, margin: 0 },
+    '& .toggle': { display: 'none', marginTop: '6px' },
+    '&[data-overflowing] .clamped': {
+      maxHeight: 'var(--fit-max)',
+      overflow: 'hidden',
+      maskImage: 'linear-gradient(to bottom, #000 calc(100% - 1.5em), transparent)',
+    },
+    '&[data-overflowing] .more': { display: 'block' },
+  }
+  openRules(style, id, { maxHeight: 'none', maskImage: 'none' })
   return style as CSSStyle
 }
 
@@ -50,6 +71,10 @@ export interface ExpandableTextProps {
   // Render the text as Markdown — catalogue descriptions, which Open Library
   // writes in it. Off for text the app composed itself.
   markdown?: boolean
+  // Cut level with the bottom of the element with this id (a detail page's
+  // poster) instead of at `maxLines`, which is then the cut only when that
+  // element isn't beside the text. See TextFitter.
+  fitBeside?: string
 }
 
 // CSS-only, like the rest of the app: a hidden checkbox holds the state and two
@@ -57,12 +82,13 @@ export interface ExpandableTextProps {
 // and, despite the prefix, is supported everywhere current.
 export function ExpandableText(handle: Handle<ExpandableTextProps>) {
   return () => {
-    const { text, id, maxLines = 5, markdown = false } = handle.props
+    const { text, id, maxLines = 5, markdown = false, fitBeside } = handle.props
     // Measured without the markup, which takes no room once rendered.
     const length = markdown ? markdownToPlainText(text).length : text.length
 
-    // Short enough that a toggle would be noise — render it plainly.
-    if (length <= CHARS_PER_LINE * maxLines) {
+    // Short enough that a toggle would be noise — render it plainly. Not
+    // decided here when fitting: only layout knows whether it runs past.
+    if (!fitBeside && length <= CHARS_PER_LINE * maxLines) {
       return markdown ? <Markdown text={text} /> : <p mix={css(paragraphStyle)}>{text}</p>
     }
 
@@ -74,7 +100,7 @@ export function ExpandableText(handle: Handle<ExpandableTextProps>) {
     })
 
     return (
-      <div mix={css(clampStyle(id, maxLines))}>
+      <div mix={css(fitBeside ? fitStyle(id) : clampStyle(id, maxLines))}>
         <input type="checkbox" id={id} />
         {markdown ? <Markdown text={text} class="clamped" /> : <p class="clamped">{text}</p>}
         <span class="toggle more">
@@ -87,6 +113,7 @@ export function ExpandableText(handle: Handle<ExpandableTextProps>) {
             Read less
           </label>
         </span>
+        {fitBeside && <TextFitter besideId={fitBeside} fallbackLines={maxLines} />}
       </div>
     )
   }

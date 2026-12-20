@@ -7,16 +7,30 @@ import { Poster } from '../shared/poster.tsx'
 import { Modal } from './modal.tsx'
 
 // A detail page's poster, which opens a larger copy of itself when tapped. No
-// poster, nothing to open: the placeholder is drawn as it is.
-export function PosterLightbox(handle: Handle<{ id: string; src: string | null; title: string }>) {
+// poster, nothing to open: the placeholder is drawn as it is. Either way the
+// poster's own frame carries `boxId`, which the overview beside it measures against.
+export function PosterLightbox(
+  handle: Handle<{ id: string; boxId: string; src: string | null; title: string }>,
+) {
   return () => {
-    const { id, src, title } = handle.props
+    const { id, boxId, src, title } = handle.props
     const alt = `${title} poster`
-    if (!src) return <Poster src={null} size="detail" alt={alt} emptyText="No poster available" />
+    if (!src) {
+      return (
+        <div id={boxId} mix={css({ width: 'fit-content' })}>
+          <Poster src={null} size="detail" alt={alt} emptyText="No poster available" />
+        </div>
+      )
+    }
 
     return (
       <div>
-        <ToggleLabel for={id} title="View larger" mix={css({ display: 'block', cursor: 'zoom-in' })}>
+        <ToggleLabel
+          id={boxId}
+          for={id}
+          title="View larger"
+          mix={css({ display: 'block', cursor: 'zoom-in' })}
+        >
           <Poster src={src} size="detail" alt={alt} />
         </ToggleLabel>
         <Modal id={id} title={title} closeOnOutsideTap>
