@@ -9,6 +9,7 @@ export type ProfileMenuLink = {
 export type ProfileMenuProps = {
   displayName: string
   links: ProfileMenuLink[]
+  adminHref?: string
   logoutHref: string
 }
 
@@ -21,7 +22,7 @@ export type ProfileMenuProps = {
 // app/browser/**, and routes.ts lives outside it.
 export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, function ProfileMenu(handle) {
   return () => {
-    const { displayName, links, logoutHref } = handle.props
+    const { displayName, links, adminHref, logoutHref } = handle.props
 
     return (
       <details
@@ -69,10 +70,13 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
               // between them would be a strip a tap lands on nothing in.
               '@media (pointer: coarse)': { gap: 0 },
             },
-            // Log out is the one action in a list of places to go, so a line
-            // sets it apart: the menu's 4px gap above it, 4px below, the same
-            // --rule the tab underlines use.
-            '& .menu form': {
+            // Admin (maintenance, not a member's own place) and Log out (an
+            // action, not a place) each get a line setting them apart from the
+            // member's destinations: the menu's 4px gap above, 4px below, the
+            // same --rule the tab underlines use.
+            '& .menu .menu-section': {
+              display: 'flex',
+              flexDirection: 'column',
               margin: 0,
               marginTop: '4px',
               paddingTop: '4px',
@@ -88,6 +92,10 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
             const details = node
             const summary = details.querySelector('summary')
 
+            const sync = () => summary?.setAttribute('aria-expanded', String(details.open))
+            sync()
+            details.addEventListener('toggle', sync, { signal })
+
             document.addEventListener(
               'click',
               (event) => {
@@ -97,10 +105,30 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
               },
               { signal },
             )
+
+            details.addEventListener(
+              'keydown',
+              (event) => {
+                if (event.key !== 'Escape' || !details.open) return
+                details.open = false
+                summary?.focus()
+              },
+              { signal },
+            )
+
+            // Tabbing past the last item leaves the menu open over the page.
+            details.addEventListener(
+              'focusout',
+              (event) => {
+                const next = event.relatedTarget as Node | null
+                if (next && !details.contains(next)) details.open = false
+              },
+              { signal },
+            )
           }),
         ]}
       >
-        <summary aria-haspopup="true" class="tap-area">
+        <summary aria-expanded="false" class="tap-area">
           <span class="trigger-label">{displayName || 'My Profile'}</span>
           <span class="chevron" aria-hidden="true">
             ▾
@@ -112,7 +140,14 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
               {link.label}
             </Link>
           ))}
-          <form method="post" action={logoutHref}>
+          {adminHref ? (
+            <div class="menu-section">
+              <Link href={adminHref} variant="menu">
+                Admin
+              </Link>
+            </div>
+          ) : null}
+          <form method="post" action={logoutHref} class="menu-section">
             <Button type="submit" variant="menu-link">
               Log out
             </Button>
