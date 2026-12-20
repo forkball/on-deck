@@ -70,9 +70,9 @@ export function MediaItemCard(
       interaction != null &&
       !(interaction.status === 'consumed' && (interaction.rating != null || interaction.disliked))
 
-    // Your log: stars, the status pill, "Not for me". Rendered twice — on the
-    // byline for a narrow screen, and beside the title on a wide one — with
-    // .card-log in app.css showing one or the other.
+    // Your log: stars, the status pill, "Not for me". Beside the title on
+    // every width; on a phone a long title pushes it onto the next line, which
+    // still reads as part of the title rather than the author's name.
     const log =
       interaction != null ? (
         <>
@@ -102,8 +102,8 @@ export function MediaItemCard(
               {statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}
             </span>
           )}
-          {/* A chip, so beside the byline it reads as your verdict
-              rather than as more of the author's name. */}
+          {/* A chip, so beside the title it reads as your verdict
+              rather than as part of the title. */}
           {interaction.disliked && (
             <span mix={chipStyle}>
               <DislikedDisplay />
@@ -132,29 +132,15 @@ export function MediaItemCard(
           <div mix={css({ display: 'flex', gap: '12px' })}>
             <div mix={css({ flex: '1 1 0', minWidth: 0 })}>
               <Link href={detailHref}>{item.title}</Link>
-              {log && <span class="card-log card-log--wide">{log}</span>}
+              {log && <span class="card-log">{log}</span>}
               {/* The byline: author and year, one line under the title, so the
                   title line is the title and your log. Searching "Strata"
                   returns one from 1981 and one from 2011, and without these the
                   two were the same row to read. Films and TV only have an
                   author once a detail lookup has run, so a pick nobody has
-                  opened can go without. On a narrow screen your log follows
-                  here instead of beside the title, which rarely leaves room. */}
-              {(byline || log) && (
-                <div
-                  mix={css({
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '13px',
-                    color: 'var(--soft)',
-                    marginTop: '2px',
-                  })}
-                >
-                  {byline && <span>{byline}</span>}
-                  {log && <span class="card-log card-log--narrow">{log}</span>}
-                </div>
+                  opened can go without. */}
+              {byline && (
+                <div mix={css({ fontSize: '13px', color: 'var(--soft)', marginTop: '2px' })}>{byline}</div>
               )}
             </div>
             {/* Beside the title rather than in a column of its own, so the text

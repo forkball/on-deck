@@ -720,30 +720,14 @@ details[open] > summary .disclosure-chevron {
   color: var(--accent);
 }
 
-/* A card's log (media-item-card.tsx): on the byline when the screen is
-   narrow, beside the title when it is wide. Rendered in both places and
-   switched here, since which fits is a question of width. */
+/* A card's log (media-item-card.tsx), beside the title. */
 .card-log {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
-  color: var(--soft);
-}
-
-.card-log--wide {
-  display: none;
   margin-left: 10px;
   vertical-align: middle;
-}
-
-@media (min-width: 640px) {
-  .card-log--wide {
-    display: inline-flex;
-  }
-
-  .card-log--narrow {
-    display: none;
-  }
+  font-size: 13px;
+  color: var(--soft);
 }
