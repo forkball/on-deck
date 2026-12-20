@@ -75,6 +75,10 @@ export interface ExpandableTextProps {
   // poster) instead of at `maxLines`, which is then the cut only when that
   // element isn't beside the text. See TextFitter.
   fitBeside?: string
+  // Cut at `maxLines` as measured in the browser rather than guessed from the
+  // length, for text in a column narrow enough that the guess would clip it
+  // with no toggle. Implied by `fitBeside`.
+  measured?: boolean
 }
 
 // CSS-only, like the rest of the app: a hidden checkbox holds the state and two
@@ -83,12 +87,13 @@ export interface ExpandableTextProps {
 export function ExpandableText(handle: Handle<ExpandableTextProps>) {
   return () => {
     const { text, id, maxLines = 5, markdown = false, fitBeside } = handle.props
+    const measured = handle.props.measured || fitBeside != null
     // Measured without the markup, which takes no room once rendered.
     const length = markdown ? markdownToPlainText(text).length : text.length
 
     // Short enough that a toggle would be noise — render it plainly. Not
     // decided here when fitting: only layout knows whether it runs past.
-    if (!fitBeside && length <= CHARS_PER_LINE * maxLines) {
+    if (!measured && length <= CHARS_PER_LINE * maxLines) {
       return markdown ? <Markdown text={text} /> : <p mix={css(paragraphStyle)}>{text}</p>
     }
 
@@ -100,7 +105,7 @@ export function ExpandableText(handle: Handle<ExpandableTextProps>) {
     })
 
     return (
-      <div mix={css(fitBeside ? fitStyle(id) : clampStyle(id, maxLines))}>
+      <div mix={css(measured ? fitStyle(id) : clampStyle(id, maxLines))}>
         <input type="checkbox" id={id} />
         {markdown ? <Markdown text={text} class="clamped" /> : <p class="clamped">{text}</p>}
         <span class="toggle more">
@@ -113,7 +118,7 @@ export function ExpandableText(handle: Handle<ExpandableTextProps>) {
             Read less
           </label>
         </span>
-        {fitBeside && <TextFitter besideId={fitBeside} fallbackLines={maxLines} />}
+        {measured && <TextFitter besideId={fitBeside} fallbackLines={maxLines} />}
       </div>
     )
   }
