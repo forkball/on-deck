@@ -130,8 +130,13 @@ describe('taste verdicts', { skip: skipWithoutDatabase }, () => {
       cookie,
     )
     assert.equal(response.status, 303)
-    assert.equal(response.location, `/movies/${movie.id}`)
+    assert.equal(response.location, `/movies/${movie.id}?verdictAsked=1`)
     assert.equal(await usageCount(), 0)
+
+    // The phone's modal, where the question was asked, opens onto the answer.
+    const answered = await get(response.location, cookie)
+    assert.match(answered.body, /<input[^>]*id="taste-verdict"[^>]*checked/)
+    assert.doesNotMatch(page.body, /<input[^>]*id="taste-verdict"[^>]*checked/)
 
     // Adding a taste is a different question, so it isn't answered from the
     // row — here it is refused first, as there are no books to judge from.

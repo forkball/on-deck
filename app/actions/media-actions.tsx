@@ -246,6 +246,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
             verdict,
             order: parseMediaOrder(identity.media_order),
             error: context.url.searchParams.get('verdictError') || undefined,
+            justAsked: context.url.searchParams.has('verdictAsked'),
           }
 
       return context.render(
@@ -307,8 +308,8 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       return redirect(`${successPath}?${query.toString()}`, 303)
     },
 
-    // Answers by redirecting back to the detail page, which shows the stored
-    // verdict; a refusal comes back as ?verdictError=. Only an error this
+    // Answers by redirecting back to the detail page with ?verdictAsked=,
+    // which shows the stored verdict; a refusal comes back as ?verdictError=. Only an error this
     // action words itself is shown: anything thrown is logged and the page says
     // something generic.
     async verdict(context: MediaItemControllerContext) {
@@ -348,7 +349,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
         return refuse("Couldn't get an answer just now. Try again in a minute.")
       }
 
-      return redirect(returnTo, 303)
+      return redirect(withSearchParams(returnTo, { verdictAsked: '1' }), 303)
     },
 
     async log(context: MediaItemControllerContext) {

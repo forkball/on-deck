@@ -53,7 +53,7 @@ export interface MediaDetailPageProps {
   watch?: Omit<WhereToWatchProps, 'title' | 'returnTo'> | null
   // "Would you like it?". Left out once the title is logged: the member has
   // already decided about it.
-  tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'order' | 'error'> | null
+  tasteVerdict?: Pick<TasteVerdictProps, 'verdict' | 'order' | 'error' | 'justAsked'> | null
 }
 
 // Shared by every media type's detail route. Everything type-specific comes

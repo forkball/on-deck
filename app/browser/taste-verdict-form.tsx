@@ -39,9 +39,9 @@ export const TasteVerdictForm = clientEntry<TasteVerdictFormProps>(
             if (signal.aborted) return
             asking = false
             void handle.update()
-            // A modal holding the form, kept open through the wait, closes
-            // onto the answer unless the page came back wanting it open: a
-            // refused ask renders it open, with the reason inside.
+            // A modal holding the form, kept open through the wait, follows
+            // the page that came back: an ask renders it open, with the
+            // answer or the reason there is none inside.
             const toggle = form
               .closest('[data-modal]')
               ?.querySelector<HTMLInputElement>('input[data-modal-toggle]')
