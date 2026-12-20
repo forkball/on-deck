@@ -354,7 +354,14 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
     } = handle.props
 
     return (
-      <Page title="My profile" heading={displayName} displayName={displayName}>
+      <Page
+        title="My profile"
+        heading={displayName}
+        // The one thing to do to the profile itself, as Follow is on someone
+        // else's. Beside the name, which is taller than it, so it adds no height.
+        headingAction={<ButtonLink href={routes.profile.edit.index.href()}>Settings</ButtonLink>}
+        displayName={displayName}
+      >
         {/* One at a time: these arrive as query params on a redirect, and no
             action sets more than one of them. */}
         {rebuildError ? (
@@ -366,14 +373,10 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
         ) : titleSaved ? (
           <Toast message="Title saved." />
         ) : null}
-        {/* Settings is the one thing to do to the profile itself, as Follow is
-            on someone else's; on the title's line, out of the way at the end. */}
-        <div mix={css({ display: 'flex', alignItems: 'center', gap: '12px', margin: '-12px 0 16px' })}>
-          <UserTitle title={title} inline />
-          <ButtonLink href={routes.profile.edit.index.href()} mix={css({ marginLeft: 'auto' })}>
-            Settings
-          </ButtonLink>
-        </div>
+        <UserTitle title={title} />
+        {/* Rendered the way other people see it on users/show-page; editing it
+            lives under Settings. */}
+        {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
         <ProfileStats
           logged={logged}
           order={mediaOrder}
@@ -385,10 +388,6 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
         />
 
         <WaitingImports imports={waitingImports} />
-
-        {/* Rendered the way other people see it on users/show-page —
-              editing it lives under Settings. */}
-        {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
 
         <Frame
           name={PROFILE_TABS_FRAME}

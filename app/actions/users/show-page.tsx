@@ -101,12 +101,15 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
 
     return (
       // Laid out like your own profile (profile/page.tsx) — heading, title,
-      // its one action, counts, tabs, log, then the taste profile — so the two read as one page
-      // seen from either side.
+      // bio, counts, tabs, log, then the taste profile — so the two read as one
+      // page seen from either side. Follow sits under the title where Settings
+      // sits beside the name: it's the page's main act here.
       <Page title={label} heading={label} displayName={displayName}>
         {/* Worn in public: shown even on a private profile, like the name. */}
         <UserTitle title={composeTitle(user.title_adjective, user.title_noun)} />
         <FollowButton userId={user.id} following={viewerFollows} returnTo={returnTo} />
+        {/* Absent when locked: the controller only passes it once the log is visible. */}
+        {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
         <ProfileStats
           logged={
             media ? Object.fromEntries(ACTIVE_MEDIA_TYPES.map((type) => [type, media[type].total])) : null
@@ -123,8 +126,6 @@ export function UserProfilePage(handle: Handle<UserProfilePageProps>) {
           <p>This profile is private. Follow {label} to see their bio and log.</p>
         ) : (
           <>
-            {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
-
             <MediaTabs
               idPrefix="user-profile"
               active={activeTab}
