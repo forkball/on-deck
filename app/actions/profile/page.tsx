@@ -366,12 +366,14 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
         ) : titleSaved ? (
           <Toast message="Title saved." />
         ) : null}
-        <UserTitle title={title} />
-        {/* Where someone else's profile has its Follow button: the one thing
-            to do to the profile itself. */}
-        <p mix={css({ margin: '0 0 16px' })}>
-          <ButtonLink href={routes.profile.edit.index.href()}>Settings</ButtonLink>
-        </p>
+        {/* Settings is the one thing to do to the profile itself, as Follow is
+            on someone else's; on the title's line, out of the way at the end. */}
+        <div mix={css({ display: 'flex', alignItems: 'center', gap: '12px', margin: '-12px 0 16px' })}>
+          <UserTitle title={title} inline />
+          <ButtonLink href={routes.profile.edit.index.href()} mix={css({ marginLeft: 'auto' })}>
+            Settings
+          </ButtonLink>
+        </div>
         <ProfileStats
           logged={logged}
           order={mediaOrder}
