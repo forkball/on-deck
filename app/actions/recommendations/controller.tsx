@@ -11,7 +11,7 @@ import { listFollowedUsers, listFollowingIds } from '../../data/follows.ts'
 import { syncLetterboxdBeforeReading } from '../../data/imports/letterboxdSync.ts'
 import { loadLoggedTypesByUser } from '../../data/mediaItems.ts'
 import { getDailyRunAllowance, runCostFor, timeUntil } from '../../data/recommendations/dailyLimit.ts'
-import { enqueueJob, getJob, PHASE_LABELS, type GenerationJob } from '../../data/recommendations/jobs.ts'
+import { enqueueJob, getJob, phaseLabels, type GenerationJob } from '../../data/recommendations/jobs.ts'
 import { getLuckyState, LUCKY_RUN_NAME } from '../../data/recommendations/lucky.ts'
 import type { User } from '../../data/schema.ts'
 import { requireAuth } from '../../middleware/auth.ts'
@@ -547,6 +547,7 @@ export default createController(routes.recommendations, {
           jobId={context.params.jobId}
           phase={job.phase}
           phases={job.phases}
+          memberCount={job.memberCount}
           status={job.status}
           queuedAhead={job.queuedAhead ?? null}
           retrying={job.retrying}
@@ -573,7 +574,7 @@ export default createController(routes.recommendations, {
         queuedAhead: job.queuedAhead ?? null,
         retrying: job.retrying,
         phase: job.phase,
-        label: PHASE_LABELS[job.phase],
+        label: phaseLabels(job.memberCount)[job.phase],
         done: finished != null,
         href: finished,
         error: job.error ?? null,
