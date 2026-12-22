@@ -1,8 +1,8 @@
 // What stands out in a log: which tags, genres and people someone rates above or
 // below their own average. No database and no model, so it is tested directly.
 
-import type { UserLogEntry } from '../../app/data/mediaItems.ts'
-import { parseMediaMetadata } from '../../app/data/mediaMetadata.ts'
+import type { UserLogEntry } from '../mediaItems.ts'
+import { parseMediaMetadata } from '../mediaMetadata.ts'
 
 export interface Signal {
   kind: 'tag' | 'genre' | 'creator' | 'cast'

@@ -123,6 +123,8 @@ where things are and the rules that reach across modules.
   - `recommendations/`: the generation pipeline and the daily lucky pick
   - `tasteVerdicts/`: "Would I like this?" on a detail page, one title
     weighed against the member's taste profile
+  - `profileComparison/`: a temporary blind test of the taste-profile prompt,
+    judged at `/admin/compare`; its migration says when it goes
   - `profileTitles/`: the credits a member earns and wears as a title
   - `featureFlags/`: gating a feature by member
   - `passwordResets/`: "Forgot your password?"

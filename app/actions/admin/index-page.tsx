@@ -23,6 +23,11 @@ const SECTIONS = [
     label: 'Credits',
     note: 'How many members hold and wear each profile credit.',
   },
+  {
+    href: routes.admin.compare.index.href(),
+    label: 'Compare profiles',
+    note: 'Judge picks made from your own log with and without themes and people.',
+  },
 ]
 
 export function AdminIndexPage(handle: Handle<{ displayName: string }>) {

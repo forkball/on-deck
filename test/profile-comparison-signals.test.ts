@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import type { UserLogEntry } from '../app/data/mediaItems.ts'
-import { describeSignals, findSignals } from '../scripts/compare-profiles/signals.ts'
-import { TAGS } from '../scripts/compare-profiles/vocabulary.ts'
+import { describeSignals, findSignals } from '../app/data/profileComparison/signals.ts'
+import { TAGS } from '../app/data/profileComparison/vocabulary.ts'
 
 const entry = (id: number, rating: number | null, metadata: object = {}, interaction: object = {}) =>
   ({
