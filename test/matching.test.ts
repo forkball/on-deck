@@ -309,6 +309,41 @@ describe('chooseMatch', () => {
     assert.equal(chosen?.releaseYear, 1984)
   })
 
+  it('takes an English edition over a translation more people have', () => {
+    const chosen = chooseMatch(
+      pick('Black Hammer', 2017),
+      [
+        { ...hit('Black Hammer', 2018, 50), language: 'pt-BR', overview: 'um enredo', posterUrl: 'c.jpg' },
+        { ...hit('Black Hammer', 2017), language: 'en' },
+      ],
+      'book',
+    )
+
+    assert.equal(chosen?.language, 'en')
+  })
+
+  it('still takes a translation when it is all there is', () => {
+    const chosen = chooseMatch(
+      pick('Black Hammer', 2017),
+      [{ ...hit('Black Hammer', 2018), language: 'pt-BR' }],
+      'book',
+    )
+
+    assert.equal(chosen?.language, 'pt-BR')
+  })
+
+  it('reads a volume number however it is written, and never as another volume', () => {
+    const asked = pick('Black Hammer Vol. 1: Secret Origins', 2017)
+    const popular = { ...hit('Black Hammer Vol. 2: The Event', 2017, 90), overview: 'a plot' }
+
+    for (const title of ['Black Hammer Volume 1: Secret Origins', 'Black Hammer: Secret Origins']) {
+      assert.equal(chooseMatch(asked, [popular, hit(title, 2017)], 'book')?.title, title)
+    }
+    const second = pick('Saga, Vol. 2', 2013)
+    const saga = [{ ...hit('Saga: Volume 1', 2012, 90), overview: 'a plot' }, hit('Saga Volume 2', 2013)]
+    assert.equal(chooseMatch(second, saga, 'book')?.title, 'Saga Volume 2')
+  })
+
   it('answers null when no hit is the book at all', () => {
     assert.equal(
       chooseMatch(pick('Written in Red', 2013), [hit('Writing Red: An Anthology', 2013)], 'book'),
@@ -785,15 +820,21 @@ describe('searchQueryFor', () => {
     assert.deepEqual(searchQueryFor('book', pick('Iron Flame', 'Rebecca Yarros')), {
       title: 'Iron Flame',
       creator: 'Rebecca Yarros',
+      language: 'en',
     })
     assert.deepEqual(searchQueryFor('movie', pick('Dune', 'Denis Villeneuve')), {
       title: 'Dune',
       creator: 'Denis Villeneuve',
+      language: 'en',
     })
   })
 
   it('carries no creator when the model named nobody', () => {
-    assert.deepEqual(searchQueryFor('book', pick('Iron Flame')), { title: 'Iron Flame', creator: undefined })
+    assert.deepEqual(searchQueryFor('book', pick('Iron Flame')), {
+      title: 'Iron Flame',
+      creator: undefined,
+      language: 'en',
+    })
   })
 })
 

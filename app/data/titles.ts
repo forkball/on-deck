@@ -212,6 +212,12 @@ export function withoutFirstVolumeMarker(title: string): string {
   return normalizeTitle(normalizeTitle(title).replace(FIRST_VOLUME, ' '))
 }
 
+// A title with its volume written one way: "Vol. 2" as "volume 2", and a first
+// volume as no marker at all, since catalogs print that both ways.
+export function withPlainVolume(title: string): string {
+  return withoutFirstVolumeMarker(title).replace(/\bvol (?=\d)/g, 'volume ')
+}
+
 // Publisher filler that names no part of the work: "The Goldfinch: A Novel".
 const PUBLISHER_FILLER = /\ba novel\b/g
 
