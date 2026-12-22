@@ -24,6 +24,7 @@ import {
   type TasteProfileSettings,
 } from '../recommendations/tasteProfile.ts'
 import { sameWorkKey } from '../titles.ts'
+import type { PickDetails } from './details.ts'
 import { averageSharedTitles, type SharedTitles } from './overlap.ts'
 import { describeSignals, findSignals } from './signals.ts'
 import { TAGS } from './vocabulary.ts'
@@ -38,9 +39,18 @@ const MODEL_CALLS_AT_ONCE = 6
 const LOOKUPS_AT_ONCE = 4
 const OVERVIEW_LIMIT = 600
 
+export interface ComparisonPick {
+  title: string
+  year: number
+  reason: string
+  creator?: string
+  // Absent until looked up; null when the catalog doesn't have it.
+  details?: PickDetails | null
+}
+
 export interface ComparisonSide {
   summary: string
-  picks: { title: string; year: number; reason: string }[]
+  picks: ComparisonPick[]
 }
 
 export interface ComparisonRound {
@@ -229,7 +239,7 @@ export async function compareProfiles(input: ComparisonInput): Promise<Compariso
       picks: picks
         .filter((pick: Pick) => !logged.has(sameWorkKey(pick.title)))
         .slice(0, TARGET_COUNT)
-        .map(({ title, year, reason }) => ({ title, year, reason })),
+        .map(({ title, year, reason, creator }) => ({ title, year, reason, creator })),
     }
   }
 

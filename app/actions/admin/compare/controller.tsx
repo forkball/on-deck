@@ -12,7 +12,7 @@ import {
   BETTER_CHOICES,
   getComparison,
   listComparisons,
-  resultOf,
+  loadResult,
   startComparison,
 } from '../../../data/profileComparison/comparisons.ts'
 import { ROUNDS } from '../../../data/profileComparison/compare.ts'
@@ -69,13 +69,14 @@ export default createController(routes.admin.compare, {
       const id = parseIdParam(context.params.comparisonId)
       if (id === null) return notFound()
       const identity = context.get(Auth).identity
-      const comparison = await getComparison(context.get(Database), id, identity.id)
+      const db = context.get(Database)
+      const comparison = await getComparison(db, id, identity.id)
       if (!comparison) return notFound()
 
       return context.render(
         <ComparisonPage
           comparison={comparison}
-          result={resultOf(comparison)}
+          result={await loadResult(db, comparison)}
           answers={answersOf(comparison)}
           outcome={outcomeFrom(context.url)}
           displayName={displayLabel(identity)}

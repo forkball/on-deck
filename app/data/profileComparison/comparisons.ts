@@ -6,6 +6,7 @@ import { profileComparisons, type ProfileComparison, type User } from '../schema
 import { displayLabel } from '../users.ts'
 import { logger, withLogContext } from '../../log.ts'
 import { compareProfiles, type ComparisonResult } from './compare.ts'
+import { needsDetails, withDetails } from './details.ts'
 import { VOCABULARY_VERSION } from './vocabulary.ts'
 
 const log = logger('comparison')
@@ -44,8 +45,20 @@ export async function getComparison(db: Db, id: number, userId: number): Promise
   return db.findOne(profileComparisons, { where: { id, user_id: userId } })
 }
 
-export function resultOf(comparison: ProfileComparison): ComparisonResult | null {
-  return comparison.result ? (JSON.parse(comparison.result) as ComparisonResult) : null
+// Looks the picks up on first view when that hasn't happened, and keeps what it
+// finds. With the catalog down they are shown bare, and the next view tries again.
+export async function loadResult(db: Db, comparison: ProfileComparison): Promise<ComparisonResult | null> {
+  if (!comparison.result) return null
+  const result = JSON.parse(comparison.result) as ComparisonResult
+  if (!needsDetails(result)) return result
+  try {
+    const detailed = await withDetails(result, comparison.media_type)
+    await db.update(profileComparisons, comparison.id, { result: JSON.stringify(detailed) })
+    return detailed
+  } catch (error) {
+    log.warn('picks could not be looked up', error)
+    return result
+  }
 }
 
 export function answersOf(comparison: ProfileComparison): ComparisonAnswers | null {

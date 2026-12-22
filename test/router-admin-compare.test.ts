@@ -9,7 +9,14 @@ import { get, loginAs, post } from './support/router.ts'
 
 const side = (name: string) => ({
   summary: `${name} summary`,
-  picks: [{ title: `${name} film`, year: 1999, reason: `${name} reason` }],
+  picks: [
+    {
+      title: `${name} film`,
+      year: 1999,
+      reason: `${name} reason`,
+      details: { posterUrl: null, genres: ['drama'], overview: `About ${name}` },
+    },
+  ],
 })
 const RESULT: ComparisonResult = {
   entries: 2,
@@ -68,6 +75,7 @@ describe('comparing profiles', { skip: skipWithoutDatabase }, () => {
     const path = await insert('ready')
     const ballot = (await get(path, admin.cookie)).body
     assert.match(ballot, /Fresh film/)
+    assert.match(ballot, /About Fresh/)
     assert.doesNotMatch(ballot, /(Old|Fresh) (reason|summary)|grief|with themes/)
 
     const partial = await post(path, { 'better-0': 'A' }, admin.cookie)
