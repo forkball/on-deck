@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import type { UserLogEntry } from '../app/data/mediaItems.ts'
-import { describeSignals, findSignals } from '../app/data/profileComparison/signals.ts'
-import { TAGS } from '../app/data/profileComparison/vocabulary.ts'
+import { breakDownGenres, describeSignals, findSignals } from '../app/data/profileComparison/signals.ts'
+import { choiceTagsFor, vocabularyFor } from '../app/data/profileComparison/vocabulary.ts'
+import { MEDIA_TYPES } from '../app/data/schema.ts'
 
 const entry = (id: number, rating: number | null, metadata: object = {}, interaction: object = {}) =>
   ({
@@ -67,6 +68,7 @@ describe('describeSignals', () => {
   it('splits what they rate up from what they rate down', () => {
     const log = [1, 2, 3].flatMap((id) => [entry(id, 5, by('Up')), entry(id + 10, 1, by('Down'))])
     assert.deepEqual(describeSignals(findSignals(log, NO_TAGS)), {
+      within_genres: [],
       above_their_average: ['creator: Up (3 rated, average 5.0)'],
       below_their_average: ['creator: Down (3 rated, average 1.0)'],
     })
@@ -85,8 +87,57 @@ describe('describeSignals', () => {
   })
 })
 
-describe('the vocabulary', () => {
-  it('names each tag once', () => {
-    assert.equal(new Set(TAGS).size, TAGS.length)
+describe('breakDownGenres', () => {
+  const horror = { tags: ['horror', 'coop'] }
+  const options = { genres: new Set(['horror']), choiceTags: new Set(['practical-effects']) }
+
+  it('says what they choose and what they rate higher inside a genre', () => {
+    const log = Array.from({ length: 12 }, (_, i) => entry(i + 1, i < 4 ? 5 : 3, horror))
+    const tags = new Map(log.map((_, i) => [i + 1, i < 4 ? ['practical-effects'] : ['eerie']]))
+    const [found, ...rest] = breakDownGenres(log, tags, options)
+    assert.deepEqual(rest, [])
+    assert.equal(found.genre, 'horror')
+    assert.equal(found.finished, 12)
+    assert.deepEqual(found.chosen, [{ tag: 'practical-effects', finished: 4, rated: 4, average: 5 }])
+    assert.deepEqual(
+      found.ratedHigher.map(({ tag }) => tag),
+      ['practical-effects'],
+    )
+    assert.deepEqual(
+      found.ratedLower.map(({ tag }) => tag),
+      ['eerie'],
+    )
   })
+
+  it('counts what they choose even when nothing is rated', () => {
+    const log = Array.from({ length: 10 }, (_, i) => entry(i + 1, null, horror))
+    const tags = new Map(log.map((_, i) => [i + 1, ['practical-effects']]))
+    const [found] = breakDownGenres(log, tags, options)
+    assert.equal(found.average, null)
+    assert.equal(found.chosen[0].finished, 10)
+    assert.match(describeSignals([], [found])?.within_genres[0] ?? '', /most often practical-effects \(10\)/)
+  })
+
+  it('leaves out a genre with too few titles', () => {
+    assert.deepEqual(
+      breakDownGenres([entry(1, 5, horror)], new Map([[1, ['practical-effects']]]), options),
+      [],
+    )
+  })
+})
+
+describe('the vocabulary', () => {
+  for (const mediaType of MEDIA_TYPES) {
+    it(`names each ${mediaType} tag once`, () => {
+      const tags = Object.values(vocabularyFor(mediaType)).flat()
+      assert.deepEqual(
+        tags.filter((tag, i) => tags.indexOf(tag) !== i),
+        [],
+      )
+    })
+
+    it(`has subgenre and craft tags for ${mediaType}`, () => {
+      assert.ok(choiceTagsFor(mediaType).size > 40)
+    })
+  }
 })
