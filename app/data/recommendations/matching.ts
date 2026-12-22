@@ -3,11 +3,12 @@ import { getCatalogProvider, type CatalogSearchResult, type LengthBucket } from 
 import { inPickLanguage, PICK_LANGUAGE, type CatalogQuery } from '../catalog/query.ts'
 import { pool } from '../db.ts'
 import {
+  mainTitle,
   normalizeName,
   normalizeTitle,
+  withoutFirstVolumeMarker,
   withoutSeriesWords,
-  withoutSubtitle,
-  withPlainVolume,
+  withVolumeSpelledOut,
 } from '../titles.ts'
 import { parseMediaMetadata, type MediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType } from '../mediaItems.ts'
@@ -128,16 +129,16 @@ const TITLE_SIMILARITY_THRESHOLD = 0.5
 // three branches, and drifting copies of "is this the same book" is the last thing
 // this file needs.
 export function titlesMatchOutright(pickTitle: string, foundTitle: string): boolean {
-  const a = normalizeTitle(pickTitle)
-  const b = normalizeTitle(foundTitle)
+  const a = withVolumeSpelledOut(pickTitle)
+  const b = withVolumeSpelledOut(foundTitle)
   if (!a || !b) return false
+  if (a === b || a === withVolumeSpelledOut(mainTitle(foundTitle))) return true
+  if (withVolumeSpelledOut(mainTitle(pickTitle)) === b) return true
 
   // Whole titles only: with the subtitle off as well, "Saga Vol. 1" would be
   // "Saga: Volume 2".
-  const volume = withPlainVolume(pickTitle)
-  if (volume && volume === withPlainVolume(foundTitle)) return true
-
-  return a === b || a === withoutSubtitle(foundTitle) || withoutSubtitle(pickTitle) === b
+  const unnumbered = withoutFirstVolumeMarker(a)
+  return unnumbered !== '' && unnumbered === withoutFirstVolumeMarker(b)
 }
 
 export function titlesLikelyMatch(pickTitle: string, foundTitle: string): boolean {

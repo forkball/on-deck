@@ -336,7 +336,11 @@ describe('chooseMatch', () => {
     const asked = pick('Black Hammer Vol. 1: Secret Origins', 2017)
     const popular = { ...hit('Black Hammer Vol. 2: The Event', 2017, 90), overview: 'a plot' }
 
-    for (const title of ['Black Hammer Volume 1: Secret Origins', 'Black Hammer: Secret Origins']) {
+    for (const title of [
+      'Black Hammer Volume 1: Secret Origins',
+      'Black Hammer: Secret Origins',
+      'Black Hammer volume 1',
+    ]) {
       assert.equal(chooseMatch(asked, [popular, hit(title, 2017)], 'book')?.title, title)
     }
     const second = pick('Saga, Vol. 2', 2013)
