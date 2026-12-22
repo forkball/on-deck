@@ -1,14 +1,20 @@
 import { css, type Handle } from 'remix/component'
 
 import { PageRefresher } from '../../../browser/page-refresher.tsx'
-import type { ComparisonResult, ComparisonRound } from '../../../data/profileComparison/compare.ts'
+import type {
+  ComparisonPick,
+  ComparisonResult,
+  ComparisonRound,
+} from '../../../data/profileComparison/compare.ts'
 import type { ComparisonAnswers } from '../../../data/profileComparison/comparisons.ts'
 import type { ProfileComparison } from '../../../data/schema.ts'
 import { mediaTypeUiFor } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
+import { capitalize } from '../../../ui/shared/capitalize.ts'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 import { Button, CheckboxOption, ChoiceGroup, RadioOption } from '../../../ui/shared/form-controls.tsx'
+import { Poster } from '../../../ui/shared/poster.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle } from '../admin-styles.ts'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
@@ -28,14 +34,38 @@ function picksOf(round: ComparisonRound, list: List) {
   return (round.newIs === list ? round.withSignals : round.today).picks
 }
 
+const pickRowStyle = css({
+  display: 'grid',
+  gridTemplateColumns: '60px minmax(0, 1fr)',
+  gap: space[3],
+  alignItems: 'start',
+  marginBottom: space[3],
+})
+
+// Larger than a hint's usual size: here it is what the choice is made on.
+const descriptionStyle = css({ fontSize: '14px', lineHeight: 1.45 })
+
+function PickDescription(handle: Handle<{ pick: ComparisonPick }>) {
+  return () => {
+    const { details } = handle.props.pick
+    if (!details?.overview) return <>No description found.</>
+    return (
+      <div mix={descriptionStyle}>
+        {details.genres.length > 0 && <div>{details.genres.map(capitalize).join(', ')}</div>}
+        {details.overview}
+      </div>
+    )
+  }
+}
+
 function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult }>) {
   return () => {
     const { comparisonId, result } = handle.props
     return (
       <form method="post" action={routes.admin.compare.answer.href({ comparisonId: String(comparisonId) })}>
         <p mix={adminLeadStyle}>
-          Tick what you’d want to try, then say which list is better. Your answers are final: the next page
-          says which list was which.
+          Read each description, tick what you’d want to try, then say which list is better. Your answers are
+          final: the next page says which list was which.
         </p>
         {result.rounds.map((round, index) => (
           <section key={index} mix={adminSectionStyle}>
@@ -45,9 +75,20 @@ function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult 
                 <div key={list} mix={cardStyle}>
                   <ChoiceGroup legend={`List ${list}`} legendSize="subsection">
                     {picksOf(round, list).map((pick, position) => (
-                      <CheckboxOption key={position} name="wanted" value={`${index}:${list}:${position}`}>
-                        {pick.title} ({pick.year})
-                      </CheckboxOption>
+                      <div key={position} mix={pickRowStyle}>
+                        <Poster
+                          src={pick.details?.posterUrl ?? null}
+                          size="card"
+                          alt={`${pick.title} poster`}
+                        />
+                        <CheckboxOption
+                          name="wanted"
+                          value={`${index}:${list}:${position}`}
+                          hint={<PickDescription pick={pick} />}
+                        >
+                          <strong>{pick.title}</strong> ({pick.year})
+                        </CheckboxOption>
+                      </div>
                     ))}
                   </ChoiceGroup>
                 </div>
