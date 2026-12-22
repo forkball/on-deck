@@ -14,6 +14,7 @@ import { Page } from '../../../ui/components/page.tsx'
 import { capitalize } from '../../../ui/shared/capitalize.ts'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 import { Button, CheckboxOption, ChoiceGroup, RadioOption } from '../../../ui/shared/form-controls.tsx'
+import { Collapsible } from '../../../ui/shared/collapsible.tsx'
 import { Poster } from '../../../ui/shared/poster.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle } from '../admin-styles.ts'
@@ -166,20 +167,39 @@ function Reveal(handle: Handle<{ result: ComparisonResult; answers: ComparisonAn
           </p>
           <div mix={listsStyle}>
             {[
+              { heading: 'Within each genre', lines: result.signals.within_genres ?? [] },
               { heading: 'Above your average', lines: result.signals.above_their_average },
               { heading: 'Below your average', lines: result.signals.below_their_average },
-            ].map(({ heading, lines }) => (
-              <div key={heading} mix={cardStyle}>
-                <h3>{heading}</h3>
-                <ul>
-                  {lines.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            ]
+              .filter(({ lines }) => lines.length > 0)
+              .map(({ heading, lines }) => (
+                <div key={heading} mix={cardStyle}>
+                  <h3>{heading}</h3>
+                  <ul>
+                    {lines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
           </div>
         </section>
+
+        {result.tags && (
+          <Collapsible summary="Tags on each title" heading boxed>
+            <p mix={adminLeadStyle}>
+              Claude chose these, partly from what it knows of each title, so some may be wrong.
+            </p>
+            <ul>
+              {result.tags.map(({ title, tags }, index) => (
+                <li key={index}>
+                  {title}
+                  <span mix={adminRowNoteStyle}>{tags.length > 0 ? tags.join(', ') : 'No tags'}</span>
+                </li>
+              ))}
+            </ul>
+          </Collapsible>
+        )}
 
         {result.rounds.map((round, index) => (
           <section key={index} mix={adminSectionStyle}>

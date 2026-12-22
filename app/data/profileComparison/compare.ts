@@ -26,8 +26,8 @@ import {
 import { sameWorkKey } from '../titles.ts'
 import type { PickDetails } from './details.ts'
 import { averageSharedTitles, type SharedTitles } from './overlap.ts'
-import { describeSignals, findSignals } from './signals.ts'
-import { TAGS } from './vocabulary.ts'
+import { breakDownGenres, describeSignals, findSignals } from './signals.ts'
+import { choiceTagsFor, vocabularyFor } from './vocabulary.ts'
 
 const log = logger('comparison')
 
@@ -63,7 +63,14 @@ export interface ComparisonRound {
 export interface ComparisonResult {
   entries: number
   tagged: number
-  signals: { above_their_average: string[]; below_their_average: string[] }
+  signals: {
+    // Absent on a comparison made before genres were broken down.
+    within_genres?: string[]
+    above_their_average: string[]
+    below_their_average: string[]
+  }
+  // Shown so a wrong tag can be spotted. Absent on an older comparison.
+  tags?: { title: string; tags: string[] }[]
   sharedTitles: SharedTitles
   rounds: ComparisonRound[]
 }
@@ -129,11 +136,24 @@ const TAGS_SCHEMA = {
         properties: {
           id: { type: 'integer' as const },
           known: { type: 'boolean' as const },
-          tags: { type: 'array' as const, items: { type: 'string' as const, enum: TAGS } },
+          tags: { type: 'array' as const, items: { type: 'string' as const } },
         },
       },
     },
   },
+}
+
+// Google Books answers a search with the top-level category only ("Fiction"), so
+// most books arrive with no genre to look inside.
+function needsGenres(mediaType: MediaType): boolean {
+  return mediaType === 'book'
+}
+
+function allowedTags(mediaType: MediaType): Record<string, readonly string[]> {
+  return {
+    ...(needsGenres(mediaType) ? { genre: getCatalogProvider(mediaType).genres } : {}),
+    ...vocabularyFor(mediaType),
+  }
 }
 
 // The titles alone, never what the member said about them: a tag describes the
@@ -160,16 +180,26 @@ async function tagBatch(batch: NonNullable<UserLogEntry['item']>[], mediaType: M
         {
           role: 'user',
           content:
-            `Tag each of these ${mediaTypeUiFor(mediaType).plural} with the themes, moods and styles that ` +
-            `are central to it: usually 4 to 8, and never one that is only incidental. Return every id once. ` +
-            `If you don't recognise a title and its description is missing or too thin to judge from, set ` +
-            `"known" to false and return no tags; don't guess from the title.\n\n${JSON.stringify(titles, null, 2)}`,
+            `Tag each of these ${mediaTypeUiFor(mediaType).plural} using only the tags listed below, spelled ` +
+            `exactly as they are. Usually 6 to 12 each, across the groups: themes, mood and style only where ` +
+            `central to it, every subgenre that fits, and craft for how it is made. Descriptions rarely mention ` +
+            `craft, so use what you know of the ${mediaTypeUiFor(mediaType).singular} itself, and leave a craft ` +
+            `tag off when you aren't sure.` +
+            (needsGenres(mediaType) ? ` Always include at least one genre.` : '') +
+            ` Return every id once. If you don't recognise a title and its description is missing or too thin ` +
+            `to judge from, set "known" to false and return no tags; don't guess from the title.\n\n` +
+            `Tags:\n${JSON.stringify(allowedTags(mediaType))}\n\n${JSON.stringify(titles, null, 2)}`,
         },
       ],
     },
   )
   const ids = new Set(batch.map((item) => item.id))
-  return results.filter((result) => ids.has(result.id))
+  const allowed = new Set(Object.values(allowedTags(mediaType)).flat())
+  const unlisted = results.flatMap((result) => result.tags.filter((tag) => !allowed.has(tag)))
+  if (unlisted.length > 0) log.warn(`dropped tags that aren't on the list: ${unlisted.join(', ')}`)
+  return results
+    .filter((result) => ids.has(result.id))
+    .map((result) => ({ ...result, tags: result.tags.filter((tag) => allowed.has(tag)) }))
 }
 
 async function tagTitles(entries: UserLogEntry[], input: ComparisonInput): Promise<void> {
@@ -213,7 +243,13 @@ export async function compareProfiles(input: ComparisonInput): Promise<Compariso
   await onProgress('Tagging titles')
   await tagTitles(entries, input)
 
-  const signals = describeSignals(findSignals(entries, tags))
+  const signals = describeSignals(
+    findSignals(entries, tags),
+    breakDownGenres(entries, tags, {
+      genres: new Set(getCatalogProvider(mediaType).genres),
+      choiceTags: choiceTagsFor(mediaType),
+    }),
+  )
   if (!signals) {
     throw new GenerationError(
       'Nothing stands out in this log, so both lists would come from the same prompt.',
@@ -223,8 +259,9 @@ export async function compareProfiles(input: ComparisonInput): Promise<Compariso
   await onProgress('Writing profiles and choosing picks')
   const today = buildProfilePrompt(profilePromptRows(entries, settings), mediaType, settings)
   const withSignals =
-    `${today}\n\nCounted across the entries above, this is what they rate above and below their own average. ` +
-    `Use it for patterns the titles alone don't show. People are clues to a sensibility, not the taste itself, ` +
+    `${today}\n\nCounted across the entries above, this is what they choose and rate highly within each genre, ` +
+    `and what they rate above and below their own average overall. Use it for patterns the titles alone don't ` +
+    `show, and be specific in the summary about which kinds of each genre they go for. People are clues to a sensibility, not the taste itself, ` +
     `and cast is the weakest clue here:\n${JSON.stringify(signals, null, 2)}`
 
   const { titles: excluded } = buildExclusions([input.log])
@@ -249,7 +286,9 @@ export async function compareProfiles(input: ComparisonInput): Promise<Compariso
         runSide(today, {}),
         runSide(withSignals, {
           stands_out: signals,
-          stands_out_note: 'Clues to a sensibility. Do not fill the list with these people’s other work.',
+          stands_out_note:
+            'Within a genre, match the kinds they choose and rate highly, not just the genre. ' +
+            'People are clues to a sensibility: do not fill the list with these people’s other work.',
         }),
       ])
       return { today: before, withSignals: after, newIs: randomInt(2) === 0 ? 'A' : 'B' }
@@ -262,6 +301,9 @@ export async function compareProfiles(input: ComparisonInput): Promise<Compariso
     entries: entries.length,
     tagged: entries.filter(({ item }) => item && (tags.get(item.id)?.length ?? 0) > 0).length,
     signals,
+    tags: entries
+      .flatMap(({ item }) => (item ? [{ title: item.title, tags: tags.get(item.id) ?? [] }] : []))
+      .toSorted((a, b) => a.title.localeCompare(b.title)),
     sharedTitles: averageSharedTitles(titlesOf('today'), titlesOf('withSignals')),
     rounds,
   }
