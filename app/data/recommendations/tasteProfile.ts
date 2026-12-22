@@ -143,6 +143,20 @@ export function buildProfilePrompt(
   )
 }
 
+export function requestProfile(prompt: string): Promise<UpsertTasteProfileInput> {
+  return requestStructured<UpsertTasteProfileInput>('profile.model', {
+    model: 'claude-sonnet-5-5',
+    // Shared with the reasoning, which is what fills a budget here: the output
+    // is small and fixed, but the thinking grows with the log it reads.
+    max_tokens: 8000,
+    output_config: {
+      effort: 'medium',
+      format: { type: 'json_schema', schema: PROFILE_SCHEMA },
+    },
+    messages: [{ role: 'user', content: prompt }],
+  })
+}
+
 // Returns the whole log, not the slice, so callers excluding already-seen titles
 // don't re-fetch.
 //
@@ -168,17 +182,7 @@ export async function regenerateTasteProfile(
     return { ...empty, log }
   }
 
-  const parsed = await requestStructured<UpsertTasteProfileInput>('profile.model', {
-    model: 'claude-sonnet-5-5',
-    // Shared with the reasoning, which is what fills a budget here: the output
-    // is small and fixed, but the thinking grows with the log it reads.
-    max_tokens: 8000,
-    output_config: {
-      effort: 'medium',
-      format: { type: 'json_schema', schema: PROFILE_SCHEMA },
-    },
-    messages: [{ role: 'user', content: buildProfilePrompt(loggedItems, mediaType, settings) }],
-  })
+  const parsed = await requestProfile(buildProfilePrompt(loggedItems, mediaType, settings))
 
   await upsertTasteProfile(db, userId, mediaType, { ...parsed, logSignature: logSignature(log, settings) })
   return { ...parsed, log }
