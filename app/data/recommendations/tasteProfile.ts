@@ -162,7 +162,7 @@ export function buildProfilePrompt(
   )
 }
 
-export function requestProfile(prompt: string): Promise<UpsertTasteProfileInput> {
+function requestProfile(prompt: string): Promise<UpsertTasteProfileInput> {
   return requestStructured<UpsertTasteProfileInput>('profile.model', {
     model: 'claude-sonnet-5-5',
     // Shared with the reasoning, which is what fills a budget here: the output
