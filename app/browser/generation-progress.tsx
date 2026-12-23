@@ -1,6 +1,8 @@
 import type { Handle } from 'remix/component'
 import { clientEntry, css, ref } from 'remix/component'
 import { Link } from '../ui/shared/form-controls.tsx'
+import { ProgressBar } from '../ui/shared/progress-bar.tsx'
+import { Spinner } from '../ui/shared/spinner.tsx'
 
 // Polls for the stage a run is actually in. Every label comes from the server
 // having entered that stage, so progress can't run backwards or be invented.
@@ -12,6 +14,36 @@ const POLL_MS = 1200
 // connection — so giving up on the first one would freeze the page on its last
 // stage while the run finishes fine behind it.
 const MAX_CONSECUTIVE_FAILURES = 8
+
+const TICK_MS = 1000
+
+// Long enough to read a line before the next one takes its place.
+const DETAIL_MS = 5000
+
+function clock(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+// Every mark is this wide, so the labels line up beside the spinner.
+const markStyle = css({ display: 'inline-flex', justifyContent: 'center', flex: 'none', width: '14px' })
+
+const summaryStyle = css({
+  margin: '8px 0 20px',
+  fontSize: '13px',
+  color: 'var(--muted)',
+  fontVariantNumeric: 'tabular-nums',
+})
+
+const detailStyle = css({
+  '@keyframes detail-in': { from: { opacity: 0, transform: 'translateY(3px)' }, to: { opacity: 1 } },
+  display: 'block',
+  fontSize: '13px',
+  fontWeight: 'normal',
+  color: 'var(--soft)',
+  animation: 'detail-in 0.4s ease-out',
+  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+})
 
 const listStyle = css({
   listStyle: 'none',
@@ -72,6 +104,10 @@ export type GenerationProgressProps = {
   initialRetrying: boolean
   phases: string[]
   labels: Record<string, string>
+  // Lines about each stage, shown in turn under it while it runs.
+  details: Record<string, string[]>
+  // How long ago the run was asked for, by the server's clock.
+  initialElapsedMs: number
   // Why the run stopped, when it had already stopped before the page loaded. Set,
   // the page paints the failure over the steps and never starts polling.
   initialError?: string | null
@@ -84,6 +120,9 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
     let queueState = handle.props.initialStatus
     let ahead: number | null = handle.props.initialQueuedAhead
     let retrying = handle.props.initialRetrying
+    let elapsedMs = handle.props.initialElapsedMs
+    // When the stage on screen began, by the same count.
+    let phaseFromMs = elapsedMs
     // Why this page stopped following the run, or null while it still is. Only a
     // run that `failed` gets its step crossed out: a run that went missing, or that
     // the page lost contact with, may well still be going, so its steps stay as last
@@ -98,6 +137,18 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
     // was announcing is read out of this closure by the next render.
     function render(): void {
       void handle.update().catch(() => {})
+    }
+
+    // Counted from the browser's clock but never compared with the server's: the two
+    // can disagree, and a page left in the background ticks late.
+    function startClock(signal: AbortSignal) {
+      const offset = elapsedMs - performance.now()
+      const timer = setInterval(() => {
+        if (stopped) return clearInterval(timer)
+        elapsedMs = performance.now() + offset
+        render()
+      }, TICK_MS)
+      signal.addEventListener('abort', () => clearInterval(timer))
     }
 
     async function poll(signal: AbortSignal) {
@@ -160,6 +211,7 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
             status.queuedAhead !== ahead ||
             nowRetrying !== retrying
           ) {
+            if (status.phase !== phase || status.status !== queueState) phaseFromMs = elapsedMs
             retrying = nowRetrying
             queueState = status.status
             phase = status.phase
@@ -219,6 +271,11 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
         if (queueState === 'queued' && !stopped?.failed && !retrying) {
           return (
             <p mix={css({ color: 'var(--soft)' })}>
+              {!stopped && (
+                <>
+                  <Spinner />{' '}
+                </>
+              )}
               Waiting to start
               {ahead != null && ahead > 0 ? ` — ${ahead} ${ahead === 1 ? 'run' : 'runs'} ahead of yours` : ''}
               …
@@ -227,33 +284,53 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
         }
 
         const current = phases.indexOf(phase)
+        const working = !stopped && !retrying
+        const lines = handle.props.details[phase] ?? []
+        const turn = Math.floor((elapsedMs - phaseFromMs) / DETAIL_MS) % Math.max(1, lines.length)
 
         return (
-          <ul mix={listStyle}>
-            {phases.map((step, index) => {
-              const done = index < current
-              const active = index === current
-              const stoppedHere = active && stopped?.failed === true
+          <>
+            <ProgressBar percent={Math.round(((current + 1) / phases.length) * 100)} moving={working} />
+            <p mix={summaryStyle}>
+              Step {current + 1} of {phases.length}
+              {working && <span aria-hidden="true"> · {clock(elapsedMs)} so far</span>}
+            </p>
+            <ul mix={listStyle}>
+              {phases.map((step, index) => {
+                const done = index < current
+                const active = index === current
+                const stoppedHere = active && stopped?.failed === true
 
-              return (
-                <li
-                  key={step}
-                  mix={
-                    stoppedHere
-                      ? failedStepStyle
-                      : done
-                        ? doneStepStyle
-                        : active
-                          ? activeStepStyle
-                          : stepStyle
-                  }
-                >
-                  <span aria-hidden="true">{stoppedHere ? '✗' : done ? '✓' : active ? '◐' : '○'}</span>
-                  <span>{labels[step]}</span>
-                </li>
-              )
-            })}
-          </ul>
+                return (
+                  <li
+                    key={step}
+                    aria-current={active ? 'step' : undefined}
+                    mix={
+                      stoppedHere
+                        ? failedStepStyle
+                        : done
+                          ? doneStepStyle
+                          : active
+                            ? activeStepStyle
+                            : stepStyle
+                    }
+                  >
+                    <span aria-hidden="true" mix={markStyle}>
+                      {stoppedHere ? '✗' : done ? '✓' : active ? working ? <Spinner /> : '◐' : '○'}
+                    </span>
+                    <span>
+                      {labels[step]}
+                      {active && working && lines.length > 0 && (
+                        <span key={turn} aria-hidden="true" mix={detailStyle}>
+                          {lines[turn]}
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
         )
       }
 
@@ -271,7 +348,9 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
             css({ display: 'contents' }),
             // A run that had already failed when the page loaded has nothing to poll for.
             ref((_node, signal) => {
-              if (!stopped) void poll(signal)
+              if (stopped) return
+              startClock(signal)
+              void poll(signal)
             }),
           ]}
         >

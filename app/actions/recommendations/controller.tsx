@@ -551,6 +551,7 @@ export default createController(routes.recommendations, {
           status={job.status}
           queuedAhead={job.queuedAhead ?? null}
           retrying={job.retrying}
+          elapsedMs={Date.now() - job.startedAt}
           error={job.error}
           statusHref={routes.recommendations.status.href({ jobId: context.params.jobId })}
           // Back to where the run was asked for: a lucky draw that came back with
