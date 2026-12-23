@@ -27,7 +27,6 @@ import {
   searchForPicks,
   pickSeriesKey,
   seriesKeysFor,
-  verifyPicksAgainstOverviews,
   withOverviews,
   type Candidate,
 } from './matching.ts'
@@ -47,6 +46,7 @@ import { ensureTasteProfile, profileSettingsFor } from './tasteProfile.ts'
 import { markPhase, track } from './timings.ts'
 import { picksToKeepUnconfirmed } from './unconfirmed.ts'
 import { selectUnmatchedPicks, type UnmatchedCandidate } from './unmatched.ts'
+import { isCertainMatch, verifyPicksAgainstOverviews } from './verification.ts'
 import { logger } from '../../log.ts'
 
 const log = logger('generation')
@@ -324,7 +324,12 @@ export async function generateRecommendations(
 
     seenExternalIds.add(match.externalId)
     for (const key of series) seenSeries.add(key)
-    shortlist.push({ pick, match })
+    shortlist.push({
+      pick,
+      match,
+      // A match from our own rows came without the namesakes a search would show.
+      certain: !fromCatalog.has(i) && isCertainMatch(pick, match, matches, mediaType),
+    })
   }
 
   let candidates: Candidate[] = shortlist
