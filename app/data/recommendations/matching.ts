@@ -1,8 +1,15 @@
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { getCatalogProvider, type CatalogSearchResult, type LengthBucket } from '../catalog/provider.ts'
-import type { CatalogQuery } from '../catalog/query.ts'
+import { inPickLanguage, PICK_LANGUAGE, type CatalogQuery } from '../catalog/query.ts'
 import { pool } from '../db.ts'
-import { normalizeName, normalizeTitle, withoutSeriesWords, withoutSubtitle } from '../titles.ts'
+import {
+  mainTitle,
+  normalizeName,
+  normalizeTitle,
+  withoutFirstVolumeMarker,
+  withoutSeriesWords,
+  withVolumeSpelledOut,
+} from '../titles.ts'
 import { parseMediaMetadata, type MediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType } from '../mediaItems.ts'
 import { requestStructured } from './claude.ts'
@@ -122,11 +129,16 @@ const TITLE_SIMILARITY_THRESHOLD = 0.5
 // three branches, and drifting copies of "is this the same book" is the last thing
 // this file needs.
 export function titlesMatchOutright(pickTitle: string, foundTitle: string): boolean {
-  const a = normalizeTitle(pickTitle)
-  const b = normalizeTitle(foundTitle)
+  const a = withVolumeSpelledOut(pickTitle)
+  const b = withVolumeSpelledOut(foundTitle)
   if (!a || !b) return false
+  if (a === b || a === withVolumeSpelledOut(mainTitle(foundTitle))) return true
+  if (withVolumeSpelledOut(mainTitle(pickTitle)) === b) return true
 
-  return a === b || a === withoutSubtitle(foundTitle) || withoutSubtitle(pickTitle) === b
+  // Whole titles only: with the subtitle off as well, "Saga Vol. 1" would be
+  // "Saga: Volume 2".
+  const unnumbered = withoutFirstVolumeMarker(a)
+  return unnumbered !== '' && unnumbered === withoutFirstVolumeMarker(b)
 }
 
 export function titlesLikelyMatch(pickTitle: string, foundTitle: string): boolean {
@@ -236,6 +248,9 @@ export function chooseMatch(
   // cover because that is the one the pipeline itself needs.
   const described = (match: CatalogSearchResult) => (match.overview ? 0 : 1)
   const illustrated = (match: CatalogSearchResult) => (match.posterUrl ? 0 : 1)
+  // A translation can clear the title check ("Black Hammer: Origens secretas"), and
+  // brings a cover and description the reader can't use.
+  const foreign = (match: CatalogSearchResult) => (inPickLanguage(match.language) ? 0 : 1)
   const preferred = (match: CatalogSearchResult) => (prefer?.(match) ? 0 : 1)
 
   // The medium decides one thing: what leads. Where the catalog's year is the work's
@@ -252,6 +267,7 @@ export function chooseMatch(
   return [...editions].sort(
     (a, b) =>
       leads(a) - leads(b) ||
+      foreign(a) - foreign(b) ||
       described(a) - described(b) ||
       illustrated(a) - illustrated(b) ||
       b.popularity - a.popularity ||
@@ -406,7 +422,7 @@ export type CatalogSearch = (mediaType: MediaType, query: CatalogQuery) => Promi
 // which of them a provider can use is the provider's own answer, given in the
 // registry — TMDB and IGDB search titles only, so they drop the creator there.
 export function searchQueryFor(_mediaType: MediaType, pick: Pick): CatalogQuery {
-  return { title: pick.title, creator: pick.creator }
+  return { title: pick.title, creator: pick.creator, language: PICK_LANGUAGE }
 }
 
 // One search per pick the local catalog didn't already answer for, bounded —
@@ -748,6 +764,8 @@ export async function resolveFromCatalog(
       const metadata = parseMediaMetadata(row.metadata)
       // No overview, no verification — so no shortcut.
       if (!metadata.overview) continue
+      // Search stores every hit, translations included.
+      if (!inPickLanguage(metadata.language)) continue
       if (!sameWork(mediaType, pick, metadata)) continue
 
       resolved.set(index, {
@@ -760,6 +778,7 @@ export async function resolveFromCatalog(
         overview: metadata.overview,
         runtimeMinutes: metadata.runtimeMinutes,
         pageCount: metadata.pageCount,
+        language: metadata.language,
         playtimeHours: metadata.playtimeHours,
         seasonCount: metadata.seasonCount,
         creator: metadata.creator,

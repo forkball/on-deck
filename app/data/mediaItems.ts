@@ -33,6 +33,7 @@ function buildMetadata(
     overview: result.overview ?? prev?.overview ?? null,
     runtimeMinutes: result.runtimeMinutes ?? prev?.runtimeMinutes ?? null,
     pageCount: result.pageCount ?? prev?.pageCount ?? null,
+    language: result.language ?? prev?.language ?? null,
     playtimeHours: result.playtimeHours ?? prev?.playtimeHours ?? null,
     seasonCount: result.seasonCount ?? prev?.seasonCount ?? null,
     episodeCount: result.episodeCount ?? prev?.episodeCount ?? null,
