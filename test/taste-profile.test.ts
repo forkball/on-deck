@@ -4,6 +4,7 @@ import { after, before, describe, it } from 'node:test'
 import { pool, db } from '../app/data/db.ts'
 import { IncompleteAnswerError } from '../app/data/recommendations/claude.ts'
 import { GenerationError } from '../app/data/recommendations/errors.ts'
+import { fingerprintLog, hasMovedOn } from '../app/data/recommendations/logChanges.ts'
 import {
   buildProfilePrompt,
   canStandIn,
@@ -106,6 +107,19 @@ describe('buildProfilePrompt', () => {
     assert.ok(prompt.includes('Dune'))
     assert.ok(!prompt.includes('WITHHELD-TITLE'))
     assert.ok(!prompt.includes('WITHHELD-NOTE'))
+  })
+
+  it('gives each entry a line, leaving out what is empty', () => {
+    const rows = [
+      entry({ title: 'Dune' }),
+      entry({ title: 'Solaris', rating: 4, disliked: false, notes: 'Slow.' }),
+    ]
+    const prompt = buildProfilePrompt(profilePromptRows(rows, ALL), 'movie', ALL)
+    assert.ok(
+      prompt.includes(
+        '\n{"title":"Dune","status":"consumed"}\n{"title":"Solaris","status":"consumed","rating":4,"notes":"Slow."}\n',
+      ),
+    )
   })
 
   it('says more exists further back, without sending it', () => {
@@ -211,6 +225,40 @@ describe('ensureTasteProfile', { skip: skipWithoutDatabase }, () => {
       Promise.resolve({ ...WRITTEN, summary: 'New.' }),
     )
     assert.equal(next.summary, 'New.')
+  })
+})
+
+describe('hasMovedOn', () => {
+  const log = Array.from({ length: 400 }, (_, i) =>
+    entry({ id: i + 1, rating: 3, notes: i === 0 ? 'Mine' : null }),
+  )
+  const before = fingerprintLog(log, ALL)
+  const rerated = (count: number) =>
+    log.map((row, i) => (i > 0 && i <= count ? entry({ id: i + 1, rating: 5 }) : row))
+
+  it('waits for enough changes to matter', () => {
+    assert.equal(hasMovedOn(before, log, ALL), false)
+    assert.equal(hasMovedOn(before, rerated(9), ALL), false)
+    assert.equal(hasMovedOn(before, rerated(10), ALL), true)
+    assert.equal(hasMovedOn(before, [entry({ id: 999 }), ...log], ALL), false)
+  })
+
+  it('needs only one change in a small log', () => {
+    const small = log.slice(0, 20)
+    assert.equal(hasMovedOn(fingerprintLog(small, ALL), [entry({ id: 999 }), ...small], ALL), true)
+  })
+
+  it('does not wait when something is taken back', () => {
+    assert.equal(hasMovedOn(before, log.slice(1), ALL), true)
+    const withNote = (notes: string | null) => [entry({ id: 1, rating: 3, notes }), ...log.slice(1)]
+    assert.equal(hasMovedOn(before, withNote(null), ALL), true)
+    assert.equal(hasMovedOn(before, withNote('Edited'), ALL), true)
+  })
+
+  it('does not take an entry pushed past the limit for a removed one', () => {
+    const settings = { logLimit: 100, useNotes: true }
+    const written = fingerprintLog(log, settings)
+    assert.equal(hasMovedOn(written, [entry({ id: 999 }), ...log], settings), false)
   })
 })
 

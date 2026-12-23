@@ -35,6 +35,27 @@ export const phaseLabels = (memberCount: number): Record<GenerationPhase, string
   saving: 'Saving your picks…',
 })
 
+// What goes on inside each stage, for a page waiting on it to show in turn. Each
+// has to be true of every run that reaches the stage, whatever its settings.
+export const PHASE_DETAILS: Record<GenerationPhase, string[]> = {
+  profiles: [
+    'Going through ratings, and what got turned down',
+    'Checking whether a taste profile needs rewriting',
+    'Noting what not to suggest',
+  ],
+  picks: [
+    'Thinking of titles that fit',
+    'Steering clear of what’s been turned down',
+    'Writing a reason for each one',
+    'Coming up with a few spares, in case some don’t hold up',
+  ],
+  matching: ['Finding each title in the catalog', 'Leaving out repeats'],
+  genres: ['Keeping to the genre you asked for'],
+  lengths: ['Keeping to the length you asked for'],
+  verifying: ['Making sure each one is the title we meant, not a namesake'],
+  saving: ['Keeping the best of them'],
+}
+
 export const PHASE_ORDER: GenerationPhase[] = [
   'profiles',
   'picks',

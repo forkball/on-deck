@@ -1,6 +1,6 @@
 import type { Handle } from 'remix/component'
 
-import { phaseLabels, type GenerationPhase } from '../../data/recommendations/jobs.ts'
+import { PHASE_DETAILS, phaseLabels, type GenerationPhase } from '../../data/recommendations/jobs.ts'
 import { GenerationProgress } from '../../browser/generation-progress.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { routes } from '../../routes.ts'
@@ -13,6 +13,7 @@ export interface GeneratingPageProps {
   status: string
   queuedAhead: number | null
   retrying: boolean
+  elapsedMs: number
   error?: string
   statusHref: string
   formHref: string
@@ -32,6 +33,7 @@ export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
       status,
       queuedAhead,
       retrying,
+      elapsedMs,
       error,
       statusHref,
       formHref,
@@ -66,6 +68,8 @@ export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
           initialError={error ?? null}
           phases={phases}
           labels={labels}
+          details={PHASE_DETAILS}
+          initialElapsedMs={elapsedMs}
           key={jobId}
         />
       </Page>

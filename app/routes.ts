@@ -146,6 +146,8 @@ export const routes = route({
     index: get('/'),
     // How many members hold and wear each credit.
     credits: get('credits'),
+    // How recommendation runs are going: times, failures, calls to the model.
+    metrics: get('metrics'),
     // Feature flags: every flag defined in app/data/featureFlags/catalog.ts,
     // how far each is rolled out, and who is switched on or off by hand.
     flags: route('flags', {

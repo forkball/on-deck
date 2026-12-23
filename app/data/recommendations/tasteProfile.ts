@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { requestStructured, wasTooMuchToAnswer } from './claude.ts'
 import { GenerationError } from './errors.ts'
+import { fingerprintLog, hasMovedOn, type LogFingerprints } from './logChanges.ts'
 import type { Db } from '../db.ts'
 import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
 import { userTasteProfiles, type UserTasteProfile } from '../schema.ts'
@@ -46,6 +47,7 @@ export interface UpsertTasteProfileInput extends TasteProfileData {
   logSignature?: string
   // The settings it was written under — see settingsKey.
   settings?: string
+  entries?: LogFingerprints
 }
 
 export async function upsertTasteProfile(
@@ -61,6 +63,7 @@ export async function upsertTasteProfile(
       disliked_tags: data.disliked_tags,
       logSignature: data.logSignature ?? '',
       settings: data.settings,
+      entries: data.entries,
     }),
     summary: data.summary,
     updated_at: Date.now(),
@@ -110,6 +113,14 @@ export function profilePromptRows(log: LogEntry[], settings: TasteProfileSetting
   }))
 }
 
+// Most of a long log is unrated and has no note, so the empty fields would be
+// much of what the model reads.
+function promptLine(row: ReturnType<typeof profilePromptRows>[number]): string {
+  return JSON.stringify(row, (_, value: unknown) =>
+    value == null || value === false || value === '' ? undefined : value,
+  )
+}
+
 // The settings are applied in code and never described to the model: what
 // someone excluded is absent from the request, not something the model is asked
 // to ignore. Exported so a test can confirm the withheld text appears nowhere.
@@ -134,14 +145,15 @@ export function buildProfilePrompt(
         `to where their taste is now.`
 
   return (
-    `Here is a person's ${noun} log (${fields}). ${ordering}\n` +
-    `${JSON.stringify(loggedItems, null, 2)}\n\n` +
+    `Here is a person's ${noun} log (${fields}), one entry per line. A field is left out where there is ` +
+    `nothing to put in it. ${ordering}\n` +
+    `${loggedItems.map(promptLine).join('\n')}\n\n` +
     `Write a short (2-4 sentence) natural-language summary of their taste, grounded only ` +
     `in what's above — no invented facts. Also derive liked_tags and disliked_tags: short, ` +
     `lowercase genre/mood/style tags (e.g. "slow-burn", "dystopian", "feel-good") inferred ` +
     `from what they rated highly vs. poorly. A "not_interested" status is one they turned ` +
     `down without trying — a dislike signal in its own right, carrying no rating. ` +
-    `A null rating on any other status means they simply never rated it: infer nothing ` +
+    `No rating on any other status means they simply never rated it: infer nothing ` +
     `about whether they liked it, and never treat it as a low score. Ratings run 0.5 to 5, ` +
     `so the bottom of the scale is 0.5, not 0. "disliked": true is the third answer to that ` +
     `same question: they finished it, didn't like it, and declined to put a number on ` +
@@ -213,6 +225,7 @@ export async function regenerateTasteProfile(
     ...written,
     logSignature: logSignature(entries, settings),
     settings: settingsKey(settings),
+    entries: fingerprintLog(entries, settings),
   }
 
   await upsertTasteProfile(db, userId, mediaType, profile)
@@ -221,8 +234,9 @@ export async function regenerateTasteProfile(
 
 interface StoredProfile extends TasteProfileData {
   logSignature?: string
-  // Absent on a profile written before this was kept.
+  // Absent on a profile written before these were kept.
   settings?: string
+  entries?: LogFingerprints
 }
 
 export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
@@ -233,6 +247,7 @@ export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
       disliked_tags: parsed.disliked_tags ?? [],
       logSignature: parsed.logSignature,
       settings: parsed.settings,
+      entries: parsed.entries,
     }
   } catch {
     return { liked_tags: [], disliked_tags: [] }
@@ -279,7 +294,10 @@ function isProfileStale(
   settings: TasteProfileSettings,
 ): boolean {
   if (!profile) return true
-  return parseStoredProfile(profile).logSignature !== logSignature(log, settings)
+  const stored = parseStoredProfile(profile)
+  if (stored.logSignature === logSignature(log, settings)) return false
+  if (!stored.entries || stored.settings !== settingsKey(settings)) return true
+  return hasMovedOn(stored.entries, log, settings)
 }
 
 export interface EnsuredTasteProfile extends RegeneratedTasteProfile {
@@ -305,8 +323,8 @@ export async function ensureTasteProfile(
     getTasteProfile(db, userId, mediaType),
     listUserMediaLog(db, userId, { type: mediaType }),
   ])
-  // Keeps its own signature, so one standing in still reads as out of date and
-  // the next run tries again.
+  // Keeps its own signature and fingerprints, so changes add up until it is
+  // rewritten, and one standing in is tried again on the next run.
   const stored = () => ({
     summary: profile!.summary,
     ...parseStoredProfile(profile!),

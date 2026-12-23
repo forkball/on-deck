@@ -3,7 +3,6 @@ import { describe, it } from 'node:test'
 
 import { queryWords } from '../app/data/catalog/query.ts'
 import {
-  applyVerdicts,
   searchQueryFor,
   chooseMatch,
   pickSeriesKey,
@@ -21,6 +20,7 @@ import {
   type CatalogSearch,
 } from '../app/data/recommendations/matching.ts'
 import type { Pick } from '../app/data/recommendations/picks.ts'
+import { applyVerdicts } from '../app/data/recommendations/verification.ts'
 
 describe('titlesLikelyMatch', () => {
   it('accepts the same title', () => {

@@ -206,6 +206,20 @@ export const recommendationRuns = table({
   },
 })
 
+// How runs went, with no user and no titles — see the 20261223120000 migration.
+export const runMetrics = table({
+  name: 'run_metrics',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    created_at: c.integer().notNull(),
+    media_type: c.enum(MEDIA_TYPES).notNull(),
+    member_count: c.integer().notNull(),
+    outcome: c.enum(['run', 'unconfirmed', 'retried', 'failed']).notNull(),
+    timings: c.text().notNull(),
+    tally: c.text(),
+  },
+})
+
 export const recommendationRunUsage = table({
   name: 'recommendation_run_usage',
   columns: {

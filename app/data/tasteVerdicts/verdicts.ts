@@ -123,9 +123,12 @@ export async function askTasteVerdict(
   const facts = verdictItemFacts(item, mediaType)
   const signature = itemSignature(facts)
 
+  // The log too: a profile outlives small changes to it, and the examples in the
+  // prompt don't.
   if (
     stored &&
     parseTasteVerdict(stored.verdict) &&
+    !(await logChangedSince(user.id, chosen, Number(stored.created_at))) &&
     stored.profile_signature === profileSignature &&
     stored.item_signature === signature
   ) {
