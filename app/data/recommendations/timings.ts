@@ -126,7 +126,7 @@ export async function track<T>(name: string, operation: () => Promise<T>): Promi
 
 // Milliseconds below a second — the database steps live down there, and rounding
 // them to "0.0s" hides what they were added to show.
-function duration(ms: number): string {
+export function duration(ms: number): string {
   return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`
 }
 

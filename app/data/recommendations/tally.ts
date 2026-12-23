@@ -22,6 +22,8 @@ export interface PickTally {
   // run doesn't read as bleeding picks.
   surplus: number
   dropped: PickDrops
+  // Matches that weren't certain, so were checked — see verification.ts.
+  doubtful?: number
   // Of the unfound and title-mismatched drops, how many the run shows anyway as
   // the model's own answer — see unmatched.ts. Already counted in `dropped`, so
   // it plays no part in the accounting below.
@@ -78,6 +80,7 @@ export function summarizePickTally(tally: PickTally): string {
     if (count > 0) parts.push(`${label} ${count}`)
   }
 
+  if (tally.doubtful != null) parts.push(`doubtful ${tally.doubtful}`)
   if (tally.shownUnmatched) parts.push(`shown-unmatched ${tally.shownUnmatched}`)
 
   const unaccounted = unaccountedFor(tally)

@@ -106,6 +106,9 @@ export interface GenerateOptions {
   // The job this run is being made for, recorded on its transcript so a run can be
   // traced back from the queue.
   jobId?: string
+  // Told what became of the picks, including by a run that then fails for having
+  // none left.
+  onTally?: (tally: PickTally) => void
 }
 
 // A run, or the model's own answer kept when nothing could confirm it. Callers
@@ -394,6 +397,7 @@ export async function generateRecommendations(
       kept: results.length,
       surplus: verified.length - results.length,
       dropped: drops,
+      doubtful: candidates.filter(({ certain }) => !certain).length,
     }
   }
 
@@ -410,6 +414,7 @@ export async function generateRecommendations(
   if (tally) {
     tally.shownUnmatched = unmatched.length
     logPickTally(tally)
+    options.onTally?.(tally)
   }
 
   // A run with nothing in it is not a run. Saving one spends the day's allowance,

@@ -24,6 +24,11 @@ const SECTIONS = [
     note: 'How many members hold and wear each profile credit.',
   },
   {
+    href: routes.admin.metrics.href(),
+    label: 'Run metrics',
+    note: 'How long recommendation runs take, and which calls to Claude they needed.',
+  },
+  {
     href: routes.admin.compare.index.href(),
     label: 'Compare profiles',
     note: 'Judge picks made from your own log with and without themes and people.',
