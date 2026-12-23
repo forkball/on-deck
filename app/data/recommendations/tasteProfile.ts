@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
 
-import { requestStructured } from './claude.ts'
+import { requestStructured, wasTooMuchToAnswer } from './claude.ts'
+import { GenerationError } from './errors.ts'
 import type { Db } from '../db.ts'
 import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
 import { userTasteProfiles, type UserTasteProfile } from '../schema.ts'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
+import { logger } from '../../log.ts'
+
+const log = logger('taste-profile')
 
 export interface TasteProfileData {
   liked_tags: string[]
@@ -40,6 +44,8 @@ export interface UpsertTasteProfileInput extends TasteProfileData {
   summary: string
   // Fingerprint of the log this was written from, inside the existing JSON blob.
   logSignature?: string
+  // The settings it was written under — see settingsKey.
+  settings?: string
 }
 
 export async function upsertTasteProfile(
@@ -54,6 +60,7 @@ export async function upsertTasteProfile(
       liked_tags: data.liked_tags,
       disliked_tags: data.disliked_tags,
       logSignature: data.logSignature ?? '',
+      settings: data.settings,
     }),
     summary: data.summary,
     updated_at: Date.now(),
@@ -157,39 +164,65 @@ export function requestProfile(prompt: string): Promise<UpsertTasteProfileInput>
   })
 }
 
+// Few enough that the thinking fits its budget, and still most of what recent
+// taste looks like.
+const RETRY_ENTRIES = 300
+
+type RequestProfile = typeof requestProfile
+
+// A log too big to get a whole answer about is asked about once more, newest
+// entries only. The second prompt is told it is seeing part of the log.
+export async function writeProfile(
+  entries: LogEntry[],
+  mediaType: MediaType,
+  settings: TasteProfileSettings,
+  request: RequestProfile = requestProfile,
+): Promise<UpsertTasteProfileInput> {
+  const rows = profilePromptRows(entries, settings)
+  try {
+    return await request(buildProfilePrompt(rows, mediaType, settings))
+  } catch (error) {
+    if (!wasTooMuchToAnswer(error)) throw error
+    log.warn(`${mediaType} profile from ${rows.length} entries came back incomplete, asking again`, error)
+    const smaller = rows.length > RETRY_ENTRIES ? { ...settings, logLimit: RETRY_ENTRIES } : settings
+    return request(buildProfilePrompt(profilePromptRows(entries, smaller), mediaType, smaller))
+  }
+}
+
 // Returns the whole log, not the slice, so callers excluding already-seen titles
 // don't re-fetch.
 //
-// `log` is optional only so the rebuild button can call this without one.
-// ensureTasteProfile has already read it and passes it through — reading it
+// `entries` is optional only so the rebuild button can call this without one.
+// ensureTasteProfile has already read them and passes them through — reading them
 // again here is a second full log load per member per media type.
 export async function regenerateTasteProfile(
   db: Db,
   userId: number,
   mediaType: MediaType,
   settings: TasteProfileSettings,
-  log?: LogEntry[],
+  entries?: LogEntry[],
+  request?: RequestProfile,
 ): Promise<RegeneratedTasteProfile> {
-  log ??= await listUserMediaLog(db, userId, { type: mediaType })
-  const loggedItems = profilePromptRows(log, settings)
+  entries ??= await listUserMediaLog(db, userId, { type: mediaType })
 
-  if (loggedItems.length === 0) {
-    const empty = { summary: '', liked_tags: [], disliked_tags: [] }
-    await upsertTasteProfile(db, userId, mediaType, {
-      ...empty,
-      logSignature: logSignature(log, settings),
-    })
-    return { ...empty, log }
+  const written =
+    profilePromptRows(entries, settings).length === 0
+      ? { summary: '', liked_tags: [], disliked_tags: [] }
+      : await writeProfile(entries, mediaType, settings, request)
+  const profile = {
+    ...written,
+    logSignature: logSignature(entries, settings),
+    settings: settingsKey(settings),
   }
 
-  const parsed = await requestProfile(buildProfilePrompt(loggedItems, mediaType, settings))
-
-  await upsertTasteProfile(db, userId, mediaType, { ...parsed, logSignature: logSignature(log, settings) })
-  return { ...parsed, log }
+  await upsertTasteProfile(db, userId, mediaType, profile)
+  return { ...profile, log: entries }
 }
 
 interface StoredProfile extends TasteProfileData {
   logSignature?: string
+  // Absent on a profile written before this was kept.
+  settings?: string
 }
 
 export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
@@ -199,6 +232,7 @@ export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
       liked_tags: parsed.liked_tags ?? [],
       disliked_tags: parsed.disliked_tags ?? [],
       logSignature: parsed.logSignature,
+      settings: parsed.settings,
     }
   } catch {
     return { liked_tags: [], disliked_tags: [] }
@@ -206,6 +240,11 @@ export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
 }
 
 type LogEntry = Awaited<ReturnType<typeof listUserMediaLog>>[number]
+
+// What someone chose to share, as part of the signature and kept beside it.
+function settingsKey(settings: TasteProfileSettings): string {
+  return [settings.logLimit ?? 'all', settings.useNotes ? 'notes' : 'no-notes'].join(':')
+}
 
 // Exactly the fields the prompt is built from, and nothing else. Timestamps and
 // a row count aren't enough — rematching a title rewrites what the model reads
@@ -229,9 +268,9 @@ export function logSignature(log: LogEntry[], settings: TasteProfileSettings): s
     .sort()
     .join('\u0002')
 
-  const preamble = [settings.logLimit ?? 'all', settings.useNotes ? 'notes' : 'no-notes'].join(':')
-
-  return createHash('sha1').update(`${preamble}|${rows}`).digest('hex')
+  return createHash('sha1')
+    .update(`${settingsKey(settings)}|${rows}`)
+    .digest('hex')
 }
 
 function isProfileStale(
@@ -247,28 +286,47 @@ export interface EnsuredTasteProfile extends RegeneratedTasteProfile {
   regenerated: boolean
 }
 
+// Whether a profile the log has moved past can stand in for one that couldn't be
+// written. Only under the same settings: one written from notes someone has since
+// stopped sharing must not be used.
+export function canStandIn(profile: UserTasteProfile | null, settings: TasteProfileSettings): boolean {
+  return Boolean(profile?.summary) && parseStoredProfile(profile!).settings === settingsKey(settings)
+}
+
 // Regenerating costs a model call per member per source type.
 export async function ensureTasteProfile(
   db: Db,
   userId: number,
   mediaType: MediaType,
   settings: TasteProfileSettings,
+  request?: RequestProfile,
 ): Promise<EnsuredTasteProfile> {
-  const [profile, log] = await Promise.all([
+  const [profile, entries] = await Promise.all([
     getTasteProfile(db, userId, mediaType),
     listUserMediaLog(db, userId, { type: mediaType }),
   ])
+  // Keeps its own signature, so one standing in still reads as out of date and
+  // the next run tries again.
+  const stored = () => ({
+    summary: profile!.summary,
+    ...parseStoredProfile(profile!),
+    log: entries,
+    regenerated: false,
+  })
 
-  if (!isProfileStale(profile, log, settings)) {
-    const stored = parseStoredProfile(profile!)
-    return {
-      summary: profile!.summary,
-      liked_tags: stored.liked_tags,
-      disliked_tags: stored.disliked_tags,
-      log,
-      regenerated: false,
+  if (!isProfileStale(profile, entries, settings)) return stored()
+
+  try {
+    const written = await regenerateTasteProfile(db, userId, mediaType, settings, entries, request)
+    return { ...written, regenerated: true }
+  } catch (error) {
+    if (canStandIn(profile, settings)) {
+      log.warn(`${mediaType} profile couldn't be written, using the last one`, error)
+      return stored()
     }
+    log.error(`${mediaType} profile couldn't be written, and there is none to use instead`, error)
+    throw new GenerationError(
+      `We couldn't put together a ${mediaTypeUiFor(mediaType).singular} taste profile this time. Try again in a few minutes.`,
+    )
   }
-
-  return { ...(await regenerateTasteProfile(db, userId, mediaType, settings, log)), regenerated: true }
 }

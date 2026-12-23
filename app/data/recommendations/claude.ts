@@ -1,4 +1,4 @@
-import Anthropic from '@anthropic-ai/sdk'
+import Anthropic, { APIError } from '@anthropic-ai/sdk'
 
 import { track } from './timings.ts'
 import { logger } from '../../log.ts'
@@ -7,6 +7,22 @@ const log = logger('model')
 
 // Resolves ANTHROPIC_API_KEY from env.
 const claude = new Anthropic()
+
+// The model answered, but not with something whole: it ran out of room, usually
+// by thinking, or stopped before writing any JSON.
+export class IncompleteAnswerError extends Error {
+  constructor(name: string, stopReason: string | null) {
+    super(`${name} gave no complete answer — stop_reason: ${stopReason}`)
+    this.name = 'IncompleteAnswerError'
+  }
+}
+
+// Whether asking again with less in the prompt could help, which it can't when
+// the API is down or refusing the key.
+export function wasTooMuchToAnswer(error: unknown): boolean {
+  if (error instanceof IncompleteAnswerError) return true
+  return error instanceof APIError && (error.status === 413 || /prompt is too long/i.test(error.message))
+}
 
 const TIGHT_BUDGET_RATIO = 0.9
 
@@ -55,9 +71,13 @@ export async function requestStructured<T>(
 
   const textBlock = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
   if (!textBlock) {
-    throw new Error(`No text block in Claude response — stop_reason: ${response.stop_reason}`)
+    throw new IncompleteAnswerError(name, response.stop_reason)
   }
 
   onRaw?.(textBlock.text)
-  return JSON.parse(textBlock.text) as T
+  try {
+    return JSON.parse(textBlock.text) as T
+  } catch {
+    throw new IncompleteAnswerError(name, response.stop_reason)
+  }
 }
