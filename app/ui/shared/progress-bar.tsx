@@ -13,8 +13,8 @@ const fillStyle = css({
   position: 'relative',
   overflow: 'hidden',
   height: '100%',
-  background: 'var(--success-fill)',
-  borderRight: '1px solid var(--success-rule)',
+  background: 'var(--accent-fill)',
+  borderRight: '1px solid var(--accent-rule)',
   transition: 'width 0.6s ease-out',
   '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
 })

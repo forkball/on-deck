@@ -66,7 +66,7 @@ const activeStepStyle = css({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
-  color: 'var(--ink)',
+  color: 'var(--accent)',
   fontSize: '14px',
   fontWeight: 'bold',
 })
@@ -84,7 +84,7 @@ const doneStepStyle = css({
   display: 'flex',
   alignItems: 'center',
   gap: '10px',
-  color: 'var(--success)',
+  color: 'var(--soft)',
   fontSize: '14px',
 })
 

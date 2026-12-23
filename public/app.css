@@ -44,13 +44,14 @@
   /* The accent washed out, for a band that should read as the brand without
      weighing as much as a fill of it: the landing page's opening. */
   --accent-tint: #edf1f7;
+  /* The filled part of a progress bar, and the line at its leading edge. */
+  --accent-fill: #c9d5e6;
+  --accent-rule: #9fb3cf;
   --marquee-soft: #f3d27a;
   --danger: #b91c1c;
   --success: #15803d;
-  /* Fills behind a "done" state: an unread notification's wash, the import
-     progress bar and the line at its leading edge. */
+  /* A "done" state's wash, behind an unread notification, and its edge. */
   --success-tint: #f1f7f3;
-  --success-fill: #cfe3d0;
   --success-rule: #9dbfa1;
   /* "Look at this one": an import row that needs an answer, the fields two
      logs disagree on, a warning about what a file holds. Amber, kept apart
