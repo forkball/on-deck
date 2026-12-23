@@ -11,6 +11,8 @@ export interface MediaMetadata {
   overview: string | null
   runtimeMinutes: number | null
   pageCount: number | null
+  // The stored edition's language. Books, and only from Google Books.
+  language: string | null
   playtimeHours: number | null
   seasonCount: number | null
   // TV only, from a detail lookup. showStatus is TMDB's own wording ("Returning
@@ -79,6 +81,7 @@ function emptyMetadata(): MediaMetadata {
     overview: null,
     runtimeMinutes: null,
     pageCount: null,
+    language: null,
     playtimeHours: null,
     seasonCount: null,
     episodeCount: null,
@@ -114,6 +117,7 @@ export function parseMediaMetadata(metadata: unknown): MediaMetadata {
       overview: stringOrNull(parsed.overview),
       runtimeMinutes: numberOrNull(parsed.runtimeMinutes),
       pageCount: numberOrNull(parsed.pageCount),
+      language: stringOrNull(parsed.language),
       playtimeHours: numberOrNull(parsed.playtimeHours),
       seasonCount: numberOrNull(parsed.seasonCount),
       episodeCount: numberOrNull(parsed.episodeCount),

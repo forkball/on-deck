@@ -64,6 +64,11 @@ describe('local catalog shortcut', { skip: skipWithoutDatabase }, () => {
       creator: 'Erin Morgenstern',
     })
     await insert('book', 'google-books', 'Nobody Signed It', { releaseYear: 1999 })
+    await insert('book', 'google-books', 'Black Hammer', {
+      releaseYear: 2018,
+      creator: 'Jeff Lemire',
+      language: 'pt-BR',
+    })
     // The same book, from the provider the app has moved off.
     await insert('book', 'openlibrary', 'Piranesi', { releaseYear: 2020, creator: 'Susanna Clarke' })
     await insert('movie', 'tmdb', 'Dune', { releaseYear: 2021 })
@@ -107,6 +112,12 @@ describe('local catalog shortcut', { skip: skipWithoutDatabase }, () => {
 
   it('ignores a row from a provider the app no longer asks', async () => {
     const resolved = await resolve('book', 'Piranesi', 2020, 'Susanna Clarke')
+
+    assert.equal(resolved.get(0), undefined)
+  })
+
+  it('ignores a translation, so the provider is asked for an English edition', async () => {
+    const resolved = await resolve('book', 'Black Hammer', 2017, 'Jeff Lemire')
 
     assert.equal(resolved.get(0), undefined)
   })
