@@ -115,7 +115,9 @@ export async function askTasteVerdict(
   const profileSignature = sourcesSignature(
     profiles.map(({ mediaType: type, profile }) => ({
       mediaType: type,
-      logSignature: logSignature(profile.log, settings),
+      // The profile's own, which an out-of-date one standing in keeps: the
+      // answer is then asked for again once there is a new profile.
+      logSignature: profile.logSignature ?? logSignature(profile.log, settings),
     })),
   )
   const facts = verdictItemFacts(item, mediaType)
