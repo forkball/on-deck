@@ -3,8 +3,11 @@ import type { Handle } from 'remix/component'
 import { PHASE_ORDER, type GenerationPhase } from '../../data/recommendations/jobs.ts'
 import { EARLIER_DAYS, RECENT_DAYS } from '../../data/recommendations/metrics.ts'
 import type { MetricsSummary } from '../../data/recommendations/metricsSummary.ts'
+import { TARGET_COUNT, type PickDrops } from '../../data/recommendations/tally.ts'
 import { duration } from '../../data/recommendations/timings.ts'
+import type { ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
+import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from './admin-styles.ts'
 import { percent } from './percent.ts'
@@ -26,6 +29,53 @@ const RUNS: Row[] = [
     note: 'Tries put back in the queue, then runs shown unconfirmed.',
     value: (s) => `${s.retried} / ${s.unconfirmed}`,
   },
+]
+
+const DELIVERED: Row[] = [
+  {
+    label: `Runs that showed all ${TARGET_COUNT}`,
+    note: 'Lucky picks aren’t counted: they only ever show one.',
+    value: (s) => share(s.delivered.full, s.delivered.runs),
+  },
+  {
+    label: `All ${TARGET_COUNT}, every one confirmed`,
+    note: 'Found in the catalogue and through every check.',
+    value: (s) => share(s.fullConfirmed, s.delivered.runs),
+  },
+  {
+    label: `All ${TARGET_COUNT}, with filters`,
+    value: (s) => share(s.deliveredNarrowed.full, s.deliveredNarrowed.runs),
+  },
+  {
+    label: `All ${TARGET_COUNT}, without filters`,
+    value: (s) => share(s.deliveredOpen.full, s.deliveredOpen.runs),
+  },
+  { label: 'Typical number shown', value: (s) => String(s.typicalDelivered ?? '–') },
+  {
+    label: 'Runs with unconfirmed picks',
+    note: 'Shown in places the confirmed ones left.',
+    value: (s) => share(s.neededUnmatched, s.delivered.runs),
+  },
+]
+
+const DROP_NAMES: Record<keyof PickDrops, string> = {
+  unfound: 'Not in the catalogue',
+  titleMismatch: 'Catalogue only had other titles',
+  alreadyLogged: 'Already logged',
+  duplicate: 'Same title twice',
+  sameSeries: 'Same series as another pick',
+  filtered: 'Wrong decade, platform, players or series',
+  genre: 'Wrong genre',
+  length: 'Wrong length',
+  unverified: 'Reason didn’t fit the title',
+}
+
+const DROPS: Row[] = [
+  { label: 'Picks asked for', value: (s) => String(s.requested) },
+  ...(Object.keys(DROP_NAMES) as (keyof PickDrops)[]).map((key) => ({
+    label: DROP_NAMES[key],
+    value: (s: MetricsSummary) => share(s.dropped[key], s.requested),
+  })),
 ]
 
 const TIMES: Row[] = [
@@ -108,10 +158,17 @@ function MetricsTable(
 // How recommendation runs are going, across everyone. Counts and times only:
 // nothing here says whose run it was or what was in it.
 export function AdminMetricsPage(
-  handle: Handle<{ recent: MetricsSummary; earlier: MetricsSummary; displayName: string }>,
+  handle: Handle<{
+    recent: MetricsSummary
+    earlier: MetricsSummary
+    // Null for every medium together.
+    mediaType: ActiveMediaType | null
+    mediaOrder: readonly ActiveMediaType[]
+    displayName: string
+  }>,
 ) {
   return () => {
-    const { recent, earlier, displayName } = handle.props
+    const { recent, earlier, mediaType, mediaOrder, displayName } = handle.props
     const both = { recent, earlier }
 
     return (
@@ -124,7 +181,15 @@ export function AdminMetricsPage(
           Every member’s recommendation runs. Runs from before this page existed are only the ones members
           still had saved, so earlier counts are low.
         </p>
+        <MediaTabLinks
+          current={mediaType ?? 'all'}
+          allHref={routes.admin.metrics.href()}
+          hrefFor={(type) => routes.admin.metrics.href({}, { searchParams: { type } })}
+          order={mediaOrder}
+        />
         <MetricsTable heading="Runs" rows={RUNS} {...both} />
+        <MetricsTable heading="Picks delivered" rows={DELIVERED} {...both} />
+        <MetricsTable heading="Why picks were dropped" rows={DROPS} {...both} />
         <MetricsTable heading="How long they take" rows={TIMES} {...both} />
         <MetricsTable heading="Typical time in each stage" rows={STAGES} {...both} />
         <MetricsTable heading="Calls to Claude" rows={SAVINGS} {...both} />

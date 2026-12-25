@@ -7,11 +7,14 @@ import { Link } from '../shared/form-controls.tsx'
 import { BAR_RULE_GAP, TAB_BAR_SCROLL, TAB_LINK } from './tabs.tsx'
 
 export interface MediaTabLinksProps {
-  // A media type, or 'people' on the people search the bar also leads to.
-  current: ActiveMediaType | 'people'
+  // A media type, 'all' where allHref is given, or 'people' on the people search
+  // the bar also leads to.
+  current: ActiveMediaType | 'all' | 'people'
   // A callback rather than fixed per-type props, so callers can preserve their
   // own query string across the switch.
   hrefFor: (type: ActiveMediaType) => string
+  // Given, an All tab ahead of the types, for a page that can cover every one.
+  allHref?: string
   // Given, a Users tab at the far end of the bar: the search pages offer
   // finding people beside finding things, so the two are one Search in the nav.
   peopleHref?: string
@@ -29,7 +32,7 @@ export interface MediaTabLinksProps {
 // their original props, so the TV search page would fire /movies/suggest.
 export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
   return () => {
-    const { current, hrefFor, peopleHref, order = ACTIVE_MEDIA_TYPES } = handle.props
+    const { current, hrefFor, allHref, peopleHref, order = ACTIVE_MEDIA_TYPES } = handle.props
 
     const tab = css(TAB_LINK)
 
@@ -43,6 +46,18 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
           marginBottom: `${20 - BAR_RULE_GAP}px`,
         })}
       >
+        {allHref && (
+          <Link
+            href={allHref}
+            data-rmx-document=""
+            variant="tab"
+            tapArea
+            aria-current={current === 'all' ? 'page' : undefined}
+            mix={tab}
+          >
+            All
+          </Link>
+        )}
         {order.map((type) => (
           <Link
             key={type}

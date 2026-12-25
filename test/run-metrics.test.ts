@@ -70,6 +70,38 @@ describe('summarizeMetrics', () => {
     assert.equal(summary.rejected, 2)
   })
 
+  it('counts the lists that came back full, and what thinned the rest', () => {
+    const list = (kept: number, over: Partial<PickTally> = {}) => ({ ...tally(kept, 0), ...over })
+    const summary = summarizeMetrics([
+      run({ tally: list(8) }),
+      run({ tally: list(6, { shownUnmatched: 2, dropped: { ...emptyDrops(), unfound: 6 } }) }),
+      // Kept before filters were marked, when only the longer ask gave them away.
+      run({ tally: list(5, { requested: 18, dropped: { ...emptyDrops(), genre: 13 } }) }),
+      run({ tally: list(8, { narrowed: true }) }),
+      run({ outcome: 'failed', tally: list(0, { narrowed: true }) }),
+      run({ tally: null }),
+    ])
+    assert.deepEqual(summary.delivered, { runs: 5, full: 3 })
+    assert.deepEqual(summary.deliveredNarrowed, { runs: 3, full: 1 })
+    assert.deepEqual(summary.deliveredOpen, { runs: 2, full: 2 })
+    assert.equal(summary.fullConfirmed, 2)
+    assert.equal(summary.typicalDelivered, 8)
+    assert.equal(summary.neededUnmatched, 1)
+    assert.equal(summary.requested, 66)
+    assert.equal(summary.dropped.unfound, 6)
+    assert.equal(summary.dropped.genre, 13)
+  })
+
+  it('leaves lucky runs out of the lists, marked or not', () => {
+    const summary = summarizeMetrics([
+      run({ tally: { ...tally(1, 0), lucky: true } }),
+      run({ tally: { ...tally(1, 0), surplus: 7 } }),
+      // One survivor of an ordinary run is a short list, not a lucky pick.
+      run({ tally: { ...tally(1, 0), lucky: false } }),
+    ])
+    assert.deepEqual(summary.delivered, { runs: 1, full: 0 })
+  })
+
   it('has no times when there is nothing to measure', () => {
     assert.equal(summarizeMetrics([]).typicalMs, null)
   })
@@ -102,9 +134,19 @@ describe('the run metrics page', { skip: skipWithoutDatabase }, () => {
         [NOW - daysAgo * DAY, JSON.stringify(timings(1000))],
       )
     }
-    const { recent, earlier } = await loadRunMetrics(db, NOW)
+    const { recent, earlier } = await loadRunMetrics(db, null, NOW)
     assert.equal(recent.finished, 2)
     assert.equal(earlier.finished, 2)
+  })
+
+  it('narrows to one medium', async () => {
+    await pool.query(
+      `insert into run_metrics (created_at, media_type, member_count, outcome, timings)
+       values ($1, 'book', 1, 'run', $2)`,
+      [NOW - 20 * DAY, JSON.stringify(timings(1000))],
+    )
+    assert.equal((await loadRunMetrics(db, 'book', NOW)).earlier.finished, 1)
+    assert.equal((await loadRunMetrics(db, 'game', NOW)).earlier.finished, 0)
   })
 
   it('keeps a run, and is for admins only', async () => {
@@ -123,5 +165,10 @@ describe('the run metrics page', { skip: skipWithoutDatabase }, () => {
     assert.equal(page.status, 200)
     assert.match(page.body, /Typical run/)
     assert.match(page.body, /Doubtful matches/)
+    assert.match(page.body, /Picks delivered/)
+
+    const books = await get('/admin/metrics?type=book', admin.cookie)
+    assert.equal(books.status, 200)
+    assert.match(books.body, /aria-current="page"[^>]*>(<!--.*?-->)*Books/)
   })
 })

@@ -4,7 +4,7 @@ import { css } from 'remix/component'
 import { GenerateRecommendationsForm } from '../../browser/generate-recommendations-form.tsx'
 import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { timeUntil, type DailyRunAllowance } from '../../data/recommendations/dailyLimit.ts'
-import { TARGET_COUNT } from '../../data/recommendations/generate.ts'
+import { TARGET_COUNT } from '../../data/recommendations/tally.ts'
 import type { LuckyState } from '../../data/recommendations/lucky.ts'
 import {
   MAX_LUCKY_RUNS_PER_USER,

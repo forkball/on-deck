@@ -1,4 +1,4 @@
-import { lt } from 'remix/data-table'
+import { eq, lt } from 'remix/data-table'
 
 import type { Db } from '../db.ts'
 import type { MediaType } from '../mediaItems.ts'
@@ -38,11 +38,16 @@ export async function recordRunMetrics(
 // The last week beside the month before it, so a change shows as a difference.
 export async function loadRunMetrics(
   db: Db,
+  // Every medium together when not given.
+  mediaType?: MediaType | null,
   now = Date.now(),
 ): Promise<{ recent: MetricsSummary; earlier: MetricsSummary }> {
   const recentFrom = now - RECENT_DAYS * DAY_MS
   const earlierFrom = recentFrom - EARLIER_DAYS * DAY_MS
-  const rows = await db.findMany(runMetrics, { orderBy: ['created_at', 'desc'] })
+  const rows = await db.findMany(runMetrics, {
+    where: mediaType ? eq('media_type', mediaType) : undefined,
+    orderBy: ['created_at', 'desc'],
+  })
 
   const between = (from: number, to: number): MeasuredRun[] =>
     rows
