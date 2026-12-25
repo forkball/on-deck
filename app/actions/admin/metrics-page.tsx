@@ -3,6 +3,7 @@ import type { Handle } from 'remix/component'
 import { PHASE_ORDER, type GenerationPhase } from '../../data/recommendations/jobs.ts'
 import { EARLIER_DAYS, RECENT_DAYS } from '../../data/recommendations/metrics.ts'
 import type { MetricsSummary } from '../../data/recommendations/metricsSummary.ts'
+import { TARGET_COUNT, type PickDrops } from '../../data/recommendations/tally.ts'
 import { duration } from '../../data/recommendations/timings.ts'
 import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
@@ -26,6 +27,53 @@ const RUNS: Row[] = [
     note: 'Tries put back in the queue, then runs shown unconfirmed.',
     value: (s) => `${s.retried} / ${s.unconfirmed}`,
   },
+]
+
+const DELIVERED: Row[] = [
+  {
+    label: `Runs that showed all ${TARGET_COUNT}`,
+    note: 'Lucky picks aren’t counted: they only ever show one.',
+    value: (s) => share(s.delivered.full, s.delivered.runs),
+  },
+  {
+    label: `All ${TARGET_COUNT}, every one confirmed`,
+    note: 'Found in the catalogue and through every check.',
+    value: (s) => share(s.fullConfirmed, s.delivered.runs),
+  },
+  {
+    label: `All ${TARGET_COUNT}, with filters`,
+    value: (s) => share(s.deliveredNarrowed.full, s.deliveredNarrowed.runs),
+  },
+  {
+    label: `All ${TARGET_COUNT}, without filters`,
+    value: (s) => share(s.deliveredOpen.full, s.deliveredOpen.runs),
+  },
+  { label: 'Typical number shown', value: (s) => String(s.typicalDelivered ?? '–') },
+  {
+    label: 'Runs with unconfirmed picks',
+    note: 'Shown in places the confirmed ones left.',
+    value: (s) => share(s.neededUnmatched, s.delivered.runs),
+  },
+]
+
+const DROP_NAMES: Record<keyof PickDrops, string> = {
+  unfound: 'Not in the catalogue',
+  titleMismatch: 'Catalogue only had other titles',
+  alreadyLogged: 'Already logged',
+  duplicate: 'Same title twice',
+  sameSeries: 'Same series as another pick',
+  filtered: 'Wrong decade, platform, players or series',
+  genre: 'Wrong genre',
+  length: 'Wrong length',
+  unverified: 'Reason didn’t fit the title',
+}
+
+const DROPS: Row[] = [
+  { label: 'Picks asked for', value: (s) => String(s.requested) },
+  ...(Object.keys(DROP_NAMES) as (keyof PickDrops)[]).map((key) => ({
+    label: DROP_NAMES[key],
+    value: (s: MetricsSummary) => share(s.dropped[key], s.requested),
+  })),
 ]
 
 const TIMES: Row[] = [
@@ -125,6 +173,8 @@ export function AdminMetricsPage(
           still had saved, so earlier counts are low.
         </p>
         <MetricsTable heading="Runs" rows={RUNS} {...both} />
+        <MetricsTable heading="Picks delivered" rows={DELIVERED} {...both} />
+        <MetricsTable heading="Why picks were dropped" rows={DROPS} {...both} />
         <MetricsTable heading="How long they take" rows={TIMES} {...both} />
         <MetricsTable heading="Typical time in each stage" rows={STAGES} {...both} />
         <MetricsTable heading="Calls to Claude" rows={SAVINGS} {...both} />

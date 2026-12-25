@@ -1,5 +1,5 @@
 // What a set of measured runs adds up to. No database, so it is tested directly.
-import type { PickTally } from './tally.ts'
+import { emptyDrops, REQUESTED_COUNT, TARGET_COUNT, type PickDrops, type PickTally } from './tally.ts'
 import type { RunTimings } from './timings.ts'
 
 // `retried`: put back in the queue because the catalog was down.
@@ -9,6 +9,11 @@ export interface MeasuredRun {
   outcome: RunOutcome
   timings: RunTimings
   tally: PickTally | null
+}
+
+export interface Delivery {
+  runs: number
+  full: number
 }
 
 export interface MetricsSummary {
@@ -31,11 +36,66 @@ export interface MetricsSummary {
   matched: number
   doubtful: number
   rejected: number
+  // Of runs that ask for a full list, so not lucky ones.
+  delivered: Delivery
+  deliveredNarrowed: Delivery
+  deliveredOpen: Delivery
+  // Full without an unconfirmed pick making up the number.
+  fullConfirmed: number
+  typicalDelivered: number | null
+  neededUnmatched: number
+  requested: number
+  dropped: PickDrops
 }
 
 function percentile(values: number[], share: number): number | null {
   const sorted = values.toSorted((a, b) => a - b)
   return sorted[Math.max(0, Math.ceil(sorted.length * share) - 1)] ?? null
+}
+
+// A lucky run trims everything past its one pick, which an ordinary run only does
+// at a full list, so an unmarked tally still gives itself away unless its one pick
+// was the only survivor.
+function wasLucky(tally: PickTally): boolean {
+  return tally.lucky ?? (tally.kept === 1 && tally.surplus > 0)
+}
+
+// More picks are asked for when a filter will drop some.
+function wasNarrowed(tally: PickTally): boolean {
+  return tally.narrowed ?? tally.requested > REQUESTED_COUNT
+}
+
+function summarizeDelivery(runs: MeasuredRun[]) {
+  const lists = runs.flatMap(({ outcome, tally }) => {
+    if (!tally || wasLucky(tally)) return []
+    // A failed run showed nobody anything, whatever it had picked by then.
+    const ran = outcome === 'run'
+    const confirmed = ran ? tally.kept : 0
+    const unmatched = ran ? (tally.shownUnmatched ?? 0) : 0
+    return [{ tally, confirmed, unmatched, shown: confirmed + unmatched, narrowed: wasNarrowed(tally) }]
+  })
+  const delivery = (from: typeof lists): Delivery => ({
+    runs: from.length,
+    full: from.filter(({ shown }) => shown >= TARGET_COUNT).length,
+  })
+  const dropped = emptyDrops()
+  for (const { tally } of lists) {
+    for (const key of Object.keys(dropped) as (keyof PickDrops)[]) dropped[key] += tally.dropped[key] ?? 0
+  }
+
+  return {
+    delivered: delivery(lists),
+    deliveredNarrowed: delivery(lists.filter(({ narrowed }) => narrowed)),
+    deliveredOpen: delivery(lists.filter(({ narrowed }) => !narrowed)),
+    fullConfirmed: lists.filter(({ confirmed }) => confirmed >= TARGET_COUNT).length,
+    typicalDelivered: percentile(
+      lists.map(({ shown }) => shown),
+      0.5,
+    ),
+    neededUnmatched: lists.filter(({ unmatched }) => unmatched > 0).length,
+    requested: lists.reduce((sum, { tally }) => sum + tally.requested, 0),
+    dropped,
+  }
 }
 
 export function summarizeMetrics(runs: MeasuredRun[]): MetricsSummary {
@@ -86,5 +146,6 @@ export function summarizeMetrics(runs: MeasuredRun[]): MetricsSummary {
     matched: total('matched'),
     doubtful: total('doubtful'),
     rejected: total('rejected'),
+    ...summarizeDelivery(runs),
   }
 }

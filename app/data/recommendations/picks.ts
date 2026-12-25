@@ -1,4 +1,5 @@
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
+import { REQUESTED_COUNT } from './tally.ts'
 import type { SeenBy } from '../../ui/shared/seen-by.ts'
 import {
   describeLength,
@@ -127,9 +128,9 @@ function picksSchema(options: { partOfSeries: boolean; creator: boolean }) {
   }
 }
 
-// Enough over TARGET_COUNT to survive the gates dropping some, and no more: a
-// longer list spends the run's thinking on a tail that is never shown.
-const REQUESTED_COUNT = 12
+export function isNarrowed(filters: RecommendationFilters): boolean {
+  return NARROWING_KEYS.some((key) => narrows(filters, key))
+}
 
 // Safe to trim because this list enforces nothing — exclusion is applied by
 // catalog id in generate.ts, which stays whole.
@@ -258,7 +259,7 @@ export function buildPicksPrompt(
     : sourceTypes.length > 1
       ? ` Each person has a separate profile per type above; weigh all of them.`
       : ''
-  const hasFilters = NARROWING_KEYS.some((key) => narrows(filters, key))
+  const hasFilters = isNarrowed(filters)
   const requestedCount = hasFilters ? REQUESTED_COUNT + 6 : REQUESTED_COUNT
   const { singular } = mediaTypeUiFor(mediaType)
   // Asked for only where it is used. Google Books' search reads it and often cannot

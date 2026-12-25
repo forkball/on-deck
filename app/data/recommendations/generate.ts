@@ -31,6 +31,7 @@ import {
   type Candidate,
 } from './matching.ts'
 import {
+  isNarrowed,
   narrows,
   requestPicks,
   toTasteSummary,
@@ -40,7 +41,7 @@ import {
   type RecommendationFilters,
 } from './picks.ts'
 import { pruneOldRuns, saveRun, type GenerationParams, type RecommendationResult } from './runs.ts'
-import { emptyDrops, logPickTally, type PickTally } from './tally.ts'
+import { emptyDrops, logPickTally, TARGET_COUNT, type PickTally } from './tally.ts'
 import { finishTranscript, startTranscript } from './transcripts.ts'
 import { ensureTasteProfile, profileSettingsFor } from './tasteProfile.ts'
 import { markPhase, track } from './timings.ts'
@@ -80,10 +81,6 @@ export function nothingLeftMessage(filters: RecommendationFilters, mediaType: Me
     `Try widening ${set.length === 1 ? 'it' : 'them'} and generating again.`
   )
 }
-
-// Exported so the page can say how many a run comes back with rather than
-// restating the number in copy that would then drift from it.
-export const TARGET_COUNT = 8
 
 // What "I'm feeling lucky" means at this end of the pipeline: one pick, the
 // top-ranked one. Everything before this stage is unchanged — the same number of
@@ -398,6 +395,8 @@ export async function generateRecommendations(
       surplus: verified.length - results.length,
       dropped: drops,
       doubtful: candidates.filter(({ certain }) => !certain).length,
+      lucky,
+      narrowed: isNarrowed(filters),
     }
   }
 
