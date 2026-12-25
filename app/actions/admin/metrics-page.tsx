@@ -5,7 +5,9 @@ import { EARLIER_DAYS, RECENT_DAYS } from '../../data/recommendations/metrics.ts
 import type { MetricsSummary } from '../../data/recommendations/metricsSummary.ts'
 import { TARGET_COUNT, type PickDrops } from '../../data/recommendations/tally.ts'
 import { duration } from '../../data/recommendations/timings.ts'
+import type { ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
+import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from './admin-styles.ts'
 import { percent } from './percent.ts'
@@ -156,10 +158,17 @@ function MetricsTable(
 // How recommendation runs are going, across everyone. Counts and times only:
 // nothing here says whose run it was or what was in it.
 export function AdminMetricsPage(
-  handle: Handle<{ recent: MetricsSummary; earlier: MetricsSummary; displayName: string }>,
+  handle: Handle<{
+    recent: MetricsSummary
+    earlier: MetricsSummary
+    // Null for every medium together.
+    mediaType: ActiveMediaType | null
+    mediaOrder: readonly ActiveMediaType[]
+    displayName: string
+  }>,
 ) {
   return () => {
-    const { recent, earlier, displayName } = handle.props
+    const { recent, earlier, mediaType, mediaOrder, displayName } = handle.props
     const both = { recent, earlier }
 
     return (
@@ -172,6 +181,12 @@ export function AdminMetricsPage(
           Every member’s recommendation runs. Runs from before this page existed are only the ones members
           still had saved, so earlier counts are low.
         </p>
+        <MediaTabLinks
+          current={mediaType ?? 'all'}
+          allHref={routes.admin.metrics.href()}
+          hrefFor={(type) => routes.admin.metrics.href({}, { searchParams: { type } })}
+          order={mediaOrder}
+        />
         <MetricsTable heading="Runs" rows={RUNS} {...both} />
         <MetricsTable heading="Picks delivered" rows={DELIVERED} {...both} />
         <MetricsTable heading="Why picks were dropped" rows={DROPS} {...both} />

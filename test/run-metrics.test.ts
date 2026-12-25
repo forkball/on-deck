@@ -134,9 +134,19 @@ describe('the run metrics page', { skip: skipWithoutDatabase }, () => {
         [NOW - daysAgo * DAY, JSON.stringify(timings(1000))],
       )
     }
-    const { recent, earlier } = await loadRunMetrics(db, NOW)
+    const { recent, earlier } = await loadRunMetrics(db, null, NOW)
     assert.equal(recent.finished, 2)
     assert.equal(earlier.finished, 2)
+  })
+
+  it('narrows to one medium', async () => {
+    await pool.query(
+      `insert into run_metrics (created_at, media_type, member_count, outcome, timings)
+       values ($1, 'book', 1, 'run', $2)`,
+      [NOW - 20 * DAY, JSON.stringify(timings(1000))],
+    )
+    assert.equal((await loadRunMetrics(db, 'book', NOW)).earlier.finished, 1)
+    assert.equal((await loadRunMetrics(db, 'game', NOW)).earlier.finished, 0)
   })
 
   it('keeps a run, and is for admins only', async () => {
@@ -156,5 +166,9 @@ describe('the run metrics page', { skip: skipWithoutDatabase }, () => {
     assert.match(page.body, /Typical run/)
     assert.match(page.body, /Doubtful matches/)
     assert.match(page.body, /Picks delivered/)
+
+    const books = await get('/admin/metrics?type=book', admin.cookie)
+    assert.equal(books.status, 200)
+    assert.match(books.body, /aria-current="page"[^>]*>(<!--.*?-->)*Books/)
   })
 })

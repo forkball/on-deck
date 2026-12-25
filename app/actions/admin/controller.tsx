@@ -5,6 +5,7 @@ import { createController } from 'remix/router'
 import { loadCreditTallies } from '../../data/profileTitles/unlocks.ts'
 import { loadRunMetrics } from '../../data/recommendations/metrics.ts'
 import { displayLabel } from '../../data/users.ts'
+import { parseMediaOrder, parseMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { AdminCreditsPage } from './credits-page.tsx'
 import { AdminIndexPage } from './index-page.tsx'
@@ -29,12 +30,16 @@ export default createController(routes.admin, {
     },
 
     async metrics(context) {
-      const { recent, earlier } = await loadRunMetrics(context.get(Database))
+      const { identity } = context.get(Auth)
+      const mediaType = parseMediaType(context.url.searchParams.get('type'))
+      const { recent, earlier } = await loadRunMetrics(context.get(Database), mediaType)
       return context.render(
         <AdminMetricsPage
           recent={recent}
           earlier={earlier}
-          displayName={displayLabel(context.get(Auth).identity)}
+          mediaType={mediaType}
+          mediaOrder={parseMediaOrder(identity.media_order)}
+          displayName={displayLabel(identity)}
         />,
       )
     },
