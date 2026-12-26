@@ -50,14 +50,14 @@ export interface UpsertTasteProfileInput extends TasteProfileData {
   entries?: LogFingerprints
 }
 
+// One statement, since two features asked for the same profile at once both write it.
 export async function upsertTasteProfile(
   db: Db,
   userId: number,
   mediaType: MediaType,
   data: UpsertTasteProfileInput,
-): Promise<UserTasteProfile> {
-  const existing = await getTasteProfile(db, userId, mediaType)
-  const payload = {
+): Promise<void> {
+  const written = {
     profile: JSON.stringify({
       liked_tags: data.liked_tags,
       disliked_tags: data.disliked_tags,
@@ -68,17 +68,12 @@ export async function upsertTasteProfile(
     summary: data.summary,
     updated_at: Date.now(),
   }
-
-  if (existing) {
-    await db.updateMany(userTasteProfiles, payload, { where: { user_id: userId, media_type: mediaType } })
-    return (await getTasteProfile(db, userId, mediaType))!
-  }
-
-  return db.create(
-    userTasteProfiles,
-    { user_id: userId, media_type: mediaType, ...payload },
-    { returnRow: true },
-  )
+  await db
+    .query(userTasteProfiles)
+    .upsert(
+      { user_id: userId, media_type: mediaType, ...written },
+      { conflictTarget: ['user_id', 'media_type'], update: written },
+    )
 }
 
 const PROFILE_SCHEMA = {

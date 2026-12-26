@@ -3,7 +3,7 @@ import { pool, type Db } from '../db.ts'
 import { GenerationError } from '../recommendations/errors.ts'
 import { promptComparisons, type PromptComparison, type User } from '../schema.ts'
 import { runComparison, type ComparisonChoice, type ComparisonResult } from './compare.ts'
-import { serializeLevers } from './levers.ts'
+import { serializeSetups } from './levers.ts'
 import { scoreboard, type ComparisonAnswers, type Score } from './outcome.ts'
 const log = logger('comparison')
 
@@ -11,6 +11,8 @@ const log = logger('comparison')
 // deploy ends it. A missed heartbeat is how the row finds out.
 const HEARTBEAT_MS = 20_000
 const STALE_MS = 3 * 60_000
+
+export const MAX_RUNNING = 3
 
 async function failStale(userId: number): Promise<void> {
   await pool.query(
@@ -32,7 +34,28 @@ export async function getComparison(db: Db, id: number, userId: number): Promise
 }
 
 export function resultOf(comparison: PromptComparison): ComparisonResult | null {
-  return comparison.result ? (JSON.parse(comparison.result) as ComparisonResult) : null
+  return comparison.result ? withSides(JSON.parse(comparison.result) as StoredResult) : null
+}
+
+// A round as it was stored when a comparison held one setup.
+interface PairRound {
+  changed: unknown
+  today: unknown
+  changedIs: 'A' | 'B'
+}
+
+type StoredResult = Omit<ComparisonResult, 'rounds'> & { rounds: (PairRound | { sides: unknown[] })[] }
+
+function withSides({ rounds, ...result }: StoredResult): ComparisonResult {
+  return {
+    ...result,
+    added: result.added ?? [],
+    rounds: rounds.map((round) => {
+      if ('sides' in round) return round
+      const { changed, today, changedIs, ...rest } = round
+      return { ...rest, sides: [today, changed], order: changedIs === 'A' ? [1, 0] : [0, 1] }
+    }),
+  } as ComparisonResult
 }
 
 export function answersOf(comparison: PromptComparison): ComparisonAnswers | null {
@@ -51,25 +74,26 @@ export function scoresOf(comparisons: PromptComparison[]): Score[] {
   )
 }
 
-// The new comparison's id, its work carrying on behind it, or null when one is
-// already running. The insert decides, against the partial unique index, so two
-// requests together can't both start one.
+// The new comparison's id, its work carrying on behind it, or null when the same
+// one or MAX_RUNNING others are running. A partial unique index refuses the same
+// one, so a double tap can't start it twice.
 export async function startComparison(
   db: Db,
   user: User,
-  { kind, mediaType, levers }: ComparisonChoice,
+  { kind, mediaType, setups }: ComparisonChoice,
 ): Promise<number | null> {
   await failStale(user.id)
   const { rows } = await pool.query<{ id: number }>(
     `insert into prompt_comparisons (user_id, kind, media_type, levers, status, progress, created_at, updated_at)
-     values ($1, $2, $3, $4, 'running', 'Starting', $5, $5)
-     on conflict (user_id) where status = 'running' do nothing
+     select $1::integer, $2, $3, $4, 'running', 'Starting', $5::bigint, $5::bigint
+      where (select count(*) from prompt_comparisons where user_id = $1 and status = 'running') < $6
+     on conflict (user_id, kind, media_type, levers) where status = 'running' do nothing
      returning id`,
-    [user.id, kind, mediaType, serializeLevers(levers), Date.now()],
+    [user.id, kind, mediaType, serializeSetups(setups), Date.now(), MAX_RUNNING],
   )
   if (!rows[0]) return null
   const { id } = rows[0]
-  void withLogContext({ user: user.id }, () => run(db, id, user, { kind, mediaType, levers }))
+  void withLogContext({ user: user.id }, () => run(db, id, user, { kind, mediaType, setups }))
   return id
 }
 

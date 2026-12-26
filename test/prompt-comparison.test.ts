@@ -6,7 +6,13 @@ import type { UserLogEntry } from '../app/data/mediaItems.ts'
 import { spreadByRating, type VerdictRound } from '../app/data/promptComparison/compare.ts'
 import { lookUpPicks, pickKey } from '../app/data/promptComparison/details.ts'
 
-import { evidenceFor, parseLevers, serializeLevers } from '../app/data/promptComparison/levers.ts'
+import {
+  evidenceFor,
+  parseLevers,
+  parseSetups,
+  serializeLevers,
+  serializeSetups,
+} from '../app/data/promptComparison/levers.ts'
 
 import {
   distanceFromRatings,
@@ -91,32 +97,53 @@ describe('spreadByRating', () => {
 })
 
 describe('what a comparison came to', () => {
-  const round = (changedIs: 'A' | 'B', rating: number | null): VerdictRound => ({
+  const round = (order: number[], rating: number | null): VerdictRound => ({
     title: 'T',
     year: null,
     posterUrl: null,
     rating,
     inCommon: [],
-    changedIs,
-    changed: { verdict: 'love', reason: '' },
-    today: { verdict: 'mixed', reason: '' },
+    sides: [
+      { verdict: 'mixed', reason: '' },
+      { verdict: 'love', reason: '' },
+      { verdict: 'skip', reason: '' },
+    ],
+    order,
   })
-  const result = { kind: 'verdict' as const, rounds: [round('A', 5), round('B', 4), round('A', null)] }
+  const result = {
+    kind: 'verdict' as const,
+    added: [],
+    rounds: [round([1, 0, 2], 5), round([2, 1, 0], 4), round([0, 1, 2], null)],
+  }
 
-  it('credits each choice to the side it was drawn as', () => {
+  it('credits each choice to the side shown under that letter', () => {
     const answers = {
-      better: ['A' as const, 'A' as const, 'same' as const],
-      wanted: ['0:A:0', '1:B:2', '1:A:0'],
+      better: ['A' as const, 'C' as const, 'same' as const],
+      wanted: ['0:A:0', '1:A:2', '1:C:0', '2:D:0'],
     }
-    assert.deepEqual(preferredOf(result, answers), { changed: 1, today: 1, same: 1 })
-    assert.deepEqual(wantedOf(result, answers), { changed: 2, today: 1 })
+    assert.deepEqual(preferredOf(result, answers), { sides: [1, 1, 0], same: 1 })
+    assert.deepEqual(wantedOf(result, answers), [1, 1, 1])
   })
 
   it('measures verdicts against the ratings, a bare dislike counting as a low one', () => {
-    assert.deepEqual(distanceFromRatings(result.rounds), {
-      changed: (0 + 1 + 3.5) / 3,
-      today: (2 + 1 + 1.5) / 3,
-    })
+    assert.deepEqual(distanceFromRatings(result.rounds), [
+      (2 + 1 + 1.5) / 3,
+      (0 + 1 + 3.5) / 3,
+      (3.5 + 2.5 + 0) / 3,
+    ])
+  })
+
+  it('scores every setup against today’s', () => {
+    const answers = { better: ['A' as const, 'C' as const, 'A' as const], wanted: [] }
+    const scores = scoreboard([{ levers: 'people|effort', mediaType: 'movie', result, answers }])
+    assert.deepEqual(
+      scores.map(({ levers, rounds, preferred }) => [levers, rounds, preferred]),
+      [
+        ['people', 3, { changed: 1, today: 2 }],
+        ['effort', 3, { changed: 0, today: 2 }],
+      ],
+    )
+    assert.deepEqual(scores[0].distance, { changed: 1.5, today: 1.5 })
   })
 })
 
@@ -126,6 +153,13 @@ describe('levers', () => {
   it('store in one order, each once, dropping what is not a lever', () => {
     assert.equal(serializeLevers(['titles', 'people', 'titles', 'nonsense']), 'people,titles')
     assert.deepEqual(parseLevers('people,titles'), ['people', 'titles'])
+  })
+
+  it('group into setups, without the empty ones and the repeats', () => {
+    const stored = serializeSetups([['titles', 'people'], [], ['people', 'titles'], ['effort']])
+    assert.equal(stored, 'people,titles|effort')
+    assert.deepEqual(parseSetups(stored), [['people', 'titles'], ['effort']])
+    assert.equal(serializeSetups([[], ['nonsense']]), '')
   })
 
   it('send the ends of the scale by name, and the newest first', () => {
@@ -177,10 +211,10 @@ describe('levers', () => {
 
 describe('scoreboard', () => {
   it('adds up comparisons of the same change to the same medium, the clearest win first', () => {
-    const result = (changedIs: 'A' | 'B') => ({
+    const result = (changed: 'A' | 'B') => ({
       kind: 'picks' as const,
       added: [],
-      rounds: [{ changed: [], today: [], changedIs }],
+      rounds: [{ sides: [[], []], order: changed === 'A' ? [1, 0] : [0, 1] }],
     })
     const chose = (better: 'A' | 'B' | 'same', ...wanted: string[]) => ({ better: [better], wanted })
     const scores = scoreboard([
@@ -192,9 +226,9 @@ describe('scoreboard', () => {
     assert.deepEqual(
       scores.map(({ levers, mediaType, preferred, wanted }) => [levers, mediaType, preferred, wanted]),
       [
-        ['titles', 'movie', { changed: 2, today: 0, same: 0 }, { changed: 2, today: 1 }],
-        ['titles', 'book', { changed: 0, today: 0, same: 1 }, { changed: 0, today: 0 }],
-        ['people', 'movie', { changed: 0, today: 1, same: 0 }, { changed: 0, today: 0 }],
+        ['titles', 'movie', { changed: 2, today: 0 }, { changed: 2, today: 1 }],
+        ['titles', 'book', { changed: 0, today: 0 }, { changed: 0, today: 0 }],
+        ['people', 'movie', { changed: 0, today: 1 }, { changed: 0, today: 0 }],
       ],
     )
   })

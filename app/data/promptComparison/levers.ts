@@ -7,17 +7,11 @@ export type ComparisonKind = 'verdict' | 'picks'
 // What a comparison can add to today's prompts. Adding one is an entry here, and
 // a case in evidenceFor and a line in NOTES if it puts something in the prompt.
 export const LEVERS = {
-  people: {
-    label: 'People',
-    hint: 'Directors, actors, authors and studios. A list gets those you rate above or below your average; “Would you like it?” gets those the title shares with others you rated.',
-  },
-  titles: {
-    label: 'Favourite titles',
-    hint: 'Your highest and lowest rated titles by name, up to 45. Today a list gets none and “Would you like it?” up to 30.',
-  },
-  genres: { label: 'Genres', hint: 'Genres you rate above or below your average, with how often.' },
-  recent: { label: 'Recent taste', hint: 'What you rated most recently, to lean towards your current mood.' },
-  effort: { label: 'More thinking', hint: 'The same prompt, with Claude given longer to think. Slower.' },
+  people: 'People',
+  titles: 'Favourite titles',
+  genres: 'Genres',
+  recent: 'Recent taste',
+  effort: 'More thinking',
 } as const
 
 export type Lever = keyof typeof LEVERS
@@ -34,9 +28,23 @@ export function parseLevers(value: string): Lever[] {
   return LEVER_KEYS.filter((lever) => stored.includes(lever))
 }
 
+// How many setups one comparison can hold beside today's. More would be more to
+// read in one sitting than anyone judges fairly.
+export const MAX_SETUPS = 3
+
+// Each setup's levers, the way a comparison's row holds them. An empty one is
+// today's, which is always there, and a repeat would split its own votes.
+export function serializeSetups(setups: readonly (readonly string[])[]): string {
+  return [...new Set(setups.map(serializeLevers))].filter((levers) => levers !== '').join('|')
+}
+
+export function parseSetups(value: string): Lever[][] {
+  return value.split('|').map(parseLevers)
+}
+
 export function leverLabels(value: string): string {
   return parseLevers(value)
-    .map((lever) => LEVERS[lever].label)
+    .map((lever) => LEVERS[lever])
     .join(' + ')
 }
 

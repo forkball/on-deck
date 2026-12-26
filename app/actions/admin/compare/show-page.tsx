@@ -5,30 +5,33 @@ import type {
   ComparisonPick,
   ComparisonResult,
   PicksRound,
+  Round,
   VerdictRound,
 } from '../../../data/promptComparison/compare.ts'
 import {
   distanceFromRatings,
+  LETTERS,
   preferredOf,
+  sideAt,
   wantedOf,
   type ComparisonAnswers,
+  type Letter,
 } from '../../../data/promptComparison/outcome.ts'
+import { leverLabels } from '../../../data/promptComparison/levers.ts'
 import type { PromptComparison } from '../../../data/schema.ts'
 import { TASTE_VERDICT_LABELS } from '../../../data/tasteVerdicts/prompt.ts'
 
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { capitalize } from '../../../ui/shared/capitalize.ts'
+import { Collapsible } from '../../../ui/shared/collapsible.tsx'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 import { Button, CheckboxOption, ChoiceGroup, RadioOption } from '../../../ui/shared/form-controls.tsx'
 import { Poster } from '../../../ui/shared/poster.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
-import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle } from '../admin-styles.ts'
+import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
-import { comparisonName } from './comparison-name.ts'
-
-const LISTS = ['A', 'B'] as const
-type List = (typeof LISTS)[number]
+import { comparisonSubject } from './comparison-name.ts'
 
 const listsStyle = css({
   display: 'grid',
@@ -54,9 +57,12 @@ const posterRowStyle = css({
 // Larger than a hint's usual size: here it is what the choice is made on.
 const descriptionStyle = css({ fontSize: '14px', lineHeight: 1.45 })
 
-function sideOf<Side>(round: { changed: Side; today: Side; changedIs: List }, list: List): Side {
-  return round.changedIs === list ? round.changed : round.today
+// Only for a letter the round has: see lettersOf.
+function sideOf<Side>(round: Round<Side>, letter: Letter): Side {
+  return round.sides[sideAt(round, letter)!]
 }
+
+const lettersOf = (round: Round<unknown>) => LETTERS.slice(0, round.sides.length)
 
 function titled({ title, year }: { title: string; year: number | null }): string {
   return year == null ? title : `${title} (${year})`
@@ -92,17 +98,17 @@ function PickDescription(handle: Handle<{ pick: ComparisonPick }>) {
 
 // The reasons are left out until the reveal, since naming a director would give
 // away which list is which.
-function PicksBallot(handle: Handle<{ round: PicksRound; index: number; list: List }>) {
+function PicksBallot(handle: Handle<{ round: PicksRound; index: number; letter: Letter }>) {
   return () => {
-    const { round, index, list } = handle.props
+    const { round, index, letter } = handle.props
     return (
-      <ChoiceGroup legend={`List ${list}`} legendSize="subsection">
-        {sideOf(round, list).map((pick, position) => (
+      <ChoiceGroup legend={`List ${letter}`} legendSize="subsection">
+        {sideOf(round, letter).map((pick, position) => (
           <div key={position} mix={posterRowStyle}>
             <Poster src={pick.details?.posterUrl ?? null} size="card" alt={`${pick.title} poster`} />
             <CheckboxOption
               name="wanted"
-              value={`${index}:${list}:${position}`}
+              value={`${index}:${letter}:${position}`}
               hint={<PickDescription pick={pick} />}
             >
               <strong>{titled(pick)}</strong>
@@ -114,10 +120,10 @@ function PicksBallot(handle: Handle<{ round: PicksRound; index: number; list: Li
   }
 }
 
-function VerdictText(handle: Handle<{ round: VerdictRound; list: List; heading: string }>) {
+function VerdictText(handle: Handle<{ round: VerdictRound; letter: Letter; heading: string }>) {
   return () => {
-    const { round, list, heading } = handle.props
-    const { verdict, reason } = sideOf(round, list)
+    const { round, letter, heading } = handle.props
+    const { verdict, reason } = sideOf(round, letter)
     return (
       <>
         <h3>{heading}</h3>
@@ -130,11 +136,11 @@ function VerdictText(handle: Handle<{ round: VerdictRound; list: List; heading: 
   }
 }
 
-// Every round, its two sides next to each other.
+// Every round, its sides next to each other.
 function Rounds(
   handle: Handle<{
     result: ComparisonResult
-    side: (index: number, list: List) => RemixNode
+    side: (index: number, letter: Letter) => RemixNode
     foot?: (index: number) => RemixNode
   }>,
 ) {
@@ -146,9 +152,9 @@ function Rounds(
           <section key={index} mix={adminSectionStyle}>
             {'rating' in round ? <VerdictRoundHead round={round} /> : <h2>Round {index + 1}</h2>}
             <div mix={listsStyle}>
-              {LISTS.map((list) => (
-                <div key={list} mix={cardStyle}>
-                  {side(index, list)}
+              {lettersOf(round).map((letter) => (
+                <div key={letter} mix={cardStyle}>
+                  {side(index, letter)}
                 </div>
               ))}
             </div>
@@ -164,32 +170,27 @@ function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult 
   return () => {
     const { comparisonId, result } = handle.props
     const verdicts = result.kind === 'verdict'
-    const noun = verdicts ? 'Answer' : 'List'
     return (
       <form method="post" action={routes.admin.compare.answer.href({ comparisonId: String(comparisonId) })}>
         <p mix={adminLeadStyle}>
-          {verdicts
-            ? 'For each title, say which answer is truer to you. '
-            : 'Read each description, tick what you’d want to try, then say which list is better. '}
-          Your choices are final: the next page says which was which.
+          {verdicts ? 'Pick the answer truest to you.' : 'Tick what you’d try, then pick the best list.'}
         </p>
         <Rounds
           result={result}
-          side={(index, list) =>
+          side={(index, letter) =>
             result.kind === 'verdict' ? (
-              <VerdictText round={result.rounds[index]} list={list} heading={`Answer ${list}`} />
+              <VerdictText round={result.rounds[index]} letter={letter} heading={`Answer ${letter}`} />
             ) : (
-              <PicksBallot round={result.rounds[index]} index={index} list={list} />
+              <PicksBallot round={result.rounds[index]} index={index} letter={letter} />
             )
           }
           foot={(index) => (
-            <ChoiceGroup legend={`Better ${noun.toLowerCase()}`} layout="row">
-              <RadioOption name={`better-${index}`} value="A" required>
-                {noun} A
-              </RadioOption>
-              <RadioOption name={`better-${index}`} value="B" required>
-                {noun} B
-              </RadioOption>
+            <ChoiceGroup legend="Best" layout="row">
+              {lettersOf(result.rounds[index]).map((letter) => (
+                <RadioOption key={letter} name={`better-${index}`} value={letter} required>
+                  {letter}
+                </RadioOption>
+              ))}
               <RadioOption name={`better-${index}`} value="same" required>
                 No difference
               </RadioOption>
@@ -198,7 +199,7 @@ function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult 
         />
         <div mix={adminSectionStyle}>
           <Button type="submit" variant="primary">
-            Finish and see which was which
+            Finish
           </Button>
         </div>
       </form>
@@ -223,64 +224,48 @@ function AddedList(handle: Handle<{ heading: string; lines: string[] }>) {
   }
 }
 
-function Reveal(handle: Handle<{ result: ComparisonResult; answers: ComparisonAnswers }>) {
+function Reveal(handle: Handle<{ levers: string; result: ComparisonResult; answers: ComparisonAnswers }>) {
   return () => {
-    const { result, answers } = handle.props
+    const { levers, result, answers } = handle.props
     const preferred = preferredOf(result, answers)
     const wanted = wantedOf(result, answers)
-    const added = result.added ?? []
     const distance = result.kind === 'verdict' ? distanceFromRatings(result.rounds) : null
-    const named = (index: number, list: List) =>
-      result.rounds[index].changedIs === list ? 'Changed' : 'Today’s'
+    const names = ['Today’s', ...levers.split('|').map(leverLabels)]
+    const named = (index: number, letter: Letter) => names[sideAt(result.rounds[index], letter)!]
 
     return (
       <>
         <div mix={cardStyle}>
-          <h3>What you chose</h3>
-          <ul>
-            <li>
-              Better: changed {preferred.changed}, today’s {preferred.today}, no difference {preferred.same}
-            </li>
-            {distance ? (
-              <li>
-                Points away from your ratings on average: changed {distance.changed.toFixed(1)}, today’s{' '}
-                {distance.today.toFixed(1)}
-                <span mix={adminRowNoteStyle}>
-                  Lower is closer. A few titles is a small sample, so only a clear gap means much.
-                </span>
-              </li>
-            ) : (
-              <li>
-                Titles you’d try: changed {wanted.changed}, today’s {wanted.today}
-              </li>
-            )}
-          </ul>
-        </div>
-
-        {added.length > 0 && (
-          <section mix={adminSectionStyle}>
-            <h2>What was added</h2>
-            {result.kind === 'verdict' && (
-              <p mix={adminLeadStyle}>Each title was left out of this when it was the one asked about.</p>
-            )}
-            <div mix={listsStyle}>
-              {added.map(({ heading, lines }) => (
-                <AddedList key={heading} heading={heading} lines={lines} />
+          <table mix={adminTableStyle}>
+            <thead>
+              <tr>
+                <th />
+                <th class="count">Rounds won</th>
+                <th class="count">{distance ? 'Points off' : 'You’d try'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {names.map((name, side) => (
+                <tr key={name}>
+                  <td>{name}</td>
+                  <td class="count">{preferred.sides[side]}</td>
+                  <td class="count">{distance ? distance[side].toFixed(1) : wanted[side]}</td>
+                </tr>
               ))}
-            </div>
-          </section>
-        )}
+            </tbody>
+          </table>
+        </div>
 
         <Rounds
           result={result}
-          side={(index, list) =>
+          side={(index, letter) =>
             result.kind === 'verdict' ? (
-              <VerdictText round={result.rounds[index]} list={list} heading={named(index, list)} />
+              <VerdictText round={result.rounds[index]} letter={letter} heading={named(index, letter)} />
             ) : (
               <>
-                <h3>{named(index, list)}</h3>
+                <h3>{named(index, letter)}</h3>
                 <ul>
-                  {sideOf(result.rounds[index], list).map((pick, position) => (
+                  {sideOf(result.rounds[index], letter).map((pick, position) => (
                     <li key={position}>
                       {titled(pick)}
                       <span mix={adminRowNoteStyle}>{pick.reason}</span>
@@ -293,12 +278,20 @@ function Reveal(handle: Handle<{ result: ComparisonResult; answers: ComparisonAn
           foot={(index) =>
             result.kind === 'verdict' &&
             result.rounds[index].inCommon.length > 0 && (
-              <p mix={adminRowNoteStyle}>
-                In common with others you rated: {result.rounds[index].inCommon.join(', ')}
-              </p>
+              <p mix={adminRowNoteStyle}>Shared: {result.rounds[index].inCommon.join(', ')}</p>
             )
           }
         />
+
+        {result.added.length > 0 && (
+          <Collapsible summary="What was added" heading mix={adminSectionStyle}>
+            <div mix={listsStyle}>
+              {result.added.map(({ heading, lines }) => (
+                <AddedList key={heading} heading={heading} lines={lines} />
+              ))}
+            </div>
+          </Collapsible>
+        )}
       </>
     )
   }
@@ -319,7 +312,7 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
     return (
       <Page
         title="Compare prompts"
-        heading={comparisonName(comparison)}
+        heading={comparisonSubject(comparison)}
         displayName={displayName}
         back={{ href: routes.admin.compare.index.href(), label: '← Compare prompts' }}
         head={
@@ -334,13 +327,13 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
         {running && (
           <div mix={cardStyle}>
             <h3>{comparison.progress}…</h3>
-            <p>This page updates itself. You can leave and come back.</p>
+            <p>You can leave and come back.</p>
             <PageRefresher everyMs={5000} />
           </div>
         )}
         {comparison.status === 'failed' && <div mix={css(card({ tone: 'danger' }))}>{comparison.error}</div>}
         {result && !answers && <Ballot comparisonId={comparison.id} result={result} />}
-        {result && answers && <Reveal result={result} answers={answers} />}
+        {result && answers && <Reveal levers={comparison.levers} result={result} answers={answers} />}
       </Page>
     )
   }
