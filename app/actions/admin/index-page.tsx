@@ -28,6 +28,11 @@ const SECTIONS = [
     label: 'Run metrics',
     note: 'How long recommendation runs take, and which calls to Claude they needed.',
   },
+  {
+    href: routes.admin.compare.index.href(),
+    label: 'Compare prompts',
+    note: 'Judge picks and answers made from your own log, to find what makes them better.',
+  },
 ]
 
 export function AdminIndexPage(handle: Handle<{ displayName: string }>) {

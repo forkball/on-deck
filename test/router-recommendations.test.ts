@@ -3,6 +3,7 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import { followUser } from '../app/data/follows.ts'
+import { recordLuckyDraw } from '../app/data/recommendations/dailyLimit.ts'
 import { loginAs, post } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
@@ -67,4 +68,16 @@ describe('friends in a run', { skip: skipWithoutDatabase, concurrency: true }, (
       })
     })
   }
+
+  it('refuses a second lucky draw after one that failed, from either page', async () => {
+    const drawer = await loginAs('router-lucky-spent')
+    userIds.push(drawer.user.id)
+    await recordLuckyDraw(db, drawer.user.id)
+
+    for (const origin of ['lucky_page', '']) {
+      const response = await post('/recommendations/lucky', { origin }, drawer.cookie)
+      assert.equal(response.status, 429)
+      assert.equal(response.body.match(/used today.{1,6}s lucky draw/g)?.length, 1)
+    }
+  })
 })

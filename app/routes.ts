@@ -159,6 +159,13 @@ export const routes = route({
       // The cleanup for a flag the catalog no longer defines: its stored
       // rollout and assignments. Refused for a flag still defined.
     }),
+    // Blind tests, on the admin's own log, of changes to what the model is told.
+    compare: route('compare', {
+      index: get('/'),
+      start: post('/'),
+      show: get(':comparisonId'),
+      answer: post(':comparisonId'),
+    }),
     // Who is an admin, and making someone one or taking it away.
     admins: route('admins', {
       index: get('/'),

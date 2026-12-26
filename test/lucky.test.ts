@@ -4,6 +4,7 @@ import { before, describe, it } from 'node:test'
 import { db, pool } from '../app/data/db.ts'
 import type { UserLogEntry } from '../app/data/mediaItems.ts'
 import { buildExclusions } from '../app/data/recommendations/exclusions.ts'
+import { recordLuckyDraw } from '../app/data/recommendations/dailyLimit.ts'
 import { getLuckyState, LUCKY_WINDOW_MS } from '../app/data/recommendations/lucky.ts'
 import {
   findUnusedDuplicateRun,
@@ -226,7 +227,7 @@ describe("I'm feeling lucky", { skip: skipWithoutDatabase }, () => {
     assert.equal(state.pick, null)
   })
 
-  it('does not spend the draw on a run that came back with nothing', async () => {
+  it('does not show a run that came back with nothing', async () => {
     const empty = await newUser('empty')
     await saveRun(db, {
       requestingUserId: empty.id,
@@ -240,8 +241,19 @@ describe("I'm feeling lucky", { skip: skipWithoutDatabase }, () => {
 
     const state = await getLuckyState(empty)
 
-    assert.equal(state.available, true, 'there is nothing to show for it, so it cannot be today’s pick')
     assert.equal(state.pick, null)
+  })
+
+  it('refuses a second draw after one that failed', async () => {
+    const failed = await newUser('failed')
+    await recordLuckyDraw(db, failed.id)
+
+    const state = await getLuckyState(failed)
+
+    assert.equal(state.pick, null)
+    assert.equal(state.available, false)
+    assert.ok(state.nextAt! > Date.now())
+    assert.equal((await getLuckyState({ ...failed, is_admin: true })).available, true)
   })
 
   it("keeps today's pick when ordinary runs fill the cap", async () => {

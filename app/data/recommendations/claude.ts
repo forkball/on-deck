@@ -24,6 +24,20 @@ export function wasTooMuchToAnswer(error: unknown): boolean {
   return error instanceof APIError && (error.status === 413 || /prompt is too long/i.test(error.message))
 }
 
+// The models the app may call, each with the one that answers when its safety
+// classifier declines a request. Named rather than left to `fallbacks: 'default'`,
+// where Anthropic picks, so no request can land on a model nobody chose. The API
+// refuses a request naming a fallback its model doesn't allow.
+const FALLBACK_FOR = {
+  'claude-opus-5-5': 'claude-opus-4-8',
+  'claude-sonnet-5-5': 'claude-sonnet-5',
+} as const
+
+type StructuredRequest = Omit<
+  Anthropic.Beta.MessageCreateParamsNonStreaming,
+  'model' | 'fallbacks' | 'betas'
+> & { model: keyof typeof FALLBACK_FOR }
+
 const TIGHT_BUDGET_RATIO = 0.9
 
 // max_tokens caps the reasoning and the JSON together — `thinking` is unset and
@@ -47,12 +61,11 @@ function recordUsage(name: string, maxTokens: number, response: Anthropic.Beta.B
 // The API reports what a call spent, never what it was allowed, so the budget
 // has to be read off the request to be measured against.
 //
-// Every call opts into server-side refusal fallbacks: a request a safety
-// classifier declines is re-run on a model chosen by the decline's category,
-// rather than failing the run. Only the beta endpoint takes them.
+// Every call opts into server-side refusal fallbacks, so a declined request is
+// re-run rather than failing the run. Only the beta endpoint takes them.
 export async function requestStructured<T>(
   name: string,
-  params: Anthropic.Beta.MessageCreateParamsNonStreaming,
+  params: StructuredRequest,
   // Handed the answer as it arrived, before parsing. The picks call keeps it, so a
   // run that came back wrong can be read rather than guessed at — see
   // transcripts.ts.
@@ -61,7 +74,7 @@ export async function requestStructured<T>(
   const response = await track(name, () =>
     claude.beta.messages.create({
       betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      fallbacks: [{ model: FALLBACK_FOR[params.model] }],
       ...params,
     }),
   )

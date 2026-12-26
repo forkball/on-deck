@@ -41,7 +41,7 @@ export type GenerateRecommendationsFormProps = {
   seriesTypes: string[]
   // How many picks a full run comes back with.
   shortlistCount: number
-  // "3 of 5 runs left today", already phrased — the fallback once the cap is
+  // "1 of 3 runs left today", already phrased — the fallback once the cap is
   // spent (or for an account with no cap, where it's empty). While runs
   // remain, runsRemaining/runsLimit take over so the count renders as a pill.
   runsLeftLabel: string
@@ -262,7 +262,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               hint={
                 <>
                   {`One ${itemNoun} nobody in the run has logged.`}
-                  {!luckyAvailable && <div>Already drawn — another in {luckyWaitLabel}.</div>}
+                  {!luckyAvailable && <div>Today’s is used — another in {luckyWaitLabel}.</div>}
                 </>
               }
             >

@@ -17,10 +17,11 @@ import {
   parseTasteVerdict,
   serializeSourceTypes,
   sourcesSignature,
-  tasteExamples,
   VERDICT_SCHEMA,
   verdictItemFacts,
+  verdictSource,
   type TasteVerdictKind,
+  type VerdictPromptInput,
 } from './prompt.ts'
 
 export interface ShownTasteVerdict {
@@ -84,6 +85,28 @@ async function logChangedSince(userId: number, mediaTypes: MediaType[], since: n
   return rows[0]?.changed ?? false
 }
 
+export async function requestVerdict(
+  input: VerdictPromptInput,
+): Promise<{ verdict: TasteVerdictKind; reason: string }> {
+  const answer = await requestStructured<{ verdict: unknown; reason: unknown }>('verdict.model', {
+    model: 'claude-opus-5-5',
+    // Shared with the thinking. The answer is two fields; the rest is room to
+    // weigh the profiles against the title without running out mid-answer.
+    max_tokens: 8000,
+    output_config: {
+      // A short judgment asked while someone waits on the page.
+      effort: 'low',
+      format: { type: 'json_schema', schema: VERDICT_SCHEMA },
+    },
+    messages: [{ role: 'user', content: buildVerdictPrompt(input) }],
+  })
+
+  const verdict = parseTasteVerdict(answer.verdict)
+  const reason = typeof answer.reason === 'string' ? answer.reason.trim() : ''
+  if (!verdict || !reason) throw new Error(`verdict.model answered off the schema: ${JSON.stringify(answer)}`)
+  return { verdict, reason }
+}
+
 // `beforeModelCall` is where the caller charges the daily cap: after the stored
 // answer has been ruled out, so re-asking an unchanged question is free, and
 // before the call, so a call that fails has still been paid for.
@@ -136,35 +159,13 @@ export async function askTasteVerdict(
   }
 
   await beforeModelCall()
-  const answer = await requestStructured<{ verdict: unknown; reason: unknown }>('verdict.model', {
-    model: 'claude-opus-5-5',
-    // Shared with the thinking. The answer is two fields; the rest is room to
-    // weigh the profiles against the title without running out mid-answer.
-    max_tokens: 8000,
-    output_config: {
-      // A short judgment asked while someone waits on the page.
-      effort: 'low',
-      format: { type: 'json_schema', schema: VERDICT_SCHEMA },
-    },
-    messages: [
-      {
-        role: 'user',
-        content: buildVerdictPrompt({
-          mediaType,
-          sources: profiles.map(({ mediaType: type, profile }) => ({
-            mediaType: type,
-            profile,
-            examples: tasteExamples(profile.log, settings, item.id),
-          })),
-          item: facts,
-        }),
-      },
-    ],
+  const { verdict, reason } = await requestVerdict({
+    mediaType,
+    sources: profiles.map(({ mediaType: type, profile }) =>
+      verdictSource(type, profile, profile.log, settings, item),
+    ),
+    item: facts,
   })
-
-  const verdict = parseTasteVerdict(answer.verdict)
-  const reason = typeof answer.reason === 'string' ? answer.reason.trim() : ''
-  if (!verdict || !reason) throw new Error(`verdict.model answered off the schema: ${JSON.stringify(answer)}`)
 
   await saveTasteVerdict({
     user_id: user.id,

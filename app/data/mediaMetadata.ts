@@ -139,3 +139,12 @@ export function parseMediaMetadata(metadata: unknown): MediaMetadata {
     return emptyMetadata()
   }
 }
+
+// Everyone credited with making it, whichever field the provider filled.
+export function creatorsOf(meta: MediaMetadata): string[] {
+  return meta.creators.length ? meta.creators : meta.creator ? [meta.creator] : []
+}
+
+export function castOf(meta: MediaMetadata): string[] {
+  return meta.cast.map((member) => member.name)
+}

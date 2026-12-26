@@ -1,12 +1,19 @@
 import { and, eq, gte, lt } from 'remix/data-table'
 
 import type { Db } from '../db.ts'
-import { profileRebuildUsage, recommendationRunUsage, tasteVerdictUsage, type User } from '../schema.ts'
+import {
+  luckyDrawUsage,
+  profileRebuildUsage,
+  recommendationRunUsage,
+  tasteVerdictUsage,
+  type User,
+} from '../schema.ts'
 
-export const RUNS_PER_DAY = 5
+export const RUNS_PER_DAY = 3
 
+// Never more than a day's allowance, or a large enough group could never run.
 export function runCostFor(memberCount: number): number {
-  return Math.max(1, Math.ceil(memberCount / 2))
+  return Math.min(RUNS_PER_DAY, Math.max(1, Math.ceil(memberCount / 2)))
 }
 
 export const LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -23,7 +30,11 @@ export type DailyRunAllowance = { unlimited: true } | DailyRunsUsed
 
 // Every daily cap is rows in a table of this shape: one per thing spent, swept
 // once it falls out of the window.
-type UsageTable = typeof recommendationRunUsage | typeof profileRebuildUsage | typeof tasteVerdictUsage
+type UsageTable =
+  | typeof luckyDrawUsage
+  | typeof recommendationRunUsage
+  | typeof profileRebuildUsage
+  | typeof tasteVerdictUsage
 
 async function allowanceFrom(
   db: Db,
@@ -64,12 +75,23 @@ export function getDailyRunAllowance(db: Db, user: User): Promise<DailyRunAllowa
   return allowanceFrom(db, recommendationRunUsage, user, RUNS_PER_DAY)
 }
 
-// Charged on save rather than on enqueue, so a run that died partway costs
-// nothing. That is only safe because a user can have at most one run in flight
-// — see the partial unique index on recommendation_jobs — so at most one
-// uncounted run exists at a time and the check before enqueueing sees it.
+// Charged when the model is asked rather than on enqueue, so a run that never
+// got that far costs nothing. That is only safe because a user can have at most
+// one run in flight — see the partial unique index on recommendation_jobs — so
+// at most one uncounted run exists at a time and the check before enqueueing
+// sees it.
 export function recordRunAgainstDailyLimit(db: Db, userId: number, cost = 1): Promise<void> {
   return recordUsage(db, recommendationRunUsage, userId, cost)
+}
+
+const LUCKY_DRAWS_PER_DAY = 1
+
+export function getLuckyDrawAllowance(db: Db, user: User): Promise<DailyRunAllowance> {
+  return allowanceFrom(db, luckyDrawUsage, user, LUCKY_DRAWS_PER_DAY)
+}
+
+export function recordLuckyDraw(db: Db, userId: number): Promise<void> {
+  return recordUsage(db, luckyDrawUsage, userId)
 }
 
 export const PROFILE_REBUILDS_PER_DAY = 5
@@ -82,9 +104,9 @@ export function recordProfileRebuild(db: Db, userId: number): Promise<void> {
   return recordUsage(db, profileRebuildUsage, userId)
 }
 
-// Higher than the others: one is a single short call, and it is asked while
+// Higher than a run's: one is a single short call, and it is asked while
 // browsing, a title at a time.
-const TASTE_VERDICTS_PER_DAY = 20
+const TASTE_VERDICTS_PER_DAY = 5
 
 export function getTasteVerdictAllowance(db: Db, user: User): Promise<DailyRunAllowance> {
   return allowanceFrom(db, tasteVerdictUsage, user, TASTE_VERDICTS_PER_DAY)

@@ -1,7 +1,7 @@
-import { pool } from '../db.ts'
+import { db, pool } from '../db.ts'
 import type { MediaType } from '../mediaItems.ts'
 import type { User } from '../schema.ts'
-import { LIMIT_WINDOW_MS } from './dailyLimit.ts'
+import { getLuckyDrawAllowance, LIMIT_WINDOW_MS, timeUntil } from './dailyLimit.ts'
 
 // One roll a day, on the same rolling 24-hour window the run and rebuild caps
 // use. A calendar day would need a timezone this app doesn't collect — the
@@ -29,8 +29,8 @@ export interface LuckyPick {
 }
 
 export interface LuckyState {
-  // Null until the first roll of the window. The button and the card are two
-  // views of this one field: a pick means "here's today's", none means "go".
+  // Null until the first roll of the window, and after one that failed: `available`
+  // tells the two apart.
   pick: LuckyPick | null
   available: boolean
   // When the next roll frees up. Null whenever one is available now.
@@ -53,9 +53,7 @@ interface LuckyRow {
 //
 // Joined rather than left-joined to user_recommendations on purpose: a lucky run
 // that came back with nothing (every candidate dropped by the gates) matches no
-// row here, so it neither shows as today's pick nor spends the day. There is
-// nothing to show for it, and the point of the feature is that a click produces
-// something.
+// row here, so it doesn't show as today's pick. There is nothing to show for it.
 //
 // `rank asc` with `limit 1` rather than an assumption of one row: a lucky run
 // carries a single pick today, and this stays correct if that ever changes.
@@ -95,12 +93,17 @@ async function findLuckyPick(userId: number, since: number): Promise<LuckyPick |
 // Admins are exempt from the cap, the same way they are exempt from the run and
 // rebuild caps — see dailyLimit.ts. They still see their latest pick.
 export async function getLuckyState(user: User, now: number = Date.now()): Promise<LuckyState> {
-  const pick = await findLuckyPick(user.id, now - LUCKY_WINDOW_MS)
-  const available = pick == null || user.is_admin
+  const [pick, draws] = await Promise.all([
+    findLuckyPick(user.id, now - LUCKY_WINDOW_MS),
+    getLuckyDrawAllowance(db, user),
+  ])
+  if (draws.unlimited || (pick == null && draws.remaining > 0)) return { pick, available: true, nextAt: null }
 
-  return {
-    pick,
-    available,
-    nextAt: available || pick == null ? null : pick.createdAt + LUCKY_WINDOW_MS,
-  }
+  return { pick, available: false, nextAt: pick ? pick.createdAt + LUCKY_WINDOW_MS : draws.resetsAt }
+}
+
+// Doesn't say a pick was drawn: the draw may have failed, or still be running.
+export function luckySpentMessage({ nextAt }: LuckyState): string {
+  const wait = nextAt == null ? '' : ` The next one frees up in about ${timeUntil(nextAt)}.`
+  return `You've used today's lucky draw.${wait}`
 }

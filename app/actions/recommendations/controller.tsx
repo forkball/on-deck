@@ -12,7 +12,7 @@ import { syncLetterboxdBeforeReading } from '../../data/imports/letterboxdSync.t
 import { loadLoggedTypesByUser } from '../../data/mediaItems.ts'
 import { getDailyRunAllowance, runCostFor, timeUntil } from '../../data/recommendations/dailyLimit.ts'
 import { enqueueJob, getJob, phaseLabels, type GenerationJob } from '../../data/recommendations/jobs.ts'
-import { getLuckyState, LUCKY_RUN_NAME } from '../../data/recommendations/lucky.ts'
+import { getLuckyState, LUCKY_RUN_NAME, luckySpentMessage } from '../../data/recommendations/lucky.ts'
 import type { User } from '../../data/schema.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { describeMissingLogs, findMembersMissingSourceLogs } from '../../data/recommendations/missingLogs.ts'
@@ -487,12 +487,10 @@ export default createController(routes.recommendations, {
       const lucky = await getLuckyState(auth.identity)
       if (!lucky.available) {
         return context.render(
-          await renderFailure(
-            mediaType,
-            lucky.nextAt == null
-              ? `You've already drawn today's lucky pick.`
-              : `You've already drawn today's lucky pick — the next one frees up in about ${timeUntil(lucky.nextAt)}.`,
-          ),
+          // The draw page says so itself, in place of the form.
+          fromLuckyPage
+            ? await luckyDrawPage(db, auth.identity, mediaType)
+            : await renderFailure(mediaType, luckySpentMessage(lucky)),
           { status: 429 },
         )
       }
