@@ -3,6 +3,9 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import type { ComparisonResult } from '../app/data/promptComparison/compare.ts'
+import { MAX_RUNNING, startComparison } from '../app/data/promptComparison/comparisons.ts'
+import type { Lever } from '../app/data/promptComparison/levers.ts'
+import { users } from '../app/data/schema.ts'
 import { setUserAdmin } from '../app/data/users.ts'
 import { deleteUsers, skipWithoutDatabase, type TestUser } from './support/db.ts'
 import { get, loginAs, post } from './support/router.ts'
@@ -178,9 +181,29 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     assert.match(await textOf(path), /interrupted partway/)
   })
 
-  it('refreshes while running, and allows only one at a time', async () => {
+  it('refreshes while running', async () => {
     const path = await insert(null)
     assert.match((await get(path, admin.cookie)).body, /page-refresher/)
-    await assert.rejects(insert(null), /one_running_per_user/)
+  })
+
+  it('runs several at once, but not the same one twice or more than its limit', async () => {
+    const user = (await db.findOne(users, { where: { id: admin.user.id } }))!
+    const running = () =>
+      pool.query("select id from prompt_comparisons where user_id = $1 and status = 'running'", [
+        admin.user.id,
+      ])
+    const start = (levers: string[]) =>
+      startComparison(db, user, { kind: 'picks', mediaType: 'movie', setups: [levers as Lever[]] })
+    await pool.query('delete from prompt_comparisons where user_id = $1', [admin.user.id])
+
+    await insert(null)
+    assert.equal(await start(['people']), null)
+    assert.equal((await running()).rowCount, 1)
+
+    await insert(null, { levers: 'titles' })
+    await insert(null, { levers: 'genres' })
+    assert.equal((await running()).rowCount, MAX_RUNNING)
+    assert.equal(await start(['recent']), null)
+    assert.equal((await running()).rowCount, MAX_RUNNING)
   })
 })

@@ -12,6 +12,8 @@ const log = logger('comparison')
 const HEARTBEAT_MS = 20_000
 const STALE_MS = 3 * 60_000
 
+export const MAX_RUNNING = 3
+
 async function failStale(userId: number): Promise<void> {
   await pool.query(
     `update prompt_comparisons
@@ -72,9 +74,9 @@ export function scoresOf(comparisons: PromptComparison[]): Score[] {
   )
 }
 
-// The new comparison's id, its work carrying on behind it, or null when one is
-// already running. The insert decides, against the partial unique index, so two
-// requests together can't both start one.
+// The new comparison's id, its work carrying on behind it, or null when the same
+// one or MAX_RUNNING others are running. A partial unique index refuses the same
+// one, so a double tap can't start it twice.
 export async function startComparison(
   db: Db,
   user: User,
@@ -83,10 +85,11 @@ export async function startComparison(
   await failStale(user.id)
   const { rows } = await pool.query<{ id: number }>(
     `insert into prompt_comparisons (user_id, kind, media_type, levers, status, progress, created_at, updated_at)
-     values ($1, $2, $3, $4, 'running', 'Starting', $5, $5)
-     on conflict (user_id) where status = 'running' do nothing
+     select $1::integer, $2, $3, $4, 'running', 'Starting', $5::bigint, $5::bigint
+      where (select count(*) from prompt_comparisons where user_id = $1 and status = 'running') < $6
+     on conflict (user_id, kind, media_type, levers) where status = 'running' do nothing
      returning id`,
-    [user.id, kind, mediaType, serializeSetups(setups), Date.now()],
+    [user.id, kind, mediaType, serializeSetups(setups), Date.now(), MAX_RUNNING],
   )
   if (!rows[0]) return null
   const { id } = rows[0]

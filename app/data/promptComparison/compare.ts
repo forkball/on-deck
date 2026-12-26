@@ -41,8 +41,24 @@ const log = logger('comparison')
 const VERDICT_ROUNDS = 8
 const PICKS_ROUNDS = 3
 
-// How many rounds ask at once, since these share the members' rate limit.
-const ROUNDS_AT_ONCE = 4
+// How many rounds ask at once, over every comparison running here, since they
+// share the members' rate limit.
+const ROUNDS_AT_ONCE = 6
+let asking = 0
+const waiting: (() => void)[] = []
+
+async function inTurn<T>(round: () => Promise<T>): Promise<T> {
+  if (asking < ROUNDS_AT_ONCE) asking++
+  else await new Promise<void>((resolve) => waiting.push(resolve))
+  try {
+    return await round()
+  } finally {
+    // A waiting round takes this one's place, so the count stays as it is.
+    const next = waiting.shift()
+    if (next) next()
+    else asking--
+  }
+}
 
 export interface Round<Side> {
   // Today's, then each setup's in the order they were chosen.
@@ -104,11 +120,7 @@ function drawOrder(count: number): number[] {
 
 // One failed call costs its own round, not the calls the others have paid for.
 async function finishedRounds<T>(rounds: (() => Promise<T>)[]): Promise<T[]> {
-  const settled: PromiseSettledResult<T>[] = []
-  for (let start = 0; start < rounds.length; start += ROUNDS_AT_ONCE) {
-    const batch = rounds.slice(start, start + ROUNDS_AT_ONCE)
-    settled.push(...(await Promise.allSettled(batch.map((round) => round()))))
-  }
+  const settled = await Promise.allSettled(rounds.map(inTurn))
   const finished = settled.flatMap((round) => {
     if (round.status === 'fulfilled') return [round.value]
     log.warn('a round failed', round.reason)

@@ -11,6 +11,7 @@ import {
   answersOf,
   getComparison,
   listComparisons,
+  MAX_RUNNING,
   resultOf,
   scoresOf,
   startComparison,
@@ -73,7 +74,11 @@ export default createController(routes.admin.compare, {
       }
 
       const id = await startComparison(db, identity, { kind, mediaType, setups: parseSetups(chosen) })
-      if (id === null) return redirectWithOutcome(index, { error: 'A comparison is already running.' })
+      if (id === null) {
+        return redirectWithOutcome(index, {
+          error: `That comparison is already running, or ${MAX_RUNNING} others are. Wait for one to finish.`,
+        })
+      }
       return redirect(routes.admin.compare.show.href({ comparisonId: String(id) }), 303)
     },
 

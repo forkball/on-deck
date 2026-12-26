@@ -342,7 +342,7 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
         {running && (
           <div mix={cardStyle}>
             <h3>{comparison.progress}…</h3>
-            <p>This page updates itself. You can leave and come back.</p>
+            <p>This page updates itself. You can leave and come back, or start another.</p>
             <PageRefresher everyMs={5000} />
           </div>
         )}

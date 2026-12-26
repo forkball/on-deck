@@ -92,7 +92,7 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
         <p mix={adminLeadStyle}>
           Asks Claude from your own log: the way the app does today, and again with each setup you choose. You
           judge them side by side without being told which is which. It can take a few minutes, and you can
-          leave the page.
+          leave the page or start another.
         </p>
 
         {scores.length > 0 && <Scoreboard scores={scores} />}
