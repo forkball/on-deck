@@ -14,7 +14,7 @@ import {
   scoreboard,
   wantedOf,
 } from '../app/data/promptComparison/outcome.ts'
-import { findStandouts } from '../app/data/promptComparison/standouts.ts'
+import { findStandouts, withPeopleInCommon } from '../app/data/promptComparison/standouts.ts'
 let nextId = 1
 const logged = (
   rating: number | null,
@@ -59,6 +59,23 @@ describe('findStandouts', () => {
 
   it('is null for a log with nothing judged', () => {
     assert.equal(findStandouts([logged(null, { by: 'Anyone' })], ['creator']), null)
+  })
+})
+
+describe('withPeopleInCommon', () => {
+  it('keeps the judged titles that share someone, whatever each did on them', () => {
+    const made = logged(5, { by: 'Greta Gerwig' })
+    const stars = logged(2, { cast: ['Greta  Gerwig'] })
+    const log = [
+      made,
+      stars,
+      logged(4, { by: 'Nobody Else' }),
+      logged(null, { by: 'Unrated Twice' }),
+      logged(4, { by: 'Unrated Twice' }),
+      logged(4, { by: '黒澤明' }),
+      logged(4, { by: '宮崎駿' }),
+    ]
+    assert.deepEqual(withPeopleInCommon(log), [made, stars])
   })
 })
 
@@ -120,10 +137,10 @@ describe('levers', () => {
       logged(4, { title: 'Good' }),
     ]
     assert.deepEqual(
-      evidenceFor('titles', log)?.shown.map(({ lines }) => lines),
+      evidenceFor('titles', log, 'picks')?.shown.map(({ lines }) => lines),
       [['Best: 5', 'Good: 4'], ['Worst: 1']],
     )
-    assert.deepEqual(evidenceFor('recent', log)?.shown[0].lines, [
+    assert.deepEqual(evidenceFor('recent', log, 'picks')?.shown[0].lines, [
       'Newest: 3',
       'Best: 5',
       'Worst: 1',
@@ -137,16 +154,23 @@ describe('levers', () => {
       ...Array.from({ length: 4 }, () => logged(1, { by: 'Bob Maker', genres: ['musical'] })),
     ]
     for (const lever of EVIDENCE) {
-      const evidence = evidenceFor(lever, log)
+      const evidence = evidenceFor(lever, log, 'picks')
       assert.ok(evidence, lever)
       const prompt = JSON.stringify(evidence.prompt)
       for (const line of evidence.shown.flatMap(({ lines }) => lines)) assert.ok(prompt.includes(line), line)
     }
   })
 
+  it('never ask a verdict to suggest anything', () => {
+    const log = Array.from({ length: 8 }, (_, n) => logged(n < 4 ? 5 : 1, { genres: [n < 4 ? 'a' : 'b'] }))
+    for (const lever of ['titles', 'genres', 'recent'] as const) {
+      assert.doesNotMatch(JSON.stringify(evidenceFor(lever, log, 'verdict')!.prompt), /suggest/i)
+    }
+  })
+
   it('have nothing to say about a log with nothing judged', () => {
     for (const lever of EVIDENCE) {
-      assert.equal(evidenceFor(lever, [logged(null, { by: 'Anyone', genres: ['western'] })]), null)
+      assert.equal(evidenceFor(lever, [logged(null, { by: 'Anyone', genres: ['western'] })], 'picks'), null)
     }
   })
 })

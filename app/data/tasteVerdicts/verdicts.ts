@@ -87,15 +87,16 @@ async function logChangedSince(userId: number, mediaTypes: MediaType[], since: n
 
 export async function requestVerdict(
   input: VerdictPromptInput,
+  // A short judgment asked while someone waits on the page.
+  effort: 'low' | 'high' = 'low',
 ): Promise<{ verdict: TasteVerdictKind; reason: string }> {
   const answer = await requestStructured<{ verdict: unknown; reason: unknown }>('verdict.model', {
     model: 'claude-opus-5-5',
     // Shared with the thinking. The answer is two fields; the rest is room to
     // weigh the profiles against the title without running out mid-answer.
-    max_tokens: 8000,
+    max_tokens: effort === 'high' ? 16000 : 8000,
     output_config: {
-      // A short judgment asked while someone waits on the page.
-      effort: 'low',
+      effort,
       format: { type: 'json_schema', schema: VERDICT_SCHEMA },
     },
     messages: [{ role: 'user', content: buildVerdictPrompt(input) }],

@@ -27,19 +27,6 @@ function stateOf({ status, answers }: PromptComparison): string {
   return answers ? 'Answered' : 'Ready to judge'
 }
 
-// Which log a comparison reads, for the form of each kind.
-function LogChoice(handle: Handle<{ order: readonly MediaType[] }>) {
-  return () => (
-    <ChoiceGroup legend="Which log?" layout="row">
-      {handle.props.order.map((type, index) => (
-        <RadioOption key={type} name="mediaType" value={type} defaultChecked={index === 0}>
-          {mediaTypeUiFor(type).tabLabel}
-        </RadioOption>
-      ))}
-    </ChoiceGroup>
-  )
-}
-
 function Scoreboard(handle: Handle<{ scores: Score[] }>) {
   return () => (
     <section mix={adminSectionStyle}>
@@ -93,9 +80,25 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
         {scores.length > 0 && <Scoreboard scores={scores} />}
 
         <section mix={adminSectionStyle}>
-          <h2>Recommendations</h2>
+          <h2>New comparison</h2>
           <form method="post" action={routes.admin.compare.start.href()} mix={adminFormStyle}>
-            <input type="hidden" name="kind" value="picks" />
+            <ChoiceGroup legend="Test what?">
+              <RadioOption
+                name="kind"
+                value="picks"
+                defaultChecked
+                hint="Three rounds of two lists. You say which is better and what you’d try."
+              >
+                Recommendations
+              </RadioOption>
+              <RadioOption
+                name="kind"
+                value="verdict"
+                hint="Two answers about each of up to eight titles you have rated, measured against your ratings."
+              >
+                “Would you like it?”
+              </RadioOption>
+            </ChoiceGroup>
             <ChoiceGroup
               legend="Change what?"
               hint="Tick one to see what it does alone. Tick several to test them together."
@@ -106,26 +109,17 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
                 </CheckboxOption>
               ))}
             </ChoiceGroup>
-            <LogChoice order={order} />
+            <ChoiceGroup legend="Which log?" layout="row">
+              {order.map((type, index) => (
+                <RadioOption key={type} name="mediaType" value={type} defaultChecked={index === 0}>
+                  {mediaTypeUiFor(type).tabLabel}
+                </RadioOption>
+              ))}
+            </ChoiceGroup>
             <div>
               <Button type="submit" variant="primary">
-                Compare recommendations
+                Compare
               </Button>
-            </div>
-          </form>
-        </section>
-
-        <section mix={adminSectionStyle}>
-          <h2>“Would you like it?”</h2>
-          <p mix={adminLeadStyle}>
-            Asks about up to eight titles you have already rated, with and without the people behind them, and
-            measures the answers against your ratings.
-          </p>
-          <form method="post" action={routes.admin.compare.start.href()} mix={adminFormStyle}>
-            <input type="hidden" name="kind" value="verdict" />
-            <LogChoice order={order} />
-            <div>
-              <Button type="submit">Compare answers</Button>
             </div>
           </form>
         </section>

@@ -96,15 +96,17 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     )
     assert.match(response.location ?? '', /error=/)
   })
-  it('refuses recommendations with nothing changed', async () => {
+  it('refuses either kind with nothing changed', async () => {
     const { rows } = await pool.query<{ id: number }>(
       `insert into media_items (type, external_source, external_id, title, metadata, created_at)
        values ('movie', 'test', $1, 'Logged', '{}', 1) returning id`,
       [`compare-${admin.user.id}`],
     )
     await post(`/movies/${rows[0].id}/log`, { status: 'consumed' }, admin.cookie)
-    const response = await post('/admin/compare', { kind: 'picks', mediaType: 'movie' }, admin.cookie)
-    assert.match(response.location ?? '', /Tick/)
+    for (const kind of ['picks', 'verdict']) {
+      const response = await post('/admin/compare', { kind, mediaType: 'movie' }, admin.cookie)
+      assert.match(response.location ?? '', /Tick/)
+    }
     await pool.query('delete from user_media_interactions where media_item_id = $1', [rows[0].id])
     await pool.query('delete from media_items where id = $1', [rows[0].id])
   })

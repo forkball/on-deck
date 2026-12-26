@@ -57,7 +57,7 @@ export default createController(routes.admin.compare, {
       const parsed = s.parseSafe(startSchema, context.get(FormData))
       if (!parsed.success) return new Response('Invalid request', { status: 400 })
       const { kind, mediaType } = parsed.value
-      const levers = parseLevers(kind === 'verdict' ? 'people' : serializeLevers(parsed.value.lever))
+      const levers = parseLevers(serializeLevers(parsed.value.lever))
       const db = context.get(Database)
       const identity = context.get(Auth).identity
       const index = routes.admin.compare.index.href()
