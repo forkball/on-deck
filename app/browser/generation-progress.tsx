@@ -3,6 +3,8 @@ import { clientEntry, css, ref } from 'remix/component'
 import { Link } from '../ui/shared/form-controls.tsx'
 import { ProgressBar } from '../ui/shared/progress-bar.tsx'
 import { Spinner } from '../ui/shared/spinner.tsx'
+import { clock, WaitingDetail } from '../ui/shared/waiting.tsx'
+import { startClock } from './shared/start-clock.ts'
 
 // Polls for the stage a run is actually in. Every label comes from the server
 // having entered that stage, so progress can't run backwards or be invented.
@@ -15,16 +17,6 @@ const POLL_MS = 1200
 // stage while the run finishes fine behind it.
 const MAX_CONSECUTIVE_FAILURES = 8
 
-const TICK_MS = 1000
-
-// Long enough to read a line before the next one takes its place.
-const DETAIL_MS = 5000
-
-function clock(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
 // Every mark is this wide, so the labels line up beside the spinner.
 const markStyle = css({ display: 'inline-flex', justifyContent: 'center', flex: 'none', width: '14px' })
 
@@ -33,16 +25,6 @@ const summaryStyle = css({
   fontSize: '13px',
   color: 'var(--muted)',
   fontVariantNumeric: 'tabular-nums',
-})
-
-const detailStyle = css({
-  '@keyframes detail-in': { from: { opacity: 0, transform: 'translateY(3px)' }, to: { opacity: 1 } },
-  display: 'block',
-  fontSize: '13px',
-  fontWeight: 'normal',
-  color: 'var(--soft)',
-  animation: 'detail-in 0.4s ease-out',
-  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
 })
 
 const listStyle = css({
@@ -137,18 +119,6 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
     // was announcing is read out of this closure by the next render.
     function render(): void {
       void handle.update().catch(() => {})
-    }
-
-    // Counted from the browser's clock but never compared with the server's: the two
-    // can disagree, and a page left in the background ticks late.
-    function startClock(signal: AbortSignal) {
-      const offset = elapsedMs - performance.now()
-      const timer = setInterval(() => {
-        if (stopped) return clearInterval(timer)
-        elapsedMs = performance.now() + offset
-        render()
-      }, TICK_MS)
-      signal.addEventListener('abort', () => clearInterval(timer))
     }
 
     async function poll(signal: AbortSignal) {
@@ -286,7 +256,6 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
         const current = phases.indexOf(phase)
         const working = !stopped && !retrying
         const lines = handle.props.details[phase] ?? []
-        const turn = Math.floor((elapsedMs - phaseFromMs) / DETAIL_MS) % Math.max(1, lines.length)
 
         return (
           <>
@@ -320,10 +289,8 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
                     </span>
                     <span>
                       {labels[step]}
-                      {active && working && lines.length > 0 && (
-                        <span key={turn} aria-hidden="true" mix={detailStyle}>
-                          {lines[turn]}
-                        </span>
+                      {active && working && (
+                        <WaitingDetail lines={lines} elapsedMs={elapsedMs - phaseFromMs} />
                       )}
                     </span>
                   </li>
@@ -349,7 +316,12 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
             // A run that had already failed when the page loaded has nothing to poll for.
             ref((_node, signal) => {
               if (stopped) return
-              startClock(signal)
+              // Never compared with the server's clock: the two can disagree.
+              startClock(elapsedMs, signal, (ms) => {
+                if (stopped) return
+                elapsedMs = ms
+                render()
+              })
               void poll(signal)
             }),
           ]}
