@@ -11,7 +11,7 @@ import { createNotification } from '../notifications.ts'
 import { checkTitleUnlocksQuietly } from '../profileTitles/unlocks.ts'
 import { mediaItems, users } from '../schema.ts'
 import { displayLabel } from '../users.ts'
-import { recordRunAgainstDailyLimit, runCostFor } from './dailyLimit.ts'
+import { recordLuckyDraw, recordRunAgainstDailyLimit, runCostFor } from './dailyLimit.ts'
 import { CatalogUnavailableError, GenerationError } from './errors.ts'
 import { buildExclusions } from './exclusions.ts'
 import { phasesFor, type GenerationPhase } from './jobs.ts'
@@ -211,12 +211,14 @@ export async function generateRecommendations(
     // Counted before the call, since the call is what costs: a run that fails
     // after it has still been paid for.
     //
-    // A lucky run has its own once-a-day cap (lucky.ts). Charging both would let
-    // a spent general allowance block the button whose whole point is that it
-    // takes no thought.
-    if (!lucky && !checkpoint.charged) {
+    // A lucky run has its own once-a-day cap. Charging both would let a spent
+    // general allowance block the button whose whole point is that it takes no
+    // thought.
+    if (!checkpoint.charged) {
       await track('run.usage', () =>
-        recordRunAgainstDailyLimit(db, requestingUserId, runCostFor(memberUserIds.length)),
+        lucky
+          ? recordLuckyDraw(db, requestingUserId)
+          : recordRunAgainstDailyLimit(db, requestingUserId, runCostFor(memberUserIds.length)),
       )
       checkpoint = { ...checkpoint, charged: true }
       onCheckpoint(checkpoint)

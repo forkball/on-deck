@@ -2,7 +2,7 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
-import type { LuckyPick } from '../data/recommendations/lucky.ts'
+import { luckySpentMessage, type LuckyPick, type LuckyState } from '../data/recommendations/lucky.ts'
 import { mediaTypeUiFor } from '../mediaTypes.ts'
 import { withReturnTo } from '../ui/back-link.ts'
 import { Link } from '../ui/shared/form-controls.tsx'
@@ -23,6 +23,11 @@ export interface LuckyPickCardProps {
   // The card names itself by default. Pages that already head it with the label
   // turn that off, so it is on screen once.
   showLabel?: boolean
+}
+
+// Stands in for the way to draw when the day's is used and there is no pick.
+export function LuckyDrawSpent(handle: Handle<{ lucky: LuckyState }>) {
+  return () => <p mix={css({ ...card(), margin: 0 })}>{luckySpentMessage(handle.props.lucky)}</p>
 }
 
 export function LuckyPickCard(handle: Handle<LuckyPickCardProps>) {

@@ -9,7 +9,7 @@ import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { DrawLuckyForm } from '../../browser/draw-lucky-form.tsx'
 import type { FriendOption } from '../../browser/friend-picker.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
-import { LuckyPickCard } from '../lucky-pick-card.tsx'
+import { LuckyDrawSpent, LuckyPickCard } from '../lucky-pick-card.tsx'
 
 export interface LuckyPickPageProps {
   friends: FriendOption[]
@@ -63,6 +63,8 @@ export function LuckyPickPage(handle: Handle<LuckyPickPageProps>) {
             returnTo={routes.recommendations.luckyPage.href(null, { searchParams: { mediaType } })}
             showLabel={false}
           />
+        ) : !lucky.available ? (
+          <LuckyDrawSpent lucky={lucky} />
         ) : (
           <DrawLuckyForm
             friends={friends}

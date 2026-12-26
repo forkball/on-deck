@@ -82,8 +82,8 @@ describe('what a failed run costs', { skip: skipWithoutDatabase }, () => {
     )
     return saved
   }
-  async function charged(): Promise<number> {
-    const { rows } = await pool.query('select 1 from recommendation_run_usage where user_id = $1', [userId])
+  async function charged(table = 'recommendation_run_usage'): Promise<number> {
+    const { rows } = await pool.query(`select 1 from ${table} where user_id = $1`, [userId])
     return rows.length
   }
 
@@ -99,8 +99,9 @@ describe('what a failed run costs', { skip: skipWithoutDatabase }, () => {
   })
 
   it('leaves a lucky draw to its own cap', async () => {
-    await failedRun({}, true)
+    await failedRun(await failedRun({}, true), true)
     assert.equal(await charged(), 0)
+    assert.equal(await charged('lucky_draw_usage'), 1)
   })
 
   it('names the model a declined request is retried on', async () => {

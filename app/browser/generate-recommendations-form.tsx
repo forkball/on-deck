@@ -262,7 +262,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
               hint={
                 <>
                   {`One ${itemNoun} nobody in the run has logged.`}
-                  {!luckyAvailable && <div>Already drawn — another in {luckyWaitLabel}.</div>}
+                  {!luckyAvailable && <div>Today’s is used — another in {luckyWaitLabel}.</div>}
                 </>
               }
             >

@@ -266,6 +266,15 @@ export const tasteVerdictUsage = table({
   },
 })
 
+export const luckyDrawUsage = table({
+  name: 'lucky_draw_usage',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    user_id: c.integer().notNull().references('users', 'id'),
+    created_at: c.integer().notNull(),
+  },
+})
+
 export const recommendationRunMembers = table({
   name: 'recommendation_run_members',
   primaryKey: ['run_id', 'user_id'],
