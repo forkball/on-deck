@@ -37,6 +37,23 @@ export function judgedValue({ interaction }: UserLogEntry): number | null {
   return interaction.rating ?? (interaction.disliked ? DISLIKED_VALUE : null)
 }
 
+// The judged entries that share someone with another, in one pass: matching each
+// against the whole log would hold up the server on a long one.
+export function withPeopleInCommon(log: UserLogEntry[]): UserLogEntry[] {
+  const judged = log.flatMap((entry) => {
+    if (judgedValue(entry) == null || !entry.item) return []
+    const meta = parseMediaMetadata(entry.item.metadata)
+    const people = new Set([...creatorsOf(meta), ...castOf(meta)].map(normalizeName))
+    people.delete('')
+    return [{ entry, people }]
+  })
+  const seen = new Map<string, number>()
+  for (const name of judged.flatMap(({ people }) => [...people])) seen.set(name, (seen.get(name) ?? 0) + 1)
+  return judged.flatMap(({ entry, people }) =>
+    [...people].some((name) => seen.get(name)! > 1) ? [entry] : [],
+  )
+}
+
 // Null when nothing of these kinds stands out.
 export function findStandouts(log: UserLogEntry[], kinds: Kind[]): Standouts | null {
   const groups = new Map<string, { kind: Kind; name: string; works: Map<string, number[]> }>()

@@ -174,6 +174,8 @@ export interface VerdictSource {
   profile: TasteSummary
   examples: ReturnType<typeof tasteExamples>
   people: SharedPerson[]
+  // More of what their log says, sent only by the comparison at /admin/compare.
+  evidence?: Record<string, string | string[]>
 }
 
 export function verdictSource(
@@ -200,7 +202,7 @@ export interface VerdictPromptInput {
   item: ReturnType<typeof verdictItemFacts>
 }
 
-function describeSource({ mediaType, profile, examples, people }: VerdictSource): string {
+function describeSource({ mediaType, profile, examples, people, evidence }: VerdictSource): string {
   const plural = mediaTypeUiFor(mediaType).plural
   return (
     `## Their taste in ${plural}, written from their log\n` +
@@ -213,7 +215,8 @@ function describeSource({ mediaType, profile, examples, people }: VerdictSource)
     (people.length > 0
       ? `\n\nPeople behind the title below, with the ${plural} of theirs they've rated or disliked:\n` +
         JSON.stringify(people, null, 2)
-      : '')
+      : '') +
+    (evidence ? `\n\nMore from their log:\n${JSON.stringify(evidence, null, 2)}` : '')
   )
 }
 

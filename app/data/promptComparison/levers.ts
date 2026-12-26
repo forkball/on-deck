@@ -2,16 +2,18 @@ import type { UserLogEntry } from '../mediaItems.ts'
 import { parseMediaMetadata } from '../mediaMetadata.ts'
 import { findStandouts, judgedValue } from './standouts.ts'
 
-// What a comparison can add to today's recommendation prompt. Adding one is an
-// entry here, and a case in evidenceFor if it puts something in the prompt.
+export type ComparisonKind = 'verdict' | 'picks'
+
+// What a comparison can add to today's prompts. Adding one is an entry here, and
+// a case in evidenceFor and a line in NOTES if it puts something in the prompt.
 export const LEVERS = {
   people: {
     label: 'People',
-    hint: 'Directors, actors, authors and studios you rate above or below your average.',
+    hint: 'Directors, actors, authors and studios. A list gets those you rate above or below your average; “Would you like it?” gets those the title shares with others you rated.',
   },
   titles: {
     label: 'Favourite titles',
-    hint: 'Your highest and lowest rated titles by name. Today only the summary of your taste is sent.',
+    hint: 'Your highest and lowest rated titles by name, up to 45. Today a list gets none and “Would you like it?” up to 30.',
   },
   genres: { label: 'Genres', hint: 'Genres you rate above or below your average, with how often.' },
   recent: { label: 'Recent taste', hint: 'What you rated most recently, to lean towards your current mood.' },
@@ -41,8 +43,37 @@ export function leverLabels(value: string): string {
 // What one lever adds: fields for the member's profile in the prompt, and the
 // same shown on the page once the comparison is answered.
 export interface Evidence {
-  prompt: Record<string, unknown>
+  prompt: Record<string, string | string[]>
   shown: { heading: string; lines: string[] }[]
+}
+
+const NOTES: Record<ComparisonKind, Record<Exclude<Lever, 'effort'>, string>> = {
+  picks: {
+    people:
+      'A clue to what they respond to. Something else by one of these people is welcome where it ' +
+      'fits, but do not fill the list with them.',
+    genres:
+      'A low genre is one to be choosy in, not to avoid: they keep trying it. Suggest what is ' +
+      'exceptional there.',
+    titles:
+      'Ratings run 0.5 to 5. Look for what the highest share that the lowest lack, beyond genre. ' +
+      'They have finished all of these, so suggest none of them.',
+    recent:
+      'Newest first, ratings 0.5 to 5. Lean towards where their taste is now, without dropping the ' +
+      'rest of the profile. They have finished all of these, so suggest none of them.',
+  },
+  verdict: {
+    people: 'A clue to what they respond to, where one of these people is behind the title below.',
+    genres:
+      'A low genre counts against the title below only a little: they keep trying it, and the ' +
+      'exceptional ones can still land.',
+    titles:
+      'Ratings run 0.5 to 5. Look for what the highest share that the lowest lack, beyond genre, and ' +
+      'which of the two the title below is closer to.',
+    recent:
+      'Newest first, ratings 0.5 to 5. Give where their taste is now a little more weight, without ' +
+      'dropping the rest of the profile.',
+  },
 }
 
 const HIGHEST = 30
@@ -58,7 +89,12 @@ function titleLine({ item }: UserLogEntry, value: number): string {
 }
 
 // Null when the log has nothing to give this lever.
-export function evidenceFor(lever: Exclude<Lever, 'effort'>, log: UserLogEntry[]): Evidence | null {
+export function evidenceFor(
+  lever: Exclude<Lever, 'effort'>,
+  log: UserLogEntry[],
+  kind: ComparisonKind,
+): Evidence | null {
+  const note = NOTES[kind][lever]
   const judged = log.flatMap((entry) => {
     const value = judgedValue(entry)
     return value == null || !entry.item ? [] : [{ value, line: titleLine(entry, value) }]
@@ -72,9 +108,7 @@ export function evidenceFor(lever: Exclude<Lever, 'effort'>, log: UserLogEntry[]
           prompt: {
             people_rated_above_their_average: people.above,
             people_rated_below_their_average: people.below,
-            people_note:
-              'A clue to what they respond to. Something else by one of these people is welcome where it ' +
-              'fits, but do not fill the list with them.',
+            people_note: note,
           },
           shown: [
             { heading: 'People above your average', lines: people.above },
@@ -90,9 +124,7 @@ export function evidenceFor(lever: Exclude<Lever, 'effort'>, log: UserLogEntry[]
           prompt: {
             genres_rated_above_their_average: genres.above,
             genres_rated_below_their_average: genres.below,
-            genres_note:
-              'A low genre is one to be choosy in, not to avoid: they keep trying it. Suggest what is ' +
-              'exceptional there.',
+            genres_note: note,
           },
           shown: [
             { heading: 'Genres above your average', lines: genres.above },
@@ -118,9 +150,7 @@ export function evidenceFor(lever: Exclude<Lever, 'effort'>, log: UserLogEntry[]
         prompt: {
           titles_rated_highest: highest,
           titles_rated_lowest: lowest,
-          titles_note:
-            'Ratings run 0.5 to 5. Look for what the highest share that the lowest lack, beyond genre. ' +
-            'They have finished all of these, so suggest none of them.',
+          titles_note: note,
         },
         shown: [
           { heading: 'Highest rated', lines: highest },
@@ -134,9 +164,7 @@ export function evidenceFor(lever: Exclude<Lever, 'effort'>, log: UserLogEntry[]
       return {
         prompt: {
           rated_most_recently: recent,
-          recent_note:
-            'Newest first, ratings 0.5 to 5. Lean towards where their taste is now, without dropping the ' +
-            'rest of the profile. They have finished all of these, so suggest none of them.',
+          recent_note: note,
         },
         shown: [{ heading: 'Rated most recently', lines: recent }],
       }

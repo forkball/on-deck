@@ -162,7 +162,10 @@ describe('sharedPeople', () => {
     assert.match(prompt(arrival, log), /People behind the title below[\s\S]*Sicario[\s\S]*Amy Adams/)
     assert.match(prompt(arrival, log), /Who made it or stars in it counts only/)
     assert.doesNotMatch(prompt(item({}), log), /People behind|Who made it or stars/)
-    assert.doesNotMatch(prompt(arrival, log, false), /People behind|Who made it or stars|Amy Adams/)
+    assert.doesNotMatch(
+      prompt(arrival, log, false),
+      /People behind|Who made it or stars|Amy Adams|More from their log/,
+    )
   })
 })
 

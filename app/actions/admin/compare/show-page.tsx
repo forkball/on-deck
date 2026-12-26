@@ -228,6 +228,7 @@ function Reveal(handle: Handle<{ result: ComparisonResult; answers: ComparisonAn
     const { result, answers } = handle.props
     const preferred = preferredOf(result, answers)
     const wanted = wantedOf(result, answers)
+    const added = result.added ?? []
     const distance = result.kind === 'verdict' ? distanceFromRatings(result.rounds) : null
     const named = (index: number, list: List) =>
       result.rounds[index].changedIs === list ? 'Changed' : 'Today’s'
@@ -256,11 +257,14 @@ function Reveal(handle: Handle<{ result: ComparisonResult; answers: ComparisonAn
           </ul>
         </div>
 
-        {result.kind === 'picks' && result.added.length > 0 && (
+        {added.length > 0 && (
           <section mix={adminSectionStyle}>
             <h2>What was added</h2>
+            {result.kind === 'verdict' && (
+              <p mix={adminLeadStyle}>Each title was left out of this when it was the one asked about.</p>
+            )}
             <div mix={listsStyle}>
-              {result.added.map(({ heading, lines }) => (
+              {added.map(({ heading, lines }) => (
                 <AddedList key={heading} heading={heading} lines={lines} />
               ))}
             </div>
@@ -287,7 +291,8 @@ function Reveal(handle: Handle<{ result: ComparisonResult; answers: ComparisonAn
             )
           }
           foot={(index) =>
-            result.kind === 'verdict' && (
+            result.kind === 'verdict' &&
+            result.rounds[index].inCommon.length > 0 && (
               <p mix={adminRowNoteStyle}>
                 In common with others you rated: {result.rounds[index].inCommon.join(', ')}
               </p>

@@ -28,15 +28,13 @@ import { sameWorkKey } from '../titles.ts'
 import { displayLabel } from '../users.ts'
 import { withCredits } from './credits.ts'
 import { lookUpPicks, pickKey, type PickDetails } from './details.ts'
-import { evidenceFor, LEVERS, type Evidence, type Lever } from './levers.ts'
-import { judgedValue } from './standouts.ts'
+import { evidenceFor, LEVERS, type ComparisonKind, type Evidence, type Lever } from './levers.ts'
+import { judgedValue, withPeopleInCommon } from './standouts.ts'
 
 const log = logger('comparison')
 
 const VERDICT_ROUNDS = 8
 const PICKS_ROUNDS = 3
-
-export type ComparisonKind = 'verdict' | 'picks'
 
 interface Round<Side> {
   changed: Side
@@ -56,6 +54,7 @@ export interface VerdictRound extends Round<VerdictSide> {
   posterUrl: string | null
   // What they gave it. Null is a dislike without a number.
   rating: number | null
+  // Empty unless people were added.
   inCommon: string[]
 }
 
@@ -70,13 +69,13 @@ export interface ComparisonPick {
 export type PicksRound = Round<ComparisonPick[]>
 
 export type ComparisonResult =
-  | { kind: 'verdict'; rounds: VerdictRound[] }
+  // `added` is missing from results saved when people were all a verdict could add.
+  | { kind: 'verdict'; added?: Evidence['shown']; rounds: VerdictRound[] }
   | { kind: 'picks'; added: Evidence['shown']; rounds: PicksRound[] }
 
 export interface ComparisonChoice {
   kind: ComparisonKind
   mediaType: MediaType
-  // A verdict comparison is always of people.
   levers: Lever[]
 }
 
@@ -107,6 +106,27 @@ export function spreadByRating<T extends { value: number }>(cases: T[], count: n
   return Array.from({ length: count }, (_, n) => sorted[Math.round((n * (sorted.length - 1)) / (count - 1))])
 }
 
+// A lever with nothing behind it stops the run, or its score would be for a
+// prompt that never had it.
+function addedBy(levers: Lever[], log: UserLogEntry[], kind: ComparisonKind): Evidence {
+  const evidence = levers.flatMap((lever) => {
+    if (lever === 'effort') return []
+    // A verdict names the people its title shares instead: see sharedPeople.
+    if (lever === 'people' && kind === 'verdict') return []
+    const found = evidenceFor(lever, log, kind)
+    if (!found) {
+      throw new GenerationError(
+        `“${LEVERS[lever].label}” has nothing to add from this log. Rate more titles, or leave it out.`,
+      )
+    }
+    return [found]
+  })
+  return {
+    prompt: Object.assign({}, ...evidence.map(({ prompt }) => prompt)),
+    shown: evidence.flatMap(({ shown }) => shown),
+  }
+}
+
 export async function runComparison(input: ComparisonInput): Promise<ComparisonResult> {
   const { db, user, kind, mediaType, levers, onProgress } = input
   const settings = profileSettingsFor(user)
@@ -119,31 +139,27 @@ export async function runComparison(input: ComparisonInput): Promise<ComparisonR
     entries = await withCredits(entries, mediaType)
   }
 
+  const added = addedBy(levers, entries, kind)
   if (kind === 'verdict') {
     await onProgress('Asking about titles you have rated')
-    return { kind, rounds: await verdictRounds(entries, toTasteSummary(profile), settings, mediaType) }
+    const rounds = await verdictRounds({
+      entries,
+      profile: toTasteSummary(profile),
+      settings,
+      mediaType,
+      levers,
+    })
+    return { kind, added: added.shown, rounds }
   }
 
-  // A lever with nothing behind it stops the run, or its score would be for a
-  // prompt that never had it.
-  const evidence = levers.flatMap((lever) => {
-    if (lever === 'effort') return []
-    const found = evidenceFor(lever, entries)
-    if (!found) {
-      throw new GenerationError(
-        `“${LEVERS[lever].label}” has nothing to add from this log. Rate more titles, or leave it out.`,
-      )
-    }
-    return [found]
-  })
   await onProgress('Choosing picks')
   const member = { label: displayLabel(user), ...toTasteSummary(profile) }
   return {
     kind,
-    added: evidence.flatMap(({ shown }) => shown),
+    added: added.shown,
     rounds: await picksRounds({
       today: member,
-      changed: Object.assign({}, member, ...evidence.map(({ prompt }) => prompt)) as MemberProfile,
+      changed: { ...member, ...added.prompt },
       effort: levers.includes('effort') ? 'high' : 'medium',
       fullLog: profile.log,
       mediaType,
@@ -151,39 +167,46 @@ export async function runComparison(input: ComparisonInput): Promise<ComparisonR
   }
 }
 
-async function verdictRounds(
-  entries: UserLogEntry[],
-  profile: ReturnType<typeof toTasteSummary>,
-  settings: TasteProfileSettings,
-  mediaType: MediaType,
-): Promise<VerdictRound[]> {
-  const cases = entries.flatMap((entry) => {
-    const { item, interaction } = entry
+async function verdictRounds(input: {
+  entries: UserLogEntry[]
+  profile: ReturnType<typeof toTasteSummary>
+  settings: TasteProfileSettings
+  mediaType: MediaType
+  levers: Lever[]
+}): Promise<VerdictRound[]> {
+  const { entries, profile, settings, mediaType, levers } = input
+  const people = levers.includes('people')
+  // With nobody in common, adding people would change little.
+  const cases = (people ? withPeopleInCommon(entries) : entries).flatMap((entry) => {
     const value = judgedValue(entry)
-    if (!item || value == null) return []
-    const source = verdictSource(mediaType, profile, entries, settings, item, { people: true })
-    // With nobody in common the two prompts differ by little.
-    return source.people.length > 0 ? [{ item, rating: interaction.rating, value, source }] : []
+    return entry.item && value != null ? [{ item: entry.item, rating: entry.interaction.rating, value }] : []
   })
   if (cases.length === 0) {
+    const { plural } = mediaTypeUiFor(mediaType)
     throw new GenerationError(
-      `None of the ${mediaTypeUiFor(mediaType).plural} you rated share anyone with another.`,
+      people
+        ? `None of the ${plural} you rated share anyone with another.`
+        : `You haven't rated any ${plural} yet.`,
     )
   }
 
   return finishedRounds(
-    spreadByRating(cases, VERDICT_ROUNDS).map(async ({ item, rating, source }): Promise<VerdictRound> => {
-      const [changed, today] = await Promise.all([
-        requestVerdict({
-          mediaType,
-          sources: [source],
-          item: verdictItemFacts(item, mediaType, { people: true }),
-        }),
-        requestVerdict({
-          mediaType,
-          sources: [{ ...source, people: [] }],
-          item: verdictItemFacts(item, mediaType),
-        }),
+    spreadByRating(cases, VERDICT_ROUNDS).map(async ({ item, rating }): Promise<VerdictRound> => {
+      const today = verdictSource(mediaType, profile, entries, settings, item)
+      const changed = verdictSource(mediaType, profile, entries, settings, item, { people })
+      // Without the title itself, or their rating of it would answer the question.
+      const others = entries.filter((entry) => entry.item?.id !== item.id)
+      const { prompt } = addedBy(levers, others, 'verdict')
+      const [changedAnswer, todayAnswer] = await Promise.all([
+        requestVerdict(
+          {
+            mediaType,
+            sources: [Object.keys(prompt).length > 0 ? { ...changed, evidence: prompt } : changed],
+            item: verdictItemFacts(item, mediaType, { people }),
+          },
+          levers.includes('effort') ? 'high' : 'low',
+        ),
+        requestVerdict({ mediaType, sources: [today], item: verdictItemFacts(item, mediaType) }),
       ])
       const meta = parseMediaMetadata(item.metadata)
       return {
@@ -191,9 +214,9 @@ async function verdictRounds(
         year: meta.releaseYear,
         posterUrl: meta.posterUrl,
         rating,
-        inCommon: source.people.map(({ name }) => name),
-        changed,
-        today,
+        inCommon: changed.people.map(({ name }) => name),
+        changed: changedAnswer,
+        today: todayAnswer,
         changedIs: drawSide(),
       }
     }),
