@@ -1,0 +1,208 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+
+import type { CatalogSearchResult } from '../app/data/catalog/provider.ts'
+import type { UserLogEntry } from '../app/data/mediaItems.ts'
+import { spreadByRating, type VerdictRound } from '../app/data/promptComparison/compare.ts'
+import { lookUpPicks, pickKey } from '../app/data/promptComparison/details.ts'
+
+import { evidenceFor, parseLevers, serializeLevers } from '../app/data/promptComparison/levers.ts'
+
+import {
+  distanceFromRatings,
+  preferredOf,
+  scoreboard,
+  wantedOf,
+} from '../app/data/promptComparison/outcome.ts'
+import { findStandouts } from '../app/data/promptComparison/standouts.ts'
+let nextId = 1
+const logged = (
+  rating: number | null,
+  credits: { title?: string; by?: string; cast?: string[]; series?: string; genres?: string[] },
+  status = 'consumed',
+): UserLogEntry =>
+  ({
+    interaction: { status, rating, disliked: null, notes: null },
+    item: {
+      id: nextId++,
+      title: credits.title ?? 'T',
+      metadata: {
+        tags: credits.genres ?? [],
+        creator: credits.by ?? null,
+        cast: (credits.cast ?? []).map((name) => ({ name, character: null })),
+        series: credits.series ? [credits.series] : [],
+      },
+    },
+  }) as unknown as UserLogEntry
+
+describe('findStandouts', () => {
+  it('names who is rated above and below the average, with how often', () => {
+    const log = [
+      logged(5, { by: 'Denis Villeneuve' }),
+      logged(5, { by: 'Denis Villeneuve' }),
+      logged(1, { by: 'Uwe Boll' }),
+      logged(1, { by: 'Uwe Boll' }),
+      logged(5, { by: 'Seen Once' }),
+      logged(5, { by: 'Turned Down' }, 'not_interested'),
+      logged(5, { by: 'Turned Down' }, 'not_interested'),
+    ]
+    assert.deepEqual(findStandouts(log, ['creator', 'cast']), {
+      above: ['Denis Villeneuve (made 2 rated, average 5.0)'],
+      below: ['Uwe Boll (made 2 rated, average 1.0)'],
+    })
+  })
+
+  it('counts a series once, so a franchise does not make its cast favourites', () => {
+    const franchise = Array.from({ length: 5 }, () => logged(5, { cast: ['Lead'], series: 'Saga' }))
+    assert.equal(findStandouts([...franchise, logged(1, {})], ['cast']), null)
+  })
+
+  it('is null for a log with nothing judged', () => {
+    assert.equal(findStandouts([logged(null, { by: 'Anyone' })], ['creator']), null)
+  })
+})
+
+describe('spreadByRating', () => {
+  it('takes both ends of the scale', () => {
+    const cases = [5, 4, 1, 3, 2].map((value) => ({ value }))
+    assert.deepEqual(
+      spreadByRating(cases, 3).map(({ value }) => value),
+      [1, 3, 5],
+    )
+    assert.equal(spreadByRating(cases, 8).length, 5)
+  })
+})
+
+describe('what a comparison came to', () => {
+  const round = (changedIs: 'A' | 'B', rating: number | null): VerdictRound => ({
+    title: 'T',
+    year: null,
+    posterUrl: null,
+    rating,
+    inCommon: [],
+    changedIs,
+    changed: { verdict: 'love', reason: '' },
+    today: { verdict: 'mixed', reason: '' },
+  })
+  const result = { kind: 'verdict' as const, rounds: [round('A', 5), round('B', 4), round('A', null)] }
+
+  it('credits each choice to the side it was drawn as', () => {
+    const answers = {
+      better: ['A' as const, 'A' as const, 'same' as const],
+      wanted: ['0:A:0', '1:B:2', '1:A:0'],
+    }
+    assert.deepEqual(preferredOf(result, answers), { changed: 1, today: 1, same: 1 })
+    assert.deepEqual(wantedOf(result, answers), { changed: 2, today: 1 })
+  })
+
+  it('measures verdicts against the ratings, a bare dislike counting as a low one', () => {
+    assert.deepEqual(distanceFromRatings(result.rounds), {
+      changed: (0 + 1 + 3.5) / 3,
+      today: (2 + 1 + 1.5) / 3,
+    })
+  })
+})
+
+describe('levers', () => {
+  const EVIDENCE = ['people', 'titles', 'genres', 'recent'] as const
+
+  it('store in one order, each once, dropping what is not a lever', () => {
+    assert.equal(serializeLevers(['titles', 'people', 'titles', 'nonsense']), 'people,titles')
+    assert.deepEqual(parseLevers('people,titles'), ['people', 'titles'])
+  })
+
+  it('send the ends of the scale by name, and the newest first', () => {
+    const log = [
+      logged(3, { title: 'Newest' }),
+      logged(5, { title: 'Best' }),
+      logged(null, { title: 'Unrated' }),
+      logged(1, { title: 'Worst' }),
+      logged(4, { title: 'Good' }),
+    ]
+    assert.deepEqual(
+      evidenceFor('titles', log)?.shown.map(({ lines }) => lines),
+      [['Best: 5', 'Good: 4'], ['Worst: 1']],
+    )
+    assert.deepEqual(evidenceFor('recent', log)?.shown[0].lines, [
+      'Newest: 3',
+      'Best: 5',
+      'Worst: 1',
+      'Good: 4',
+    ])
+  })
+
+  it('put what they show on the page in the prompt', () => {
+    const log = [
+      ...Array.from({ length: 4 }, () => logged(5, { by: 'Ann Maker', genres: ['western'] })),
+      ...Array.from({ length: 4 }, () => logged(1, { by: 'Bob Maker', genres: ['musical'] })),
+    ]
+    for (const lever of EVIDENCE) {
+      const evidence = evidenceFor(lever, log)
+      assert.ok(evidence, lever)
+      const prompt = JSON.stringify(evidence.prompt)
+      for (const line of evidence.shown.flatMap(({ lines }) => lines)) assert.ok(prompt.includes(line), line)
+    }
+  })
+
+  it('have nothing to say about a log with nothing judged', () => {
+    for (const lever of EVIDENCE) {
+      assert.equal(evidenceFor(lever, [logged(null, { by: 'Anyone', genres: ['western'] })]), null)
+    }
+  })
+})
+
+describe('scoreboard', () => {
+  it('adds up comparisons of the same change to the same medium, the clearest win first', () => {
+    const result = (changedIs: 'A' | 'B') => ({
+      kind: 'picks' as const,
+      added: [],
+      rounds: [{ changed: [], today: [], changedIs }],
+    })
+    const chose = (better: 'A' | 'B' | 'same', ...wanted: string[]) => ({ better: [better], wanted })
+    const scores = scoreboard([
+      { levers: 'people', mediaType: 'movie', result: result('A'), answers: chose('B') },
+      { levers: 'titles', mediaType: 'movie', result: result('A'), answers: chose('A', '0:A:0', '0:B:1') },
+      { levers: 'titles', mediaType: 'movie', result: result('B'), answers: chose('B', '0:B:0') },
+      { levers: 'titles', mediaType: 'book', result: result('B'), answers: chose('same') },
+    ])
+    assert.deepEqual(
+      scores.map(({ levers, mediaType, preferred, wanted }) => [levers, mediaType, preferred, wanted]),
+      [
+        ['titles', 'movie', { changed: 2, today: 0, same: 0 }, { changed: 2, today: 1 }],
+        ['titles', 'book', { changed: 0, today: 0, same: 1 }, { changed: 0, today: 0 }],
+        ['people', 'movie', { changed: 0, today: 1, same: 0 }, { changed: 0, today: 0 }],
+      ],
+    )
+  })
+})
+
+describe('lookUpPicks', () => {
+  it('describes each pick, searching a repeated title once', async () => {
+    const pick = (title: string) => ({ title, year: 1995, reason: 'r' })
+    const searched: string[] = []
+    const found = await lookUpPicks(
+      [pick('Heat'), pick('Nothing Like It'), pick('Heat')],
+      'movie',
+      async (_, query) => {
+        searched.push(query.title ?? '')
+        return query.title === 'Heat'
+          ? [
+              {
+                externalId: 'heat',
+                title: 'Heat',
+                releaseYear: 1995,
+                posterUrl: '/p.jpg',
+                overview: 'About Heat',
+                tags: ['crime'],
+              } as unknown as CatalogSearchResult,
+            ]
+          : []
+      },
+    )
+    assert.deepEqual(searched.toSorted(), ['Heat', 'Nothing Like It'])
+    assert.deepEqual(
+      [...found],
+      [[pickKey(pick('Heat')), { posterUrl: '/p.jpg', genres: ['crime'], overview: 'About Heat' }]],
+    )
+  })
+})

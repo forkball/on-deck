@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { parseMediaMetadata, type MediaMetadata } from '../mediaMetadata.ts'
+import { castOf, creatorsOf, parseMediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType, UserLogEntry } from '../mediaItems.ts'
 import { profilePromptRows, type TasteProfileSettings } from '../recommendations/tasteProfile.ts'
 import type { TasteSummary } from '../recommendations/picks.ts'
@@ -61,14 +61,6 @@ export function tasteExamples(log: UserLogEntry[], settings: TasteProfileSetting
   return { liked, disliked }
 }
 
-function creatorsOf(meta: MediaMetadata): string[] {
-  return meta.creators.length ? meta.creators : meta.creator ? [meta.creator] : []
-}
-
-function castOf(meta: MediaMetadata): string[] {
-  return meta.cast.map((member) => member.name)
-}
-
 export interface SharedPerson {
   name: string
   titles: { title: string; rating: number | null; disliked?: true }[]
@@ -108,11 +100,22 @@ export function sharedPeople(
   })
 }
 
+export interface VerdictOptions {
+  // Whether the model is told who stars in the title and what else of theirs, and
+  // of whoever made it, the member has rated. Off in the app until the comparison
+  // at /admin/compare says it helps.
+  people?: boolean
+}
+
 // The facts about the title the model is shown. Signed below, so a rematch or
 // a detail lookup filling in more of them makes an old answer stale.
-export function verdictItemFacts(item: MediaItem, mediaType: MediaType) {
+export function verdictItemFacts(
+  item: MediaItem,
+  mediaType: MediaType,
+  { people = false }: VerdictOptions = {},
+) {
   const meta = parseMediaMetadata(item.metadata)
-  const cast = castOf(meta)
+  const cast = people ? castOf(meta) : []
   const overview =
     meta.overview && (mediaType === 'book' ? stripPublisherPromo(meta.overview) : meta.overview)
   return {
@@ -179,12 +182,13 @@ export function verdictSource(
   log: UserLogEntry[],
   settings: TasteProfileSettings,
   item: MediaItem,
+  { people = false }: VerdictOptions = {},
 ): VerdictSource {
   return {
     mediaType,
     profile,
     examples: tasteExamples(log, settings, item.id),
-    people: sharedPeople(log, settings, item),
+    people: people ? sharedPeople(log, settings, item) : [],
   }
 }
 

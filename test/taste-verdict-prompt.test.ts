@@ -152,16 +152,17 @@ describe('sharedPeople', () => {
   })
 
   it('reach the prompt, with the rule on weighing them only when there is someone to weigh', () => {
-    const prompt = (asked: MediaItem, log: UserLogEntry[]) =>
+    const prompt = (asked: MediaItem, log: UserLogEntry[], people = true) =>
       buildVerdictPrompt({
         mediaType: 'movie',
-        sources: [verdictSource('movie', SCIFI_PROFILE, log, ALL, asked)],
-        item: verdictItemFacts(asked, 'movie'),
+        sources: [verdictSource('movie', SCIFI_PROFILE, log, ALL, asked, { people })],
+        item: verdictItemFacts(asked, 'movie', { people }),
       })
     const log = [entry({ id: 1, title: 'Sicario', rating: 5, metadata: directedBy('Denis Villeneuve') })]
     assert.match(prompt(arrival, log), /People behind the title below[\s\S]*Sicario[\s\S]*Amy Adams/)
     assert.match(prompt(arrival, log), /Who made it or stars in it counts only/)
     assert.doesNotMatch(prompt(item({}), log), /People behind|Who made it or stars/)
+    assert.doesNotMatch(prompt(arrival, log, false), /People behind|Who made it or stars|Amy Adams/)
   })
 })
 
@@ -178,9 +179,10 @@ describe('itemSignature', () => {
     )
   })
 
-  // Otherwise every stored answer about a book or a game goes stale at once.
-  it('has no word of a cast there is not', () => {
-    assert.ok(!('cast' in verdictItemFacts(item({ creator: 'Ursula K. Le Guin' }), 'book')))
+  // Otherwise stored answers go stale over something the model isn't told.
+  it('has no word of a cast that is missing or not asked for', () => {
+    assert.ok(!('cast' in verdictItemFacts(item({ creator: 'Ursula K. Le Guin' }), 'book', { people: true })))
+    assert.ok(!('cast' in verdictItemFacts(item({ cast: [{ name: 'Amy Adams' }] }), 'movie')))
   })
 
   it('ignores what the model is never shown', () => {
