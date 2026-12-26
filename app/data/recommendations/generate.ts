@@ -91,6 +91,9 @@ const LUCKY_TARGET_COUNT = 1
 // Ids, not objects: the rows they name are written before the checkpoint
 // records them, and a job row has to stay small.
 export interface GenerationCheckpoint {
+  // Set once the run has been counted, so one that is interrupted while the model
+  // is answering, and so asks again, is counted once.
+  charged?: boolean
   picks?: Pick[]
   verified?: { mediaItemId: number; reason: string }[]
 }
@@ -205,6 +208,19 @@ export async function generateRecommendations(
     picks = checkpoint.picks
   } else {
     enterPhase('picks')
+    // Counted before the call, since the call is what costs: a run that fails
+    // after it has still been paid for.
+    //
+    // A lucky run has its own once-a-day cap (lucky.ts). Charging both would let
+    // a spent general allowance block the button whose whole point is that it
+    // takes no thought.
+    if (!lucky && !checkpoint.charged) {
+      await track('run.usage', () =>
+        recordRunAgainstDailyLimit(db, requestingUserId, runCostFor(memberUserIds.length)),
+      )
+      checkpoint = { ...checkpoint, charged: true }
+      onCheckpoint(checkpoint)
+    }
     const asked = await requestPicks(profiles, excluded, filters, mediaType, profileTypes)
     picks = asked.picks
     // Before anything is done with the answer, so a run that dies in the stages
@@ -416,11 +432,11 @@ export async function generateRecommendations(
     options.onTally?.(tally)
   }
 
-  // A run with nothing in it is not a run. Saving one spends the day's allowance,
-  // takes one of the three slots a person keeps, prunes the oldest real run to make
-  // room for it, and notifies them that their recommendations are ready — all for a
-  // page with nothing on it. Every gate between the picks and here is a filter they
-  // set, so the useful answer is which one to loosen, not an empty list.
+  // A run with nothing in it is not a run. Saving one takes one of the three
+  // slots a person keeps, prunes the oldest real run to make room for it, and
+  // notifies them that their recommendations are ready — all for a page with
+  // nothing on it. Every gate between the picks and here is a filter they set, so
+  // the useful answer is which one to loosen, not an empty list.
   //
   // Thrown rather than returned: failJob puts a GenerationError's message in front
   // of whoever is waiting, and the job lands as failed rather than as a completed
@@ -462,20 +478,7 @@ export async function generateRecommendations(
     }),
   )
 
-  // Usage is counted here, against the run that exists, not against the request:
-  // a run that never made it this far cost nothing.
-  //
-  // A lucky run is not charged to the general allowance, and does not need a
-  // ledger row of its own: the run it just saved is the record that the day's
-  // pick has been drawn — see lucky.ts. Charging it to both would make one click
-  // cost two things, and let a spent general allowance block the button whose
-  // whole point is that it takes no thought.
-  const [, , prunedOldestRun] = await Promise.all([
-    lucky
-      ? Promise.resolve()
-      : track('run.usage', () =>
-          recordRunAgainstDailyLimit(db, requestingUserId, runCostFor(memberUserIds.length)),
-        ),
+  const [, prunedOldestRun] = await Promise.all([
     track('run.notify', () => notifyMutualFollowers(db, requestingUserId, memberUserIds, runId)),
     track('run.prune', () => pruneOldRuns(db, requestingUserId, mediaType, { lucky })),
     track('run.titles', () => checkTitleUnlocksQuietly(db, requestingUserId)),

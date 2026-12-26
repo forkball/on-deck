@@ -65,10 +65,11 @@ export function getDailyRunAllowance(db: Db, user: User): Promise<DailyRunAllowa
   return allowanceFrom(db, recommendationRunUsage, user, RUNS_PER_DAY)
 }
 
-// Charged on save rather than on enqueue, so a run that died partway costs
-// nothing. That is only safe because a user can have at most one run in flight
-// — see the partial unique index on recommendation_jobs — so at most one
-// uncounted run exists at a time and the check before enqueueing sees it.
+// Charged when the model is asked rather than on enqueue, so a run that never
+// got that far costs nothing. That is only safe because a user can have at most
+// one run in flight — see the partial unique index on recommendation_jobs — so
+// at most one uncounted run exists at a time and the check before enqueueing
+// sees it.
 export function recordRunAgainstDailyLimit(db: Db, userId: number, cost = 1): Promise<void> {
   return recordUsage(db, recommendationRunUsage, userId, cost)
 }
