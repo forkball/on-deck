@@ -132,7 +132,12 @@ export function MediaItemCard(
           <div mix={css({ display: 'flex', gap: '12px' })}>
             <div mix={css({ flex: '1 1 0', minWidth: 0 })}>
               <Link href={detailHref}>{item.title}</Link>
-              {log && <span class="card-log">{log}</span>}
+              {log && (
+                <>
+                  <span class="card-log-gap"> </span>
+                  <span class="card-log">{log}</span>
+                </>
+              )}
               {/* The byline: author and year, one line under the title, so the
                   title line is the title and your log. Searching "Strata"
                   returns one from 1981 and one from 2011, and without these the
