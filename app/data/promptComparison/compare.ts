@@ -147,7 +147,7 @@ function addedBy(levers: Lever[], log: UserLogEntry[], kind: ComparisonKind): Ev
     const found = evidenceFor(lever, log, kind)
     if (!found) {
       throw new GenerationError(
-        `“${LEVERS[lever].label}” has nothing to add from this log. Rate more titles, or leave it out.`,
+        `“${LEVERS[lever]}” has nothing to add from this log. Rate more titles, or leave it out.`,
       )
     }
     return [found]

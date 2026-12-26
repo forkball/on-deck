@@ -72,8 +72,8 @@ export interface Score {
   kind: ComparisonResult['kind']
   mediaType: MediaType
   rounds: number
-  // `other` went to another setup in the same comparison.
-  preferred: Tally & { other: number; same: number }
+  // The rest went to another setup, or to none.
+  preferred: Tally
   wanted: Tally
   // From the ratings, on average over every round. Null for picks.
   distance: Tally | null
@@ -98,14 +98,12 @@ export function scoreboard(
         kind: result.kind,
         mediaType,
         rounds: 0,
-        preferred: { changed: 0, today: 0, other: 0, same: 0 },
+        preferred: { changed: 0, today: 0 },
         wanted: { changed: 0, today: 0 },
         distance: distance && { changed: 0, today: 0 },
       }
       score.preferred.changed += preferred.sides[side]
       score.preferred.today += preferred.sides[0]
-      score.preferred.same += preferred.same
-      score.preferred.other += rounds - preferred.sides[side] - preferred.sides[0] - preferred.same
       score.wanted.changed += wanted[side]
       score.wanted.today += wanted[0]
       if (score.distance && distance) {

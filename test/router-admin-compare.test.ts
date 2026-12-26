@@ -146,11 +146,11 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
       admin.cookie,
     )
     const revealed = await textOf(path)
-    assert.match(revealed, /You’d tryToday’s10People12No difference: 1/)
+    assert.match(revealed, /You’d tryToday’s10People12/)
     assert.match(revealed, /Agnes Example/)
-    assert.match(await textOf('/admin/compare'), /Recommended movies: People11012 to 0/)
+    assert.match(await textOf('/admin/compare'), /Recommended movies: People1 vs 1 of 32 vs 0/)
     await post(path, { 'better-0': 'B', 'better-1': 'B', 'better-2': 'B' }, admin.cookie)
-    assert.match(await textOf(path), /You’d tryToday’s10People12No difference: 1/)
+    assert.match(await textOf(path), /You’d tryToday’s10People12/)
   })
 
   it('shows every setup’s answer about a title, then measures them against its rating', async () => {
@@ -160,12 +160,12 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
       ballot,
       /Judged Film \(2016\).*You gave it 4\.5.*Answer A.*Plain reason.*Answer B.*Other reason.*Answer C.*Third reason/,
     )
-    assert.doesNotMatch(ballot.split('Judged Film')[1], /Today’s|Genres|In common/)
+    assert.doesNotMatch(ballot.split('Judged Film')[1], /Today’s|Genres|Shared:/)
 
     await post(path, { 'better-0': 'B' }, admin.cookie)
     const revealed = await textOf(path)
     assert.match(revealed, /Today’s01\.5People10\.5Genres \+ More thinking03\.0/)
-    assert.match(revealed, /In common with others you rated: Agnes Example/)
+    assert.match(revealed, /Shared: Agnes Example/)
   })
 
   it('still opens one stored when a comparison held a single setup', async () => {

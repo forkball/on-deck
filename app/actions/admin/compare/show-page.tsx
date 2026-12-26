@@ -24,13 +24,14 @@ import { TASTE_VERDICT_LABELS } from '../../../data/tasteVerdicts/prompt.ts'
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { capitalize } from '../../../ui/shared/capitalize.ts'
+import { Collapsible } from '../../../ui/shared/collapsible.tsx'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 import { Button, CheckboxOption, ChoiceGroup, RadioOption } from '../../../ui/shared/form-controls.tsx'
 import { Poster } from '../../../ui/shared/poster.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
 import { adminLeadStyle, adminRowNoteStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
-import { comparisonName } from './comparison-name.ts'
+import { comparisonSubject } from './comparison-name.ts'
 
 const listsStyle = css({
   display: 'grid',
@@ -169,14 +170,10 @@ function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult 
   return () => {
     const { comparisonId, result } = handle.props
     const verdicts = result.kind === 'verdict'
-    const noun = verdicts ? 'Answer' : 'List'
     return (
       <form method="post" action={routes.admin.compare.answer.href({ comparisonId: String(comparisonId) })}>
         <p mix={adminLeadStyle}>
-          {verdicts
-            ? 'For each title, say which answer is truer to you. '
-            : 'Read each description, tick what you’d want to try, then say which list is best. '}
-          Your choices are final: the next page says which was which.
+          {verdicts ? 'Pick the answer truest to you.' : 'Tick what you’d try, then pick the best list.'}
         </p>
         <Rounds
           result={result}
@@ -188,10 +185,10 @@ function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult 
             )
           }
           foot={(index) => (
-            <ChoiceGroup legend={`Best ${noun.toLowerCase()}`} layout="row">
+            <ChoiceGroup legend="Best" layout="row">
               {lettersOf(result.rounds[index]).map((letter) => (
                 <RadioOption key={letter} name={`better-${index}`} value={letter} required>
-                  {noun} {letter}
+                  {letter}
                 </RadioOption>
               ))}
               <RadioOption name={`better-${index}`} value="same" required>
@@ -202,7 +199,7 @@ function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult 
         />
         <div mix={adminSectionStyle}>
           <Button type="submit" variant="primary">
-            Finish and see which was which
+            Finish
           </Button>
         </div>
       </form>
@@ -239,12 +236,11 @@ function Reveal(handle: Handle<{ levers: string; result: ComparisonResult; answe
     return (
       <>
         <div mix={cardStyle}>
-          <h3>What you chose</h3>
           <table mix={adminTableStyle}>
             <thead>
               <tr>
-                <th>Setup</th>
-                <th class="count">Best</th>
+                <th />
+                <th class="count">Rounds won</th>
                 <th class="count">{distance ? 'Points off' : 'You’d try'}</th>
               </tr>
             </thead>
@@ -258,26 +254,7 @@ function Reveal(handle: Handle<{ levers: string; result: ComparisonResult; answe
               ))}
             </tbody>
           </table>
-          <p mix={adminRowNoteStyle}>
-            No difference: {preferred.same}.
-            {distance &&
-              ' Points off is how far the answers were from your ratings on average, so lower is closer. A few titles is a small sample: only a clear gap means much.'}
-          </p>
         </div>
-
-        {result.added.length > 0 && (
-          <section mix={adminSectionStyle}>
-            <h2>What was added</h2>
-            {result.kind === 'verdict' && (
-              <p mix={adminLeadStyle}>Each title was left out of this when it was the one asked about.</p>
-            )}
-            <div mix={listsStyle}>
-              {result.added.map(({ heading, lines }) => (
-                <AddedList key={heading} heading={heading} lines={lines} />
-              ))}
-            </div>
-          </section>
-        )}
 
         <Rounds
           result={result}
@@ -301,12 +278,20 @@ function Reveal(handle: Handle<{ levers: string; result: ComparisonResult; answe
           foot={(index) =>
             result.kind === 'verdict' &&
             result.rounds[index].inCommon.length > 0 && (
-              <p mix={adminRowNoteStyle}>
-                In common with others you rated: {result.rounds[index].inCommon.join(', ')}
-              </p>
+              <p mix={adminRowNoteStyle}>Shared: {result.rounds[index].inCommon.join(', ')}</p>
             )
           }
         />
+
+        {result.added.length > 0 && (
+          <Collapsible summary="What was added" heading mix={adminSectionStyle}>
+            <div mix={listsStyle}>
+              {result.added.map(({ heading, lines }) => (
+                <AddedList key={heading} heading={heading} lines={lines} />
+              ))}
+            </div>
+          </Collapsible>
+        )}
       </>
     )
   }
@@ -327,7 +312,7 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
     return (
       <Page
         title="Compare prompts"
-        heading={comparisonName(comparison)}
+        heading={comparisonSubject(comparison)}
         displayName={displayName}
         back={{ href: routes.admin.compare.index.href(), label: '← Compare prompts' }}
         head={
@@ -342,7 +327,7 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
         {running && (
           <div mix={cardStyle}>
             <h3>{comparison.progress}…</h3>
-            <p>This page updates itself. You can leave and come back, or start another.</p>
+            <p>You can leave and come back.</p>
             <PageRefresher everyMs={5000} />
           </div>
         )}

@@ -139,8 +139,8 @@ describe('what a comparison came to', () => {
     assert.deepEqual(
       scores.map(({ levers, rounds, preferred }) => [levers, rounds, preferred]),
       [
-        ['people', 3, { changed: 1, today: 2, other: 0, same: 0 }],
-        ['effort', 3, { changed: 0, today: 2, other: 1, same: 0 }],
+        ['people', 3, { changed: 1, today: 2 }],
+        ['effort', 3, { changed: 0, today: 2 }],
       ],
     )
     assert.deepEqual(scores[0].distance, { changed: 1.5, today: 1.5 })
@@ -226,9 +226,9 @@ describe('scoreboard', () => {
     assert.deepEqual(
       scores.map(({ levers, mediaType, preferred, wanted }) => [levers, mediaType, preferred, wanted]),
       [
-        ['titles', 'movie', { changed: 2, today: 0, other: 0, same: 0 }, { changed: 2, today: 1 }],
-        ['titles', 'book', { changed: 0, today: 0, other: 0, same: 1 }, { changed: 0, today: 0 }],
-        ['people', 'movie', { changed: 0, today: 1, other: 0, same: 0 }, { changed: 0, today: 0 }],
+        ['titles', 'movie', { changed: 2, today: 0 }, { changed: 2, today: 1 }],
+        ['titles', 'book', { changed: 0, today: 0 }, { changed: 0, today: 0 }],
+        ['people', 'movie', { changed: 0, today: 1 }, { changed: 0, today: 0 }],
       ],
     )
   })
