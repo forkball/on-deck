@@ -316,13 +316,22 @@ export function buildPicksPrompt(
   }
 }
 
+// How hard a picks call tries. Anything left out is what every run uses.
+export interface PicksSettings {
+  effort?: 'medium' | 'high'
+  model?: 'claude-opus-5-5' | 'claude-fable-5-2'
+}
+
 export async function requestPicks(
   profiles: MemberProfile[] | MultiSourceMemberProfile[],
   excluded: ExcludedTitles,
   filters: RecommendationFilters = {},
   mediaType: MediaType = 'movie',
   sourceTypes: MediaType[] = ['movie'],
-  effort: 'medium' | 'high' = 'medium',
+  // The one call whose answer the member came for, made in a background job
+  // nobody watches tick: a strong model is worth its wait here, and knowing the
+  // long tail of each medium is most of the job.
+  { effort = 'medium', model = 'claude-opus-5-5' }: PicksSettings = {},
 ): Promise<PicksResult> {
   const { content, hasFilters, searchesCreator } = buildPicksPrompt(
     profiles,
@@ -336,8 +345,9 @@ export async function requestPicks(
   //
   // Capped where a non-streaming request stops being comfortable: past this a
   // call wants .stream() and get_final_message(), not a bigger ceiling.
+  const thinksLonger = effort === 'high' || model === 'claude-fable-5-2'
   const maxTokens = Math.min(
-    6000 + 3000 * profiles.length + (hasFilters ? 4000 : 0) + (effort === 'high' ? 10000 : 0),
+    6000 + 3000 * profiles.length + (hasFilters ? 4000 : 0) + (thinksLonger ? 10000 : 0),
     32000,
   )
 
@@ -346,10 +356,7 @@ export async function requestPicks(
   const { picks } = await requestStructured<{ picks: Pick[] }>(
     'picks.model',
     {
-      // The one call whose answer the member came for, made in a background job
-      // nobody watches tick: the most capable model is worth its wait here, and
-      // knowing the long tail of each medium is most of the job.
-      model: 'claude-opus-5-5',
+      model,
       max_tokens: maxTokens,
       output_config: {
         effort,

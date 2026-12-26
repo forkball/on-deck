@@ -14,7 +14,13 @@ import type { MediaType, UserLogEntry } from '../mediaItems.ts'
 import { parseMediaMetadata } from '../mediaMetadata.ts'
 import { GenerationError } from '../recommendations/errors.ts'
 import { buildExclusions } from '../recommendations/exclusions.ts'
-import { requestPicks, toTasteSummary, type MemberProfile, type Pick } from '../recommendations/picks.ts'
+import {
+  requestPicks,
+  toTasteSummary,
+  type MemberProfile,
+  type Pick,
+  type PicksSettings,
+} from '../recommendations/picks.ts'
 import { TARGET_COUNT } from '../recommendations/tally.ts'
 import {
   ensureTasteProfile,
@@ -28,7 +34,7 @@ import { sameWorkKey } from '../titles.ts'
 import { displayLabel } from '../users.ts'
 import { withCredits } from './credits.ts'
 import { lookUpPicks, pickKey, type PickDetails } from './details.ts'
-import { evidenceFor, LEVERS, type Evidence, type Lever } from './levers.ts'
+import { evidenceFor, LEVERS, picksSettingsFor, type Evidence, type Lever } from './levers.ts'
 import { judgedValue } from './standouts.ts'
 
 const log = logger('comparison')
@@ -127,7 +133,7 @@ export async function runComparison(input: ComparisonInput): Promise<ComparisonR
   // A lever with nothing behind it stops the run, or its score would be for a
   // prompt that never had it.
   const evidence = levers.flatMap((lever) => {
-    if (lever === 'effort') return []
+    if (lever === 'effort' || lever === 'model') return []
     const found = evidenceFor(lever, entries)
     if (!found) {
       throw new GenerationError(
@@ -144,7 +150,7 @@ export async function runComparison(input: ComparisonInput): Promise<ComparisonR
     rounds: await picksRounds({
       today: member,
       changed: Object.assign({}, member, ...evidence.map(({ prompt }) => prompt)) as MemberProfile,
-      effort: levers.includes('effort') ? 'high' : 'medium',
+      settings: picksSettingsFor(levers),
       fullLog: profile.log,
       mediaType,
     }),
@@ -204,7 +210,7 @@ async function picksRounds(input: {
   today: MemberProfile
   changed: MemberProfile
   // The changed side's. Today's is requestPicks' own.
-  effort: 'medium' | 'high'
+  settings: PicksSettings
   fullLog: UserLogEntry[]
   mediaType: MediaType
 }): Promise<PicksRound[]> {
@@ -212,15 +218,15 @@ async function picksRounds(input: {
   const { titles: excluded } = buildExclusions([fullLog])
   const logged = new Set(fullLog.map(({ item }) => sameWorkKey(item?.title ?? '')))
 
-  async function picksFor(profile: MemberProfile, effort?: 'medium' | 'high'): Promise<Pick[]> {
-    const { picks } = await requestPicks([profile], excluded, {}, mediaType, [mediaType], effort)
+  async function picksFor(profile: MemberProfile, settings?: PicksSettings): Promise<Pick[]> {
+    const { picks } = await requestPicks([profile], excluded, {}, mediaType, [mediaType], settings)
     return picks.filter((pick) => !logged.has(sameWorkKey(pick.title))).slice(0, TARGET_COUNT)
   }
 
   const rounds = await finishedRounds(
     Array.from({ length: PICKS_ROUNDS }, async () => {
       const [changed, today] = await Promise.all([
-        picksFor(input.changed, input.effort),
+        picksFor(input.changed, input.settings),
         picksFor(input.today),
       ])
       return { changed, today }

@@ -1,5 +1,6 @@
 import type { UserLogEntry } from '../mediaItems.ts'
 import { parseMediaMetadata } from '../mediaMetadata.ts'
+import type { PicksSettings } from '../recommendations/picks.ts'
 import { findStandouts, judgedValue } from './standouts.ts'
 
 // What a comparison can add to today's recommendation prompt. Adding one is an
@@ -16,9 +17,23 @@ export const LEVERS = {
   genres: { label: 'Genres', hint: 'Genres you rate above or below your average, with how often.' },
   recent: { label: 'Recent taste', hint: 'What you rated most recently, to lean towards your current mood.' },
   effort: { label: 'More thinking', hint: 'The same prompt, with Claude given longer to think. Slower.' },
+  model: {
+    label: 'Stronger model',
+    hint: 'The same prompt, sent to Claude Fable 5.2 instead of Opus 5.5. Slower, at twice the price per word.',
+  },
 } as const
 
 export type Lever = keyof typeof LEVERS
+
+// The rest change how the prompt is answered, not what is in it.
+type EvidenceLever = Exclude<Lever, 'effort' | 'model'>
+
+export function picksSettingsFor(levers: readonly Lever[]): PicksSettings {
+  return {
+    ...(levers.includes('effort') && { effort: 'high' }),
+    ...(levers.includes('model') && { model: 'claude-fable-5-2' }),
+  }
+}
 
 export const LEVER_KEYS = Object.keys(LEVERS) as Lever[]
 
@@ -58,7 +73,7 @@ function titleLine({ item }: UserLogEntry, value: number): string {
 }
 
 // Null when the log has nothing to give this lever.
-export function evidenceFor(lever: Exclude<Lever, 'effort'>, log: UserLogEntry[]): Evidence | null {
+export function evidenceFor(lever: EvidenceLever, log: UserLogEntry[]): Evidence | null {
   const judged = log.flatMap((entry) => {
     const value = judgedValue(entry)
     return value == null || !entry.item ? [] : [{ value, line: titleLine(entry, value) }]
