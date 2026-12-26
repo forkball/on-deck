@@ -158,12 +158,30 @@ function addedBy(levers: Lever[], log: UserLogEntry[], kind: ComparisonKind): Ev
   }
 }
 
+// Comparisons started together wait on one profile, so it is paid for once and
+// they are all judged on the same one.
+const readingProfiles = new Map<string, ReturnType<typeof ensureTasteProfile>>()
+
+function sharedProfile(
+  db: Db,
+  userId: number,
+  mediaType: MediaType,
+  settings: TasteProfileSettings,
+): ReturnType<typeof ensureTasteProfile> {
+  const key = `${userId}:${mediaType}`
+  const reading =
+    readingProfiles.get(key) ??
+    ensureTasteProfile(db, userId, mediaType, settings).finally(() => readingProfiles.delete(key))
+  readingProfiles.set(key, reading)
+  return reading
+}
+
 export async function runComparison(input: ComparisonInput): Promise<ComparisonResult> {
   const { db, user, kind, mediaType, setups, onProgress } = input
   const levers = LEVER_KEYS.filter((lever) => setups.some((setup) => setup.includes(lever)))
   const settings = profileSettingsFor(user)
   await onProgress('Reading your taste profile')
-  const profile = await ensureTasteProfile(db, user.id, mediaType, settings)
+  const profile = await sharedProfile(db, user.id, mediaType, settings)
   // The member's limit covers what is added as well as the profile.
   let entries = settings.logLimit == null ? profile.log : profile.log.slice(0, settings.logLimit)
   if (levers.includes('people')) {

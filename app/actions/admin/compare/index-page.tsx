@@ -1,19 +1,22 @@
 import { css, type Handle } from 'remix/component'
 
+import { PageRefresher } from '../../../browser/page-refresher.tsx'
 import type { MediaType } from '../../../data/mediaItems.ts'
 import type { PromptComparison } from '../../../data/schema.ts'
+import { MAX_RUNNING } from '../../../data/promptComparison/comparisons.ts'
 import { LEVERS, LEVER_KEYS, MAX_SETUPS } from '../../../data/promptComparison/levers.ts'
 import type { Score } from '../../../data/promptComparison/outcome.ts'
 import { mediaTypeUiFor } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
 import { formatDay } from '../../../ui/components/dates.ts'
 import { Page } from '../../../ui/components/page.tsx'
-import { Button, CheckboxOption, ChoiceGroup, Link, RadioOption } from '../../../ui/shared/form-controls.tsx'
+import { Button, CheckboxOption, ChoiceGroup, Link } from '../../../ui/shared/form-controls.tsx'
 import { space } from '../../../ui/shared/spacing.ts'
 import { adminFormStyle, adminLeadStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
 
 import { comparisonName } from './comparison-name.ts'
+
 const leverNotesStyle = css({
   margin: 0,
   fontSize: '13px',
@@ -100,22 +103,25 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
         <section mix={adminSectionStyle}>
           <h2>New comparison</h2>
           <form method="post" action={routes.admin.compare.start.href()} mix={adminFormStyle}>
-            <ChoiceGroup legend="Test what?">
-              <RadioOption
+            <ChoiceGroup
+              legend="Test what?"
+              hint={`Each test on each log is a comparison of its own. Up to ${MAX_RUNNING} can run at once.`}
+            >
+              <CheckboxOption
                 name="kind"
                 value="picks"
                 defaultChecked
                 hint="Three rounds, a list from each setup. You say which is best and what you’d try."
               >
                 Recommendations
-              </RadioOption>
-              <RadioOption
+              </CheckboxOption>
+              <CheckboxOption
                 name="kind"
                 value="verdict"
                 hint="Up to eight titles you have rated, an answer from each setup, measured against your ratings."
               >
                 “Would you like it?”
-              </RadioOption>
+              </CheckboxOption>
             </ChoiceGroup>
             {Array.from({ length: MAX_SETUPS }, (_, index) => (
               <ChoiceGroup
@@ -143,11 +149,11 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
                 </div>
               ))}
             </dl>
-            <ChoiceGroup legend="Which log?" layout="row">
+            <ChoiceGroup legend="Which logs?" layout="row">
               {order.map((type, index) => (
-                <RadioOption key={type} name="mediaType" value={type} defaultChecked={index === 0}>
+                <CheckboxOption key={type} name="mediaType" value={type} defaultChecked={index === 0}>
                   {mediaTypeUiFor(type).tabLabel}
-                </RadioOption>
+                </CheckboxOption>
               ))}
             </ChoiceGroup>
             <div>
@@ -161,6 +167,7 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
         {comparisons.length > 0 && (
           <section mix={adminSectionStyle}>
             <h2>Your comparisons</h2>
+            {comparisons.some(({ status }) => status === 'running') && <PageRefresher everyMs={5000} />}
             <table mix={adminTableStyle}>
               <tbody>
                 {comparisons.map((comparison) => (

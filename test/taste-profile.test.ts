@@ -11,6 +11,7 @@ import {
   ensureTasteProfile,
   logSignature,
   profilePromptRows,
+  upsertTasteProfile,
   writeProfile,
 } from '../app/data/recommendations/tasteProfile.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, uniqueStamp } from './support/db.ts'
@@ -266,5 +267,23 @@ describe('canStandIn', () => {
   it('refuses a profile that does not say what it was written from', () => {
     const profile = { summary: 'x', profile: '{"liked_tags":[],"disliked_tags":[]}' }
     assert.equal(canStandIn(profile as Parameters<typeof canStandIn>[0], ALL), false)
+  })
+})
+
+describe('upsertTasteProfile', { skip: skipWithoutDatabase }, () => {
+  it('lets two features write the same first profile at once', async () => {
+    const user = await insertUser(`profile-race-${uniqueStamp()}`)
+    try {
+      const write = (summary: string) =>
+        upsertTasteProfile(db, user.id, 'movie', { summary, liked_tags: [], disliked_tags: [] })
+      await Promise.all(['one', 'two', 'three'].map(write))
+      await write('last')
+      const { rows } = await pool.query('select summary from user_taste_profiles where user_id = $1', [
+        user.id,
+      ])
+      assert.deepEqual(rows, [{ summary: 'last' }])
+    } finally {
+      await deleteUsers([user.id])
+    }
   })
 })

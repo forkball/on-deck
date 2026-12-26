@@ -29,8 +29,8 @@ import { ComparisonIndexPage } from './index-page.tsx'
 import { ComparisonPage } from './show-page.tsx'
 
 const startSchema = f.object({
-  kind: f.field(s.enum_(['verdict', 'picks'])),
-  mediaType: f.field(s.enum_(MEDIA_TYPES)),
+  kind: f.fields(s.array(s.enum_(['verdict', 'picks']))),
+  mediaType: f.fields(s.array(s.enum_(MEDIA_TYPES))),
 })
 const choiceSchema = s.enum_(BETTER_CHOICES)
 
@@ -57,29 +57,43 @@ export default createController(routes.admin.compare, {
       const form = context.get(FormData)
       const parsed = s.parseSafe(startSchema, form)
       if (!parsed.success) return new Response('Invalid request', { status: 400 })
-      const { kind, mediaType } = parsed.value
+      // One comparison for each test on each log.
+      const { kind: kinds, mediaType: mediaTypes } = parsed.value
+      const choices = mediaTypes.flatMap((mediaType) => kinds.map((kind) => ({ kind, mediaType })))
       const chosen = serializeSetups(
         Array.from({ length: MAX_SETUPS }, (_, index) => form.getAll(`setup-${index}`).map(String)),
       )
       const db = context.get(Database)
       const identity = context.get(Auth).identity
       const index = routes.admin.compare.index.href()
-      if ((await countUserMediaLog(db, identity.id, { type: mediaType })) === 0) {
-        return redirectWithOutcome(index, {
-          error: `You haven't logged any ${mediaTypeUiFor(mediaType).plural} yet.`,
-        })
+      const refuse = (error: string) => redirectWithOutcome(index, { error })
+      if (choices.length === 0) return refuse('Tick at least one test and one log.')
+      if (chosen === '') return refuse('Tick at least one thing to change.')
+      if (choices.length > MAX_RUNNING) {
+        return refuse(`That is ${choices.length} comparisons, and ${MAX_RUNNING} can run at once.`)
       }
-      if (chosen === '') {
-        return redirectWithOutcome(index, { error: 'Tick at least one thing to change.' })
+      for (const mediaType of mediaTypes) {
+        if ((await countUserMediaLog(db, identity.id, { type: mediaType })) === 0) {
+          return refuse(`You haven't logged any ${mediaTypeUiFor(mediaType).plural} yet.`)
+        }
       }
 
-      const id = await startComparison(db, identity, { kind, mediaType, setups: parseSetups(chosen) })
-      if (id === null) {
-        return redirectWithOutcome(index, {
-          error: `That comparison is already running, or ${MAX_RUNNING} others are. Wait for one to finish.`,
-        })
+      const setups = parseSetups(chosen)
+      const started: number[] = []
+      for (const choice of choices) {
+        const id = await startComparison(db, identity, { ...choice, setups })
+        if (id !== null) started.push(id)
       }
-      return redirect(routes.admin.compare.show.href({ comparisonId: String(id) }), 303)
+      if (started.length < choices.length) {
+        return refuse(
+          `Started ${started.length} of ${choices.length}. The rest are already running, or would make ` +
+            `more than ${MAX_RUNNING} at once.`,
+        )
+      }
+      if (started.length === 1) {
+        return redirect(routes.admin.compare.show.href({ comparisonId: String(started[0]) }), 303)
+      }
+      return redirectWithOutcome(index, { notice: `Started ${started.length} comparisons.` })
     },
 
     async show(context) {

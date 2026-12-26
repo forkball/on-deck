@@ -181,6 +181,23 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     assert.match(await textOf(path), /interrupted partway/)
   })
 
+  it('starts nothing when more is ticked than can run at once', async () => {
+    const response = await post(
+      '/admin/compare',
+      [
+        ['kind', 'picks'],
+        ['kind', 'verdict'],
+        ['mediaType', 'movie'],
+        ['mediaType', 'tv'],
+        ['setup-0', 'people'],
+      ],
+      admin.cookie,
+    )
+    assert.match(response.location ?? '', /4\+comparisons/)
+    const none = await post('/admin/compare', { mediaType: 'movie', 'setup-0': 'people' }, admin.cookie)
+    assert.match(none.location ?? '', /one\+test/)
+  })
+
   it('refreshes while running', async () => {
     const path = await insert(null)
     assert.match((await get(path, admin.cookie)).body, /page-refresher/)
