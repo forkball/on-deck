@@ -141,20 +141,18 @@ function AskForm(handle: Handle<TasteVerdictProps>) {
     // was based on.
     const ticked: readonly MediaType[] = verdict?.sourceTypes ?? [mediaType]
     return (
-      <>
-        <TasteVerdictForm
-          action={action}
-          returnTo={returnTo}
-          sources={order.map((type) => ({
-            value: type,
-            label: MEDIA_TYPE_UI[type].tabLabel,
-            checked: ticked.includes(type),
-          }))}
-          submitLabel={verdict ? 'Ask again' : 'Would I like this?'}
-          primary={!verdict}
-        />
-        {error && <p mix={css({ color: 'var(--danger)', margin: `${space[2]} 0 0` })}>{error}</p>}
-      </>
+      <TasteVerdictForm
+        action={action}
+        returnTo={returnTo}
+        sources={order.map((type) => ({
+          value: type,
+          label: MEDIA_TYPE_UI[type].tabLabel,
+          checked: ticked.includes(type),
+        }))}
+        submitLabel={verdict ? 'Ask again' : 'Would I like this?'}
+        primary={!verdict}
+        error={error}
+      />
     )
   }
 }
