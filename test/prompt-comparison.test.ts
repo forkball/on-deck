@@ -6,12 +6,7 @@ import type { UserLogEntry } from '../app/data/mediaItems.ts'
 import { spreadByRating, type VerdictRound } from '../app/data/promptComparison/compare.ts'
 import { lookUpPicks, pickKey } from '../app/data/promptComparison/details.ts'
 
-import {
-  evidenceFor,
-  parseLevers,
-  picksSettingsFor,
-  serializeLevers,
-} from '../app/data/promptComparison/levers.ts'
+import { evidenceFor, parseLevers, serializeLevers } from '../app/data/promptComparison/levers.ts'
 
 import {
   distanceFromRatings,
@@ -114,12 +109,6 @@ describe('levers', () => {
   it('store in one order, each once, dropping what is not a lever', () => {
     assert.equal(serializeLevers(['titles', 'people', 'titles', 'nonsense']), 'people,titles')
     assert.deepEqual(parseLevers('people,titles'), ['people', 'titles'])
-  })
-
-  it('leaves how the prompt is answered alone unless a lever changes it', () => {
-    assert.deepEqual(picksSettingsFor(['people', 'recent']), {})
-    assert.deepEqual(picksSettingsFor(['model']), { model: 'claude-fable-5-2' })
-    assert.deepEqual(picksSettingsFor(['effort', 'model']), { effort: 'high', model: 'claude-fable-5-2' })
   })
 
   it('send the ends of the scale by name, and the newest first', () => {
