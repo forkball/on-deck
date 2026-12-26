@@ -18,14 +18,15 @@ const picks = (name: string) => [
 const PICKS: ComparisonResult = {
   kind: 'picks',
   added: [{ heading: 'People above your average', lines: ['Agnes Example (made 3 rated, average 4.8)'] }],
-  rounds: (['A', 'B', 'A'] as const).map((changedIs) => ({
-    today: picks('Old'),
-    changed: picks('Fresh'),
-    changedIs,
-  })),
+  rounds: [
+    [1, 0],
+    [0, 1],
+    [1, 0],
+  ].map((order) => ({ sides: [picks('Old'), picks('Fresh')], order })),
 }
 const VERDICTS: ComparisonResult = {
   kind: 'verdict',
+  added: [],
   rounds: [
     {
       title: 'Judged Film',
@@ -33,9 +34,12 @@ const VERDICTS: ComparisonResult = {
       posterUrl: null,
       rating: 4.5,
       inCommon: ['Agnes Example'],
-      today: { verdict: 'mixed', reason: 'Plain reason.' },
-      changed: { verdict: 'love', reason: 'Other reason.' },
-      changedIs: 'B',
+      sides: [
+        { verdict: 'mixed', reason: 'Plain reason.' },
+        { verdict: 'love', reason: 'Other reason.' },
+        { verdict: 'skip', reason: 'Third reason.' },
+      ],
+      order: [0, 1, 2],
     },
   ],
 }
@@ -46,17 +50,21 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
   let other: { user: TestUser; cookie: string }
   let member: { user: TestUser; cookie: string }
 
-  async function insert(result: ComparisonResult | null, updatedAt = Date.now()): Promise<string> {
+  async function insert(
+    result: { kind: ComparisonResult['kind']; rounds: unknown[] } | null,
+    { updatedAt = Date.now(), levers = 'people' } = {},
+  ): Promise<string> {
     const { rows } = await pool.query<{ id: number }>(
       `insert into prompt_comparisons
          (user_id, kind, media_type, levers, status, progress, result, created_at, updated_at)
-       values ($1, $2, 'movie', 'people', $3, 'Choosing picks', $4, $5, $5) returning id`,
+       values ($1, $2, 'movie', $6, $3, 'Choosing picks', $4, $5, $5) returning id`,
       [
         admin.user.id,
         result?.kind ?? 'picks',
         result ? 'ready' : 'running',
         result && JSON.stringify(result),
         updatedAt,
+        levers,
       ],
     )
     return `/admin/compare/${rows[0].id}`
@@ -91,7 +99,7 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
   it('refuses a log with nothing in it', async () => {
     const response = await post(
       '/admin/compare',
-      { kind: 'picks', mediaType: 'game', lever: 'people' },
+      { kind: 'picks', mediaType: 'game', 'setup-0': 'people' },
       admin.cookie,
     )
     assert.match(response.location ?? '', /error=/)
@@ -118,8 +126,10 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     assert.match(ballot, /About Fresh/)
     assert.doesNotMatch(ballot, /(Old|Fresh) reason|Agnes|Changed/)
 
-    const partial = await post(path, { 'better-0': 'A' }, admin.cookie)
-    assert.match(partial.location ?? '', /error=/)
+    for (const third of [[], [['better-2', 'C']]] as [string, string][][]) {
+      const refused = await post(path, [['better-0', 'A'], ['better-1', 'A'], ...third], admin.cookie)
+      assert.match(refused.location ?? '', /error=/)
+    }
 
     await post(
       path,
@@ -133,31 +143,38 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
       admin.cookie,
     )
     const revealed = await textOf(path)
-    assert.match(revealed, /Better: changed 1, today’s 1, no difference 1/)
-    assert.match(revealed, /you’d try: changed 2, today’s 0/)
+    assert.match(revealed, /You’d tryToday’s10People12No difference: 1/)
     assert.match(revealed, /Agnes Example/)
-    assert.match(await textOf('/admin/compare'), /Recommended movies: People1112 to 0/)
+    assert.match(await textOf('/admin/compare'), /Recommended movies: People11012 to 0/)
     await post(path, { 'better-0': 'B', 'better-1': 'B', 'better-2': 'B' }, admin.cookie)
-    assert.match(await textOf(path), /Better: changed 1, today’s 1, no difference 1/)
+    assert.match(await textOf(path), /You’d tryToday’s10People12No difference: 1/)
   })
 
-  it('shows both answers about a title, then measures them against its rating', async () => {
-    const path = await insert(VERDICTS)
+  it('shows every setup’s answer about a title, then measures them against its rating', async () => {
+    const path = await insert(VERDICTS, { levers: 'people|genres,effort' })
     const ballot = await textOf(path)
     assert.match(
       ballot,
-      /Judged Film \(2016\).*You gave it 4\.5.*Answer A.*Plain reason.*Answer B.*Other reason/,
+      /Judged Film \(2016\).*You gave it 4\.5.*Answer A.*Plain reason.*Answer B.*Other reason.*Answer C.*Third reason/,
     )
-    assert.doesNotMatch(ballot, /Changed|In common/)
+    assert.doesNotMatch(ballot.split('Judged Film')[1], /Today’s|Genres|In common/)
 
     await post(path, { 'better-0': 'B' }, admin.cookie)
     const revealed = await textOf(path)
-    assert.match(revealed, /changed 0\.5, today’s 1\.5/)
+    assert.match(revealed, /Today’s01\.5People10\.5Genres \+ More thinking03\.0/)
     assert.match(revealed, /In common with others you rated: Agnes Example/)
   })
 
+  it('still opens one stored when a comparison held a single setup', async () => {
+    const pair = (changedIs: 'A' | 'B') => ({ today: picks('Old'), changed: picks('Fresh'), changedIs })
+    const path = await insert({ kind: 'picks', rounds: [pair('A'), pair('B')] })
+    assert.match(await textOf(path), /List A.*Fresh film.*List B.*Old film.*List A.*Old film.*List B.*Fresh/)
+    await post(path, { 'better-0': 'A', 'better-1': 'B' }, admin.cookie)
+    assert.match(await textOf(path), /You’d tryToday’s00People20/)
+  })
+
   it('fails one whose heartbeat stopped', async () => {
-    const path = await insert(null, Date.now() - 10 * 60_000)
+    const path = await insert(null, { updatedAt: Date.now() - 10 * 60_000 })
     assert.match(await textOf(path), /interrupted partway/)
   })
 

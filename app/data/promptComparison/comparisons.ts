@@ -3,7 +3,7 @@ import { pool, type Db } from '../db.ts'
 import { GenerationError } from '../recommendations/errors.ts'
 import { promptComparisons, type PromptComparison, type User } from '../schema.ts'
 import { runComparison, type ComparisonChoice, type ComparisonResult } from './compare.ts'
-import { serializeLevers } from './levers.ts'
+import { serializeSetups } from './levers.ts'
 import { scoreboard, type ComparisonAnswers, type Score } from './outcome.ts'
 const log = logger('comparison')
 
@@ -32,7 +32,28 @@ export async function getComparison(db: Db, id: number, userId: number): Promise
 }
 
 export function resultOf(comparison: PromptComparison): ComparisonResult | null {
-  return comparison.result ? (JSON.parse(comparison.result) as ComparisonResult) : null
+  return comparison.result ? withSides(JSON.parse(comparison.result) as StoredResult) : null
+}
+
+// A round as it was stored when a comparison held one setup.
+interface PairRound {
+  changed: unknown
+  today: unknown
+  changedIs: 'A' | 'B'
+}
+
+type StoredResult = Omit<ComparisonResult, 'rounds'> & { rounds: (PairRound | { sides: unknown[] })[] }
+
+function withSides({ rounds, ...result }: StoredResult): ComparisonResult {
+  return {
+    ...result,
+    added: result.added ?? [],
+    rounds: rounds.map((round) => {
+      if ('sides' in round) return round
+      const { changed, today, changedIs, ...rest } = round
+      return { ...rest, sides: [today, changed], order: changedIs === 'A' ? [1, 0] : [0, 1] }
+    }),
+  } as ComparisonResult
 }
 
 export function answersOf(comparison: PromptComparison): ComparisonAnswers | null {
@@ -57,7 +78,7 @@ export function scoresOf(comparisons: PromptComparison[]): Score[] {
 export async function startComparison(
   db: Db,
   user: User,
-  { kind, mediaType, levers }: ComparisonChoice,
+  { kind, mediaType, setups }: ComparisonChoice,
 ): Promise<number | null> {
   await failStale(user.id)
   const { rows } = await pool.query<{ id: number }>(
@@ -65,11 +86,11 @@ export async function startComparison(
      values ($1, $2, $3, $4, 'running', 'Starting', $5, $5)
      on conflict (user_id) where status = 'running' do nothing
      returning id`,
-    [user.id, kind, mediaType, serializeLevers(levers), Date.now()],
+    [user.id, kind, mediaType, serializeSetups(setups), Date.now()],
   )
   if (!rows[0]) return null
   const { id } = rows[0]
-  void withLogContext({ user: user.id }, () => run(db, id, user, { kind, mediaType, levers }))
+  void withLogContext({ user: user.id }, () => run(db, id, user, { kind, mediaType, setups }))
   return id
 }
 

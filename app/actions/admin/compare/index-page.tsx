@@ -1,18 +1,28 @@
-import type { Handle } from 'remix/component'
+import { css, type Handle } from 'remix/component'
 
 import type { MediaType } from '../../../data/mediaItems.ts'
 import type { PromptComparison } from '../../../data/schema.ts'
-import { LEVERS, LEVER_KEYS } from '../../../data/promptComparison/levers.ts'
+import { LEVERS, LEVER_KEYS, MAX_SETUPS } from '../../../data/promptComparison/levers.ts'
 import type { Score } from '../../../data/promptComparison/outcome.ts'
 import { mediaTypeUiFor } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
 import { formatDay } from '../../../ui/components/dates.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { Button, CheckboxOption, ChoiceGroup, Link, RadioOption } from '../../../ui/shared/form-controls.tsx'
+import { space } from '../../../ui/shared/spacing.ts'
 import { adminFormStyle, adminLeadStyle, adminSectionStyle, adminTableStyle } from '../admin-styles.ts'
 import { OutcomeToast, type OutcomeMessages } from '../outcome.tsx'
 
 import { comparisonName } from './comparison-name.ts'
+const leverNotesStyle = css({
+  margin: 0,
+  fontSize: '13px',
+  color: 'var(--soft)',
+  '& div': { marginBottom: space[2] },
+  '& dt': { fontWeight: 600 },
+  '& dd': { margin: 0 },
+})
+
 export interface ComparisonIndexPageProps {
   comparisons: PromptComparison[]
   scores: Score[]
@@ -32,31 +42,39 @@ function Scoreboard(handle: Handle<{ scores: Score[] }>) {
     <section mix={adminSectionStyle}>
       <h2>What wins so far</h2>
       <p mix={adminLeadStyle}>
-        Every comparison you have judged, added up. A lead of a round or two can be chance, so repeat what
-        looks good.
+        Every comparison you have judged, added up by setup. A lead of a round or two can be chance, so repeat
+        what looks good. Pairs of numbers are the setup’s, then today’s.
       </p>
-      <table mix={adminTableStyle}>
-        <thead>
-          <tr>
-            <th>Changed</th>
-            <th class="count">Better</th>
-            <th class="count">Worse</th>
-            <th class="count">Same</th>
-            <th class="count">You’d try</th>
-          </tr>
-        </thead>
-        <tbody>
-          {handle.props.scores.map(({ kind, mediaType, levers, preferred, wanted }) => (
-            <tr key={`${kind}|${mediaType}|${levers}`}>
-              <td>{comparisonName({ kind, levers, media_type: mediaType })}</td>
-              <td class="count">{preferred.changed}</td>
-              <td class="count">{preferred.today}</td>
-              <td class="count">{preferred.same}</td>
-              <td class="count">{kind === 'picks' ? `${wanted.changed} to ${wanted.today}` : '—'}</td>
+      <div mix={css({ overflowX: 'auto' })}>
+        <table mix={adminTableStyle}>
+          <thead>
+            <tr>
+              <th>Setup</th>
+              <th class="count">Best</th>
+              <th class="count">Today’s best</th>
+              <th class="count">Another best</th>
+              <th class="count">Same</th>
+              <th class="count">You’d try</th>
+              <th class="count">Points off</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {handle.props.scores.map(({ kind, mediaType, levers, preferred, wanted, distance }) => (
+              <tr key={`${kind}|${mediaType}|${levers}`}>
+                <td>{comparisonName({ kind, levers, media_type: mediaType })}</td>
+                <td class="count">{preferred.changed}</td>
+                <td class="count">{preferred.today}</td>
+                <td class="count">{preferred.other}</td>
+                <td class="count">{preferred.same}</td>
+                <td class="count">{kind === 'picks' ? `${wanted.changed} to ${wanted.today}` : '—'}</td>
+                <td class="count">
+                  {distance ? `${distance.changed.toFixed(1)} to ${distance.today.toFixed(1)}` : '—'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }
@@ -72,9 +90,9 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
       >
         <OutcomeToast outcome={outcome} />
         <p mix={adminLeadStyle}>
-          Asks Claude twice from your own log: the way the app does today, and again with something changed.
-          You judge the two without being told which is which. It can take a few minutes, and you can leave
-          the page.
+          Asks Claude from your own log: the way the app does today, and again with each setup you choose. You
+          judge them side by side without being told which is which. It can take a few minutes, and you can
+          leave the page.
         </p>
 
         {scores.length > 0 && <Scoreboard scores={scores} />}
@@ -87,28 +105,44 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
                 name="kind"
                 value="picks"
                 defaultChecked
-                hint="Three rounds of two lists. You say which is better and what you’d try."
+                hint="Three rounds, a list from each setup. You say which is best and what you’d try."
               >
                 Recommendations
               </RadioOption>
               <RadioOption
                 name="kind"
                 value="verdict"
-                hint="Two answers about each of up to eight titles you have rated, measured against your ratings."
+                hint="Up to eight titles you have rated, an answer from each setup, measured against your ratings."
               >
                 “Would you like it?”
               </RadioOption>
             </ChoiceGroup>
-            <ChoiceGroup
-              legend="Change what?"
-              hint="Tick one to see what it does alone. Tick several to test them together."
-            >
+            {Array.from({ length: MAX_SETUPS }, (_, index) => (
+              <ChoiceGroup
+                key={index}
+                legend={`Setup ${index + 1}`}
+                layout="row"
+                hint={
+                  index === 0
+                    ? 'Everything ticked here is tested together, against today’s.'
+                    : 'Leave empty to skip it.'
+                }
+              >
+                {LEVER_KEYS.map((lever) => (
+                  <CheckboxOption key={lever} name={`setup-${index}`} value={lever}>
+                    {LEVERS[lever].label}
+                  </CheckboxOption>
+                ))}
+              </ChoiceGroup>
+            ))}
+            <dl mix={leverNotesStyle}>
               {LEVER_KEYS.map((lever) => (
-                <CheckboxOption key={lever} name="lever" value={lever} hint={LEVERS[lever].hint}>
-                  {LEVERS[lever].label}
-                </CheckboxOption>
+                <div key={lever}>
+                  <dt>{LEVERS[lever].label}</dt>
+                  <dd>{LEVERS[lever].hint}</dd>
+                </div>
               ))}
-            </ChoiceGroup>
+            </dl>
             <ChoiceGroup legend="Which log?" layout="row">
               {order.map((type, index) => (
                 <RadioOption key={type} name="mediaType" value={type} defaultChecked={index === 0}>

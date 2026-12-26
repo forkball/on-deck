@@ -34,6 +34,20 @@ export function parseLevers(value: string): Lever[] {
   return LEVER_KEYS.filter((lever) => stored.includes(lever))
 }
 
+// How many setups one comparison can hold beside today's. More would be more to
+// read in one sitting than anyone judges fairly.
+export const MAX_SETUPS = 3
+
+// Each setup's levers, the way a comparison's row holds them. An empty one is
+// today's, which is always there, and a repeat would split its own votes.
+export function serializeSetups(setups: readonly (readonly string[])[]): string {
+  return [...new Set(setups.map(serializeLevers))].filter((levers) => levers !== '').join('|')
+}
+
+export function parseSetups(value: string): Lever[][] {
+  return value.split('|').map(parseLevers)
+}
+
 export function leverLabels(value: string): string {
   return parseLevers(value)
     .map((lever) => LEVERS[lever].label)

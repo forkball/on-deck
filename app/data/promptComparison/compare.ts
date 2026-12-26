@@ -22,13 +22,18 @@ import {
   type TasteProfileSettings,
 } from '../recommendations/tasteProfile.ts'
 import type { User } from '../schema.ts'
-import { verdictItemFacts, verdictSource, type TasteVerdictKind } from '../tasteVerdicts/prompt.ts'
+import {
+  sharedPeople,
+  verdictItemFacts,
+  verdictSource,
+  type TasteVerdictKind,
+} from '../tasteVerdicts/prompt.ts'
 import { requestVerdict } from '../tasteVerdicts/verdicts.ts'
 import { sameWorkKey } from '../titles.ts'
 import { displayLabel } from '../users.ts'
 import { withCredits } from './credits.ts'
 import { lookUpPicks, pickKey, type PickDetails } from './details.ts'
-import { evidenceFor, LEVERS, type ComparisonKind, type Evidence, type Lever } from './levers.ts'
+import { evidenceFor, LEVER_KEYS, LEVERS, type ComparisonKind, type Evidence, type Lever } from './levers.ts'
 import { judgedValue, withPeopleInCommon } from './standouts.ts'
 
 const log = logger('comparison')
@@ -36,11 +41,14 @@ const log = logger('comparison')
 const VERDICT_ROUNDS = 8
 const PICKS_ROUNDS = 3
 
-interface Round<Side> {
-  changed: Side
-  today: Side
-  // Which of the two the changed one is shown as, drawn per round.
-  changedIs: 'A' | 'B'
+// How many rounds ask at once, since these share the members' rate limit.
+const ROUNDS_AT_ONCE = 4
+
+export interface Round<Side> {
+  // Today's, then each setup's in the order they were chosen.
+  sides: Side[]
+  // Which of them is shown first, second and so on, drawn per round.
+  order: number[]
 }
 
 export interface VerdictSide {
@@ -69,14 +77,14 @@ export interface ComparisonPick {
 export type PicksRound = Round<ComparisonPick[]>
 
 export type ComparisonResult =
-  // `added` is missing from results saved when people were all a verdict could add.
-  | { kind: 'verdict'; added?: Evidence['shown']; rounds: VerdictRound[] }
+  // `added` is everything any setup added.
+  | { kind: 'verdict'; added: Evidence['shown']; rounds: VerdictRound[] }
   | { kind: 'picks'; added: Evidence['shown']; rounds: PicksRound[] }
 
 export interface ComparisonChoice {
   kind: ComparisonKind
   mediaType: MediaType
-  levers: Lever[]
+  setups: Lever[][]
 }
 
 interface ComparisonInput extends ComparisonChoice {
@@ -85,11 +93,22 @@ interface ComparisonInput extends ComparisonChoice {
   onProgress: (progress: string) => Promise<void>
 }
 
-const drawSide = () => (randomInt(2) === 0 ? 'A' : 'B')
+function drawOrder(count: number): number[] {
+  const order = Array.from({ length: count }, (_, index) => index)
+  for (let last = count - 1; last > 0; last--) {
+    const other = randomInt(last + 1)
+    ;[order[last], order[other]] = [order[other], order[last]]
+  }
+  return order
+}
 
 // One failed call costs its own round, not the calls the others have paid for.
-async function finishedRounds<T>(rounds: Promise<T>[]): Promise<T[]> {
-  const settled = await Promise.allSettled(rounds)
+async function finishedRounds<T>(rounds: (() => Promise<T>)[]): Promise<T[]> {
+  const settled: PromiseSettledResult<T>[] = []
+  for (let start = 0; start < rounds.length; start += ROUNDS_AT_ONCE) {
+    const batch = rounds.slice(start, start + ROUNDS_AT_ONCE)
+    settled.push(...(await Promise.allSettled(batch.map((round) => round()))))
+  }
   const finished = settled.flatMap((round) => {
     if (round.status === 'fulfilled') return [round.value]
     log.warn('a round failed', round.reason)
@@ -128,7 +147,8 @@ function addedBy(levers: Lever[], log: UserLogEntry[], kind: ComparisonKind): Ev
 }
 
 export async function runComparison(input: ComparisonInput): Promise<ComparisonResult> {
-  const { db, user, kind, mediaType, levers, onProgress } = input
+  const { db, user, kind, mediaType, setups, onProgress } = input
+  const levers = LEVER_KEYS.filter((lever) => setups.some((setup) => setup.includes(lever)))
   const settings = profileSettingsFor(user)
   await onProgress('Reading your taste profile')
   const profile = await ensureTasteProfile(db, user.id, mediaType, settings)
@@ -139,7 +159,7 @@ export async function runComparison(input: ComparisonInput): Promise<ComparisonR
     entries = await withCredits(entries, mediaType)
   }
 
-  const added = addedBy(levers, entries, kind)
+  const added = addedBy(levers, entries, kind).shown
   if (kind === 'verdict') {
     await onProgress('Asking about titles you have rated')
     const rounds = await verdictRounds({
@@ -147,20 +167,24 @@ export async function runComparison(input: ComparisonInput): Promise<ComparisonR
       profile: toTasteSummary(profile),
       settings,
       mediaType,
-      levers,
+      setups,
     })
-    return { kind, added: added.shown, rounds }
+    return { kind, added, rounds }
   }
 
   await onProgress('Choosing picks')
   const member = { label: displayLabel(user), ...toTasteSummary(profile) }
   return {
     kind,
-    added: added.shown,
+    added,
     rounds: await picksRounds({
-      today: member,
-      changed: { ...member, ...added.prompt },
-      effort: levers.includes('effort') ? 'high' : 'medium',
+      sides: [
+        { profile: member },
+        ...setups.map((setup) => ({
+          profile: { ...member, ...addedBy(setup, entries, kind).prompt },
+          effort: setup.includes('effort') ? ('high' as const) : undefined,
+        })),
+      ],
       fullLog: profile.log,
       mediaType,
     }),
@@ -172,10 +196,10 @@ async function verdictRounds(input: {
   profile: ReturnType<typeof toTasteSummary>
   settings: TasteProfileSettings
   mediaType: MediaType
-  levers: Lever[]
+  setups: Lever[][]
 }): Promise<VerdictRound[]> {
-  const { entries, profile, settings, mediaType, levers } = input
-  const people = levers.includes('people')
+  const { entries, profile, settings, mediaType, setups } = input
+  const people = setups.some((setup) => setup.includes('people'))
   // With nobody in common, adding people would change little.
   const cases = (people ? withPeopleInCommon(entries) : entries).flatMap((entry) => {
     const value = judgedValue(entry)
@@ -191,43 +215,40 @@ async function verdictRounds(input: {
   }
 
   return finishedRounds(
-    spreadByRating(cases, VERDICT_ROUNDS).map(async ({ item, rating }): Promise<VerdictRound> => {
-      const today = verdictSource(mediaType, profile, entries, settings, item)
-      const changed = verdictSource(mediaType, profile, entries, settings, item, { people })
+    spreadByRating(cases, VERDICT_ROUNDS).map(({ item, rating }) => async (): Promise<VerdictRound> => {
       // Without the title itself, or their rating of it would answer the question.
       const others = entries.filter((entry) => entry.item?.id !== item.id)
-      const { prompt } = addedBy(levers, others, 'verdict')
-      const [changedAnswer, todayAnswer] = await Promise.all([
-        requestVerdict(
+      const ask = (levers: Lever[]) => {
+        const options = { people: levers.includes('people') }
+        const source = verdictSource(mediaType, profile, entries, settings, item, options)
+        const { prompt } = addedBy(levers, others, 'verdict')
+        return requestVerdict(
           {
             mediaType,
-            sources: [Object.keys(prompt).length > 0 ? { ...changed, evidence: prompt } : changed],
-            item: verdictItemFacts(item, mediaType, { people }),
+            sources: [Object.keys(prompt).length > 0 ? { ...source, evidence: prompt } : source],
+            item: verdictItemFacts(item, mediaType, options),
           },
-          levers.includes('effort') ? 'high' : 'low',
-        ),
-        requestVerdict({ mediaType, sources: [today], item: verdictItemFacts(item, mediaType) }),
-      ])
+          levers.includes('effort') ? 'high' : undefined,
+        )
+      }
+      const sides = await Promise.all([[], ...setups].map(ask))
       const meta = parseMediaMetadata(item.metadata)
       return {
         title: item.title,
         year: meta.releaseYear,
         posterUrl: meta.posterUrl,
         rating,
-        inCommon: changed.people.map(({ name }) => name),
-        changed: changedAnswer,
-        today: todayAnswer,
-        changedIs: drawSide(),
+        inCommon: people ? sharedPeople(entries, settings, item).map(({ name }) => name) : [],
+        sides,
+        order: drawOrder(sides.length),
       }
     }),
   )
 }
 
 async function picksRounds(input: {
-  today: MemberProfile
-  changed: MemberProfile
-  // The changed side's. Today's is requestPicks' own.
-  effort: 'medium' | 'high'
+  // No effort is requestPicks' own.
+  sides: { profile: MemberProfile; effort?: 'high' }[]
   fullLog: UserLogEntry[]
   mediaType: MediaType
 }): Promise<PicksRound[]> {
@@ -235,26 +256,17 @@ async function picksRounds(input: {
   const { titles: excluded } = buildExclusions([fullLog])
   const logged = new Set(fullLog.map(({ item }) => sameWorkKey(item?.title ?? '')))
 
-  async function picksFor(profile: MemberProfile, effort?: 'medium' | 'high'): Promise<Pick[]> {
+  async function picksFor({ profile, effort }: (typeof input.sides)[number]): Promise<Pick[]> {
     const { picks } = await requestPicks([profile], excluded, {}, mediaType, [mediaType], effort)
     return picks.filter((pick) => !logged.has(sameWorkKey(pick.title))).slice(0, TARGET_COUNT)
   }
 
   const rounds = await finishedRounds(
-    Array.from({ length: PICKS_ROUNDS }, async () => {
-      const [changed, today] = await Promise.all([
-        picksFor(input.changed, input.effort),
-        picksFor(input.today),
-      ])
-      return { changed, today }
-    }),
+    Array.from({ length: PICKS_ROUNDS }, () => () => Promise.all(input.sides.map(picksFor))),
   )
 
   // Shown bare with the catalog down, rather than lose what the model was paid for.
-  const details = await lookUpPicks(
-    rounds.flatMap((round) => [...round.changed, ...round.today]),
-    mediaType,
-  ).catch((error) => {
+  const details = await lookUpPicks(rounds.flat(2), mediaType).catch((error) => {
     log.warn('picks could not be looked up', error)
     return new Map<string, PickDetails>()
   })
@@ -265,9 +277,5 @@ async function picksRounds(input: {
       reason: pick.reason,
       details: details.get(pickKey(pick)) ?? null,
     }))
-  return rounds.map((round) => ({
-    changed: shown(round.changed),
-    today: shown(round.today),
-    changedIs: drawSide(),
-  }))
+  return rounds.map((sides) => ({ sides: sides.map(shown), order: drawOrder(sides.length) }))
 }
