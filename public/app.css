@@ -727,8 +727,13 @@ details[open] > summary .disclosure-chevron {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-left: 10px;
   vertical-align: middle;
   font-size: 13px;
   color: var(--soft);
+}
+
+/* The space between title and log. A real space rather than a margin, because
+   it collapses when the log wraps, leaving it flush with the title. */
+.card-log-gap {
+  word-spacing: 6px;
 }
