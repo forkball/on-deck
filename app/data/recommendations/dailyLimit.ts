@@ -3,10 +3,11 @@ import { and, eq, gte, lt } from 'remix/data-table'
 import type { Db } from '../db.ts'
 import { profileRebuildUsage, recommendationRunUsage, tasteVerdictUsage, type User } from '../schema.ts'
 
-export const RUNS_PER_DAY = 5
+export const RUNS_PER_DAY = 3
 
+// Never more than a day's allowance, or a large enough group could never run.
 export function runCostFor(memberCount: number): number {
-  return Math.max(1, Math.ceil(memberCount / 2))
+  return Math.min(RUNS_PER_DAY, Math.max(1, Math.ceil(memberCount / 2)))
 }
 
 export const LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -82,9 +83,9 @@ export function recordProfileRebuild(db: Db, userId: number): Promise<void> {
   return recordUsage(db, profileRebuildUsage, userId)
 }
 
-// Higher than the others: one is a single short call, and it is asked while
+// Higher than a run's: one is a single short call, and it is asked while
 // browsing, a title at a time.
-const TASTE_VERDICTS_PER_DAY = 20
+const TASTE_VERDICTS_PER_DAY = 5
 
 export function getTasteVerdictAllowance(db: Db, user: User): Promise<DailyRunAllowance> {
   return allowanceFrom(db, tasteVerdictUsage, user, TASTE_VERDICTS_PER_DAY)
