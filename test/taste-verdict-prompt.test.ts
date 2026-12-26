@@ -9,9 +9,11 @@ import {
   parseSourceTypes,
   parseTasteVerdict,
   serializeSourceTypes,
+  sharedPeople,
   sourcesSignature,
   tasteExamples,
   verdictItemFacts,
+  verdictSource,
 } from '../app/data/tasteVerdicts/prompt.ts'
 
 const entry = (over: {
@@ -21,6 +23,7 @@ const entry = (over: {
   rating?: number | null
   disliked?: boolean | null
   notes?: string | null
+  metadata?: Record<string, unknown>
 }): UserLogEntry =>
   ({
     interaction: {
@@ -29,7 +32,11 @@ const entry = (over: {
       disliked: over.disliked ?? null,
       notes: over.notes ?? null,
     },
-    item: { id: over.id, title: over.title ?? `Title ${over.id}` },
+    item: {
+      id: over.id,
+      title: over.title ?? `Title ${over.id}`,
+      metadata: JSON.stringify(over.metadata ?? {}),
+    },
   }) as unknown as UserLogEntry
 
 const item = (metadata: Record<string, unknown>, title = 'Solaris'): MediaItem =>
@@ -90,12 +97,72 @@ describe('tasteExamples', () => {
             mediaType: 'movie',
             profile: SCIFI_PROFILE,
             examples: tasteExamples(log, { logLimit: null, useNotes }, 99),
+            people: [],
           },
         ],
         item: verdictItemFacts(item({}), 'movie'),
       })
     assert.doesNotMatch(prompt(false), /a private aside/)
     assert.match(prompt(true), /a private aside/)
+  })
+})
+
+describe('sharedPeople', () => {
+  const directedBy = (name: string) => ({ creator: name, creators: [name] })
+  const starring = (...names: string[]) => ({ cast: names.map((name) => ({ name, character: null })) })
+  const arrival = item({ ...directedBy('Denis Villeneuve'), ...starring('Amy Adams', 'Jeremy Renner') })
+
+  it('finds what else of theirs was rated or disliked, whoever they were on it', () => {
+    const log = [
+      entry({ id: 1, title: 'Sicario', rating: 5, metadata: directedBy('Denis Villeneuve') }),
+      entry({ id: 2, title: 'Her', rating: 3, metadata: starring('Amy  Adams') }),
+      entry({ id: 3, title: 'Enemy', disliked: true, metadata: directedBy('Denis Villeneuve') }),
+      entry({ id: 4, title: 'Alien', rating: 5, metadata: directedBy('Ridley Scott') }),
+    ]
+    assert.deepEqual(sharedPeople(log, ALL, arrival), [
+      {
+        name: 'Denis Villeneuve',
+        titles: [
+          { title: 'Sicario', rating: 5 },
+          { title: 'Enemy', rating: null, disliked: true },
+        ],
+      },
+      { name: 'Amy Adams', titles: [{ title: 'Her', rating: 3 }] },
+    ])
+  })
+
+  it('counts neither the unrated, the untried nor the title itself', () => {
+    const metadata = directedBy('Denis Villeneuve')
+    const log = [
+      entry({ id: 99, rating: 5, metadata }),
+      entry({ id: 1, metadata }),
+      entry({ id: 2, status: 'not_interested', metadata }),
+    ]
+    assert.deepEqual(sharedPeople(log, ALL, arrival), [])
+  })
+
+  it('reads only as far back as the profile setting allows', () => {
+    const log = [entry({ id: 1 }), entry({ id: 2, rating: 5, metadata: directedBy('Denis Villeneuve') })]
+    assert.deepEqual(sharedPeople(log, { logLimit: 1, useNotes: false }, arrival), [])
+  })
+
+  it('does not take two names it cannot spell for the same person', () => {
+    const log = [entry({ id: 1, rating: 5, metadata: directedBy('黒澤明') })]
+    assert.deepEqual(sharedPeople(log, ALL, item(directedBy('宮崎駿'))), [])
+  })
+
+  it('reach the prompt, with the rule on weighing them only when there is someone to weigh', () => {
+    const prompt = (asked: MediaItem, log: UserLogEntry[], people = true) =>
+      buildVerdictPrompt({
+        mediaType: 'movie',
+        sources: [verdictSource('movie', SCIFI_PROFILE, log, ALL, asked, { people })],
+        item: verdictItemFacts(asked, 'movie', { people }),
+      })
+    const log = [entry({ id: 1, title: 'Sicario', rating: 5, metadata: directedBy('Denis Villeneuve') })]
+    assert.match(prompt(arrival, log), /People behind the title below[\s\S]*Sicario[\s\S]*Amy Adams/)
+    assert.match(prompt(arrival, log), /Who made it or stars in it counts only/)
+    assert.doesNotMatch(prompt(item({}), log), /People behind|Who made it or stars/)
+    assert.doesNotMatch(prompt(arrival, log, false), /People behind|Who made it or stars|Amy Adams/)
   })
 })
 
@@ -110,6 +177,12 @@ describe('itemSignature', () => {
       base,
       itemSignature(verdictItemFacts(item({ overview: 'An ocean that thinks.' }, 'Stalker'), 'movie')),
     )
+  })
+
+  // Otherwise stored answers go stale over something the model isn't told.
+  it('has no word of a cast that is missing or not asked for', () => {
+    assert.ok(!('cast' in verdictItemFacts(item({ creator: 'Ursula K. Le Guin' }), 'book', { people: true })))
+    assert.ok(!('cast' in verdictItemFacts(item({ cast: [{ name: 'Amy Adams' }] }), 'movie')))
   })
 
   it('ignores what the model is never shown', () => {
@@ -137,6 +210,7 @@ describe('a verdict judged by other tastes', () => {
         mediaType,
         profile: { ...SCIFI_PROFILE, summary: `The ${mediaType} summary.` },
         examples: { liked: [], disliked: [] },
+        people: [],
       })),
       item: verdictItemFacts(item({}), 'book'),
     })

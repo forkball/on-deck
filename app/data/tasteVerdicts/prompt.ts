@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 
-import { parseMediaMetadata } from '../mediaMetadata.ts'
+import { castOf, creatorsOf, parseMediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType, UserLogEntry } from '../mediaItems.ts'
 import { profilePromptRows, type TasteProfileSettings } from '../recommendations/tasteProfile.ts'
 import type { TasteSummary } from '../recommendations/picks.ts'
 import { TASTE_VERDICTS, type MediaItem } from '../schema.ts'
 import { stripPublisherPromo } from '../catalog/blurb.ts'
+import { normalizeName } from '../titles.ts'
 import { ACTIVE_MEDIA_TYPES, mediaTypeUiFor } from '../../mediaTypes.ts'
 
 export type TasteVerdictKind = (typeof TASTE_VERDICTS)[number]
@@ -34,14 +35,19 @@ const EXAMPLES_PER_SIDE = 15
 // and a book's can run to pages.
 const OVERVIEW_LIMIT = 1500
 
+// Enough of one person's work to show how it lands with them.
+const TITLES_PER_PERSON = 8
+
+// The log without the title being asked about: whatever they said about it is not
+// evidence about it.
+function otherEntries(log: UserLogEntry[], excludeItemId: number): UserLogEntry[] {
+  return log.filter(({ item }) => item?.id !== excludeItemId)
+}
+
 // The member's clearest likes and dislikes, from the same rows (and so the same
-// settings) the profile was written from. The title being asked about is left
-// out: whatever they said about it is not evidence about it.
+// settings) the profile was written from.
 export function tasteExamples(log: UserLogEntry[], settings: TasteProfileSettings, excludeItemId: number) {
-  const rows = profilePromptRows(
-    log.filter(({ item }) => item?.id !== excludeItemId),
-    settings,
-  )
+  const rows = profilePromptRows(otherEntries(log, excludeItemId), settings)
   const liked = rows
     .filter((row) => row.rating != null && row.rating >= 4)
     .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))
@@ -55,16 +61,70 @@ export function tasteExamples(log: UserLogEntry[], settings: TasteProfileSetting
   return { liked, disliked }
 }
 
+export interface SharedPerson {
+  name: string
+  titles: { title: string; rating: number | null; disliked?: true }[]
+}
+
+// Who made or stars in the title being asked about, with what else of theirs the
+// member has rated or disliked. Matched here over the whole log rather than left
+// to the model, which sees only the examples above and has to recall who was in
+// each. A title turned down untried says nothing about the people in it.
+export function sharedPeople(
+  log: UserLogEntry[],
+  settings: TasteProfileSettings,
+  item: MediaItem,
+): SharedPerson[] {
+  const entries = otherEntries(log, item.id)
+  const byPerson = new Map<string, SharedPerson['titles']>()
+  // The rows are the head of the entries, in the same order.
+  profilePromptRows(entries, settings).forEach((row, index) => {
+    const logged = entries[index].item
+    if (!logged || (row.rating == null && row.disliked !== true)) return
+    const meta = parseMediaMetadata(logged.metadata)
+    for (const key of new Set([...creatorsOf(meta), ...castOf(meta)].map(normalizeName))) {
+      const titles = byPerson.get(key) ?? []
+      titles.push({ title: row.title, rating: row.rating, ...(row.disliked ? { disliked: true } : {}) })
+      byPerson.set(key, titles)
+    }
+  })
+
+  const meta = parseMediaMetadata(item.metadata)
+  const people = new Map([...creatorsOf(meta), ...castOf(meta)].map((name) => [normalizeName(name), name]))
+  // A name in a script normalizeName has no letters for, which would match every
+  // other such name.
+  people.delete('')
+  return [...people].flatMap(([key, name]) => {
+    const titles = byPerson.get(key)
+    return titles ? [{ name, titles: titles.slice(0, TITLES_PER_PERSON) }] : []
+  })
+}
+
+export interface VerdictOptions {
+  // Whether the model is told who stars in the title and what else of theirs, and
+  // of whoever made it, the member has rated. Off in the app until the comparison
+  // at /admin/compare says it helps.
+  people?: boolean
+}
+
 // The facts about the title the model is shown. Signed below, so a rematch or
 // a detail lookup filling in more of them makes an old answer stale.
-export function verdictItemFacts(item: MediaItem, mediaType: MediaType) {
+export function verdictItemFacts(
+  item: MediaItem,
+  mediaType: MediaType,
+  { people = false }: VerdictOptions = {},
+) {
   const meta = parseMediaMetadata(item.metadata)
+  const cast = people ? castOf(meta) : []
   const overview =
     meta.overview && (mediaType === 'book' ? stripPublisherPromo(meta.overview) : meta.overview)
   return {
     title: item.title,
     year: meta.releaseYear,
-    by: meta.creators.length ? meta.creators : meta.creator ? [meta.creator] : [],
+    by: creatorsOf(meta),
+    // Left out when there is none, which keeps the signature, and so the stored
+    // answer, of every title that has no cast.
+    ...(cast.length > 0 ? { cast } : {}),
     genres: meta.tags,
     series: [...new Set(meta.series)],
     overview: overview ? overview.slice(0, OVERVIEW_LIMIT) : null,
@@ -113,6 +173,23 @@ export interface VerdictSource {
   mediaType: MediaType
   profile: TasteSummary
   examples: ReturnType<typeof tasteExamples>
+  people: SharedPerson[]
+}
+
+export function verdictSource(
+  mediaType: MediaType,
+  profile: TasteSummary,
+  log: UserLogEntry[],
+  settings: TasteProfileSettings,
+  item: MediaItem,
+  { people = false }: VerdictOptions = {},
+): VerdictSource {
+  return {
+    mediaType,
+    profile,
+    examples: tasteExamples(log, settings, item.id),
+    people: people ? sharedPeople(log, settings, item) : [],
+  }
 }
 
 export interface VerdictPromptInput {
@@ -123,7 +200,7 @@ export interface VerdictPromptInput {
   item: ReturnType<typeof verdictItemFacts>
 }
 
-function describeSource({ mediaType, profile, examples }: VerdictSource): string {
+function describeSource({ mediaType, profile, examples, people }: VerdictSource): string {
   const plural = mediaTypeUiFor(mediaType).plural
   return (
     `## Their taste in ${plural}, written from their log\n` +
@@ -132,7 +209,11 @@ function describeSource({ mediaType, profile, examples }: VerdictSource): string
     `Tags for what they don't: ${profile.disliked_tags.join(', ') || '(none)'}\n\n` +
     `${plural} they rated highly (ratings run 0.5 to 5):\n${JSON.stringify(examples.liked, null, 2)}\n\n` +
     `${plural} they disliked, rated low, or turned down without trying:\n` +
-    JSON.stringify(examples.disliked, null, 2)
+    JSON.stringify(examples.disliked, null, 2) +
+    (people.length > 0
+      ? `\n\nPeople behind the title below, with the ${plural} of theirs they've rated or disliked:\n` +
+        JSON.stringify(people, null, 2)
+      : '')
   )
 }
 
@@ -141,6 +222,7 @@ export function buildVerdictPrompt({ mediaType, sources, item }: VerdictPromptIn
   // Said outright when it is so, or the model reads a film profile as having
   // nothing to say about a book.
   const crossesMedia = sources.some((source) => source.mediaType !== mediaType)
+  const namesPeople = item.cast != null || sources.some((source) => source.people.length > 0)
   return (
     `Here is what one person's log says about their taste.\n\n` +
     `${sources.map(describeSource).join('\n\n')}\n\n` +
@@ -152,6 +234,11 @@ export function buildVerdictPrompt({ mediaType, sources, item }: VerdictPromptIn
         `than treating a different medium as no evidence.\n\n`
       : '') +
     `Judge how likely they are to enjoy it, from what's above and what you know of the ${noun}. ` +
+    (namesPeople
+      ? `Who made it or stars in it counts only where the titles above show how that person's work lands ` +
+        `with them: several rated alike is real evidence, one is a hint, and neither outweighs a ${noun} ` +
+        `that is otherwise wrong for them. Don't bring up anyone else in the reason. `
+      : '') +
     `Answer "love" for a strong match, "like" for a probable one, "mixed" when it pulls both ways ` +
     `or there's too little to go on, and "skip" when it runs against their taste. ` +
     `Then give the reason in two or three sentences, speaking to them as "you": name the ` +

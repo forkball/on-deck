@@ -470,6 +470,25 @@ export const passwordResetTokens = table({
   },
 })
 
+// See the 20261226120000 migration, which says when this goes.
+export const promptComparisons = table({
+  name: 'prompt_comparisons',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    user_id: c.integer().notNull().references('users', 'id'),
+    kind: c.enum(['verdict', 'picks']).notNull(),
+    media_type: c.enum(MEDIA_TYPES).notNull(),
+    levers: c.text().notNull(),
+    status: c.enum(['running', 'ready', 'failed']).notNull(),
+    progress: c.text().notNull(),
+    error: c.text(),
+    result: c.text(),
+    answers: c.text(),
+    created_at: c.integer().notNull(),
+    updated_at: c.integer().notNull(),
+  },
+})
+
 export type User = TableRow<typeof users>
 export type MediaItem = TableRow<typeof mediaItems>
 export type UserMediaInteraction = TableRow<typeof userMediaInteractions>
@@ -480,3 +499,4 @@ export type RecommendationRun = TableRow<typeof recommendationRuns>
 export type RecommendationJob = TableRow<typeof recommendationJobs>
 export type ImportBatch = TableRow<typeof importBatches>
 export type ImportRow = TableRow<typeof importRows>
+export type PromptComparison = TableRow<typeof promptComparisons>

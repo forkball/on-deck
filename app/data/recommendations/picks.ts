@@ -322,6 +322,7 @@ export async function requestPicks(
   filters: RecommendationFilters = {},
   mediaType: MediaType = 'movie',
   sourceTypes: MediaType[] = ['movie'],
+  effort: 'medium' | 'high' = 'medium',
 ): Promise<PicksResult> {
   const { content, hasFilters, searchesCreator } = buildPicksPrompt(
     profiles,
@@ -335,7 +336,10 @@ export async function requestPicks(
   //
   // Capped where a non-streaming request stops being comfortable: past this a
   // call wants .stream() and get_final_message(), not a bigger ceiling.
-  const maxTokens = Math.min(6000 + 3000 * profiles.length + (hasFilters ? 4000 : 0), 32000)
+  const maxTokens = Math.min(
+    6000 + 3000 * profiles.length + (hasFilters ? 4000 : 0) + (effort === 'high' ? 10000 : 0),
+    32000,
+  )
 
   let response = ''
 
@@ -348,7 +352,7 @@ export async function requestPicks(
       model: 'claude-opus-5-5',
       max_tokens: maxTokens,
       output_config: {
-        effort: 'medium',
+        effort,
         format: {
           type: 'json_schema',
           schema: picksSchema({ partOfSeries: filters.series != null, creator: searchesCreator }),
