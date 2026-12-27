@@ -120,7 +120,7 @@ export default createController(routes.admin.compare, {
       const identity = context.get(Auth).identity
       const comparison = await getComparison(context.get(Database), id, identity.id)
       const result = comparison && resultOf(comparison)
-      if (!result) return notFound()
+      if (result?.kind !== 'picks') return notFound()
 
       const form = context.get(FormData)
       const better: ComparisonAnswers['better'] = []

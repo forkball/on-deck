@@ -5,14 +5,15 @@ import type {
   ComparisonPick,
   ComparisonResult,
   PicksRound,
-  Round,
   VerdictRound,
 } from '../../../data/promptComparison/compare.ts'
 import {
   distanceFromRatings,
   LETTERS,
+  nearerOf,
   preferredOf,
   sideAt,
+  VERDICT_VALUE,
   wantedOf,
   type ComparisonAnswers,
   type Letter,
@@ -58,11 +59,11 @@ const posterRowStyle = css({
 const descriptionStyle = css({ fontSize: '14px', lineHeight: 1.45 })
 
 // Only for a letter the round has: see lettersOf.
-function sideOf<Side>(round: Round<Side>, letter: Letter): Side {
+function sideOf(round: PicksRound, letter: Letter): ComparisonPick[] {
   return round.sides[sideAt(round, letter)!]
 }
 
-const lettersOf = (round: Round<unknown>) => LETTERS.slice(0, round.sides.length)
+const lettersOf = (round: PicksRound) => LETTERS.slice(0, round.sides.length)
 
 function titled({ title, year }: { title: string; year: number | null }): string {
   return year == null ? title : `${title} (${year})`
@@ -120,37 +121,21 @@ function PicksBallot(handle: Handle<{ round: PicksRound; index: number; letter: 
   }
 }
 
-function VerdictText(handle: Handle<{ round: VerdictRound; letter: Letter; heading: string }>) {
-  return () => {
-    const { round, letter, heading } = handle.props
-    const { verdict, reason } = sideOf(round, letter)
-    return (
-      <>
-        <h3>{heading}</h3>
-        <p>
-          <strong>{TASTE_VERDICT_LABELS[verdict]}</strong>
-        </p>
-        <p>{reason}</p>
-      </>
-    )
-  }
-}
-
 // Every round, its sides next to each other.
-function Rounds(
+function PicksRounds(
   handle: Handle<{
-    result: ComparisonResult
+    rounds: PicksRound[]
     side: (index: number, letter: Letter) => RemixNode
     foot?: (index: number) => RemixNode
   }>,
 ) {
   return () => {
-    const { result, side, foot } = handle.props
+    const { rounds, side, foot } = handle.props
     return (
       <>
-        {result.rounds.map((round, index) => (
+        {rounds.map((round, index) => (
           <section key={index} mix={adminSectionStyle}>
-            {'rating' in round ? <VerdictRoundHead round={round} /> : <h2>Round {index + 1}</h2>}
+            <h2>Round {index + 1}</h2>
             <div mix={listsStyle}>
               {lettersOf(round).map((letter) => (
                 <div key={letter} mix={cardStyle}>
@@ -166,27 +151,18 @@ function Rounds(
   }
 }
 
-function Ballot(handle: Handle<{ comparisonId: number; result: ComparisonResult }>) {
+function Ballot(handle: Handle<{ comparisonId: number; rounds: PicksRound[] }>) {
   return () => {
-    const { comparisonId, result } = handle.props
-    const verdicts = result.kind === 'verdict'
+    const { comparisonId, rounds } = handle.props
     return (
       <form method="post" action={routes.admin.compare.answer.href({ comparisonId: String(comparisonId) })}>
-        <p mix={adminLeadStyle}>
-          {verdicts ? 'Pick the answer truest to you.' : 'Tick what you’d try, then pick the best list.'}
-        </p>
-        <Rounds
-          result={result}
-          side={(index, letter) =>
-            result.kind === 'verdict' ? (
-              <VerdictText round={result.rounds[index]} letter={letter} heading={`Answer ${letter}`} />
-            ) : (
-              <PicksBallot round={result.rounds[index]} index={index} letter={letter} />
-            )
-          }
+        <p mix={adminLeadStyle}>Tick what you’d try, then pick the best list.</p>
+        <PicksRounds
+          rounds={rounds}
+          side={(index, letter) => <PicksBallot round={rounds[index]} index={index} letter={letter} />}
           foot={(index) => (
             <ChoiceGroup legend="Best" layout="row">
-              {lettersOf(result.rounds[index]).map((letter) => (
+              {lettersOf(rounds[index]).map((letter) => (
                 <RadioOption key={letter} name={`better-${index}`} value={letter} required>
                   {letter}
                 </RadioOption>
@@ -224,74 +200,164 @@ function AddedList(handle: Handle<{ heading: string; lines: string[] }>) {
   }
 }
 
-function Reveal(handle: Handle<{ levers: string; result: ComparisonResult; answers: ComparisonAnswers }>) {
+function Added(handle: Handle<{ added: ComparisonResult['added'] }>) {
   return () => {
-    const { levers, result, answers } = handle.props
-    const preferred = preferredOf(result, answers)
-    const wanted = wantedOf(result, answers)
-    const distance = result.kind === 'verdict' ? distanceFromRatings(result.rounds) : null
-    const names = ['Today’s', ...levers.split('|').map(leverLabels)]
-    const named = (index: number, letter: Letter) => names[sideAt(result.rounds[index], letter)!]
+    const { added } = handle.props
+    if (added.length === 0) return null
+    return (
+      <Collapsible summary="What was added" heading mix={adminSectionStyle}>
+        <div mix={listsStyle}>
+          {added.map(({ heading, lines }) => (
+            <AddedList key={heading} heading={heading} lines={lines} />
+          ))}
+        </div>
+      </Collapsible>
+    )
+  }
+}
 
+// A row per name, a number per column.
+function NumbersTable(
+  handle: Handle<{ columns: string[]; rows: { name: string; cells: (string | number)[] }[] }>,
+) {
+  return () => {
+    const { columns, rows } = handle.props
+    return (
+      <div mix={css({ overflowX: 'auto' })}>
+        <table mix={adminTableStyle}>
+          <thead>
+            <tr>
+              <th />
+              {columns.map((column) => (
+                <th key={column} class="count">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ name, cells }) => (
+              <tr key={name}>
+                <td>{name}</td>
+                {cells.map((cell, index) => (
+                  <td key={index} class="count">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+}
+
+function PicksReveal(handle: Handle<{ names: string[]; rounds: PicksRound[]; answers: ComparisonAnswers }>) {
+  return () => {
+    const { names, rounds, answers } = handle.props
+    const preferred = preferredOf(rounds, answers)
+    const wanted = wantedOf(rounds, answers)
     return (
       <>
-        <div mix={cardStyle}>
-          <table mix={adminTableStyle}>
-            <thead>
-              <tr>
-                <th />
-                <th class="count">Rounds won</th>
-                <th class="count">{distance ? 'Points off' : 'You’d try'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {names.map((name, side) => (
-                <tr key={name}>
-                  <td>{name}</td>
-                  <td class="count">{preferred.sides[side]}</td>
-                  <td class="count">{distance ? distance[side].toFixed(1) : wanted[side]}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <Rounds
-          result={result}
-          side={(index, letter) =>
-            result.kind === 'verdict' ? (
-              <VerdictText round={result.rounds[index]} letter={letter} heading={named(index, letter)} />
-            ) : (
-              <>
-                <h3>{named(index, letter)}</h3>
-                <ul>
-                  {sideOf(result.rounds[index], letter).map((pick, position) => (
-                    <li key={position}>
-                      {titled(pick)}
-                      <span mix={adminRowNoteStyle}>{pick.reason}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )
-          }
-          foot={(index) =>
-            result.kind === 'verdict' &&
-            result.rounds[index].inCommon.length > 0 && (
-              <p mix={adminRowNoteStyle}>Shared: {result.rounds[index].inCommon.join(', ')}</p>
-            )
-          }
+        <NumbersTable
+          columns={['Rounds won', 'You’d try']}
+          rows={names.map((name, side) => ({ name, cells: [preferred[side], wanted[side]] }))}
         />
+        <PicksRounds
+          rounds={rounds}
+          side={(index, letter) => (
+            <>
+              <h3>{names[sideAt(rounds[index], letter)!]}</h3>
+              <ul>
+                {sideOf(rounds[index], letter).map((pick, position) => (
+                  <li key={position}>
+                    {titled(pick)}
+                    <span mix={adminRowNoteStyle}>{pick.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        />
+      </>
+    )
+  }
+}
 
-        {result.added.length > 0 && (
-          <Collapsible summary="What was added" heading mix={adminSectionStyle}>
-            <div mix={listsStyle}>
-              {result.added.map(({ heading, lines }) => (
-                <AddedList key={heading} heading={heading} lines={lines} />
-              ))}
-            </div>
-          </Collapsible>
+function VerdictScores(handle: Handle<{ names: string[]; rounds: VerdictRound[] }>) {
+  return () => {
+    const { names, rounds } = handle.props
+    const distance = distanceFromRatings(rounds)
+    return (
+      <>
+        <NumbersTable
+          columns={['Points off', 'Closer', 'Further']}
+          rows={names.map((name, side) => {
+            const { changed, today } = nearerOf(rounds, side)
+            return { name, cells: [distance[side].toFixed(2), ...(side === 0 ? ['', ''] : [changed, today])] }
+          })}
+        />
+        <section mix={adminSectionStyle}>
+          <h2>Titles</h2>
+          <NumbersTable
+            columns={['You', ...names]}
+            rows={rounds.map((round) => ({
+              name: titled(round),
+              cells: [
+                round.rating ?? 'Disliked',
+                ...round.sides.map(({ verdict }) => VERDICT_VALUE[verdict]),
+              ],
+            }))}
+          />
+        </section>
+        <Collapsible summary="Answers" heading mix={adminSectionStyle}>
+          {rounds.map((round) => (
+            <section key={titled(round)} mix={adminSectionStyle}>
+              <VerdictRoundHead round={round} />
+              <div mix={listsStyle}>
+                {round.sides.map(({ verdict, reason }, side) => (
+                  <div key={side} mix={cardStyle}>
+                    <h3>{names[side]}</h3>
+                    <p>
+                      <strong>{TASTE_VERDICT_LABELS[verdict]}</strong>
+                    </p>
+                    <p>{reason}</p>
+                  </div>
+                ))}
+              </div>
+              {round.inCommon.length > 0 && (
+                <p mix={adminRowNoteStyle}>Shared: {round.inCommon.join(', ')}</p>
+              )}
+            </section>
+          ))}
+        </Collapsible>
+      </>
+    )
+  }
+}
+
+function Outcome(
+  handle: Handle<{
+    comparison: PromptComparison
+    result: ComparisonResult
+    answers: ComparisonAnswers | null
+  }>,
+) {
+  return () => {
+    const { comparison, result, answers } = handle.props
+    if (result.kind === 'picks' && !answers) {
+      return <Ballot comparisonId={comparison.id} rounds={result.rounds} />
+    }
+    const names = ['Today’s', ...comparison.levers.split('|').map(leverLabels)]
+    return (
+      <>
+        {result.kind === 'verdict' ? (
+          <VerdictScores names={names} rounds={result.rounds} />
+        ) : (
+          <PicksReveal names={names} rounds={result.rounds} answers={answers!} />
         )}
+        <Added added={result.added} />
       </>
     )
   }
@@ -332,8 +398,7 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
           </div>
         )}
         {comparison.status === 'failed' && <div mix={css(card({ tone: 'danger' }))}>{comparison.error}</div>}
-        {result && !answers && <Ballot comparisonId={comparison.id} result={result} />}
-        {result && answers && <Reveal levers={comparison.levers} result={result} answers={answers} />}
+        {result && <Outcome comparison={comparison} result={result} answers={answers} />}
       </Page>
     )
   }

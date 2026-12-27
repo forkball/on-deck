@@ -16,6 +16,7 @@ import {
 
 import {
   distanceFromRatings,
+  nearerOf,
   preferredOf,
   scoreboard,
   wantedOf,
@@ -86,18 +87,21 @@ describe('withPeopleInCommon', () => {
 })
 
 describe('spreadByRating', () => {
-  it('takes both ends of the scale', () => {
-    const cases = [5, 4, 1, 3, 2].map((value) => ({ value }))
-    assert.deepEqual(
-      spreadByRating(cases, 3).map(({ value }) => value),
-      [1, 3, 5],
-    )
-    assert.equal(spreadByRating(cases, 8).length, 5)
+  it('takes one from every step up the scale, and not always the same', () => {
+    const cases = Array.from({ length: 40 }, (_, n) => ({ value: (n * 7) % 40 }))
+    const runs = Array.from({ length: 20 }, () => spreadByRating(cases, 4).map(({ value }) => value))
+    for (const run of runs)
+      assert.deepEqual(
+        run.map((value) => Math.floor(value / 10)),
+        [0, 1, 2, 3],
+      )
+    assert.ok(new Set(runs.map(String)).size > 1)
+    assert.equal(spreadByRating(cases, 60).length, 40)
   })
 })
 
 describe('what a comparison came to', () => {
-  const round = (order: number[], rating: number | null): VerdictRound => ({
+  const round = (rating: number | null): VerdictRound => ({
     title: 'T',
     year: null,
     posterUrl: null,
@@ -108,42 +112,39 @@ describe('what a comparison came to', () => {
       { verdict: 'love', reason: '' },
       { verdict: 'skip', reason: '' },
     ],
-    order,
   })
-  const result = {
-    kind: 'verdict' as const,
-    added: [],
-    rounds: [round([1, 0, 2], 5), round([2, 1, 0], 4), round([0, 1, 2], null)],
-  }
+  const rounds = [round(5), round(4), round(null)]
 
   it('credits each choice to the side shown under that letter', () => {
+    const picks = [
+      [1, 0, 2],
+      [2, 1, 0],
+      [0, 1, 2],
+    ].map((order) => ({ sides: [[], [], []], order }))
     const answers = {
       better: ['A' as const, 'C' as const, 'same' as const],
       wanted: ['0:A:0', '1:A:2', '1:C:0', '2:D:0'],
     }
-    assert.deepEqual(preferredOf(result, answers), { sides: [1, 1, 0], same: 1 })
-    assert.deepEqual(wantedOf(result, answers), [1, 1, 1])
+    assert.deepEqual(preferredOf(picks, answers), [1, 1, 0])
+    assert.deepEqual(wantedOf(picks, answers), [1, 1, 1])
   })
 
   it('measures verdicts against the ratings, a bare dislike counting as a low one', () => {
-    assert.deepEqual(distanceFromRatings(result.rounds), [
-      (2 + 1 + 1.5) / 3,
-      (0 + 1 + 3.5) / 3,
-      (3.5 + 2.5 + 0) / 3,
-    ])
+    assert.deepEqual(distanceFromRatings(rounds), [(2 + 1 + 1.5) / 3, (0 + 1 + 3.5) / 3, (3.5 + 2.5 + 0) / 3])
+    assert.deepEqual(nearerOf(rounds, 1), { changed: 1, today: 1 })
+    assert.deepEqual(nearerOf(rounds, 2), { changed: 1, today: 2 })
   })
 
-  it('scores every setup against today’s', () => {
-    const answers = { better: ['A' as const, 'C' as const, 'A' as const], wanted: [] }
-    const scores = scoreboard([{ levers: 'people|effort', mediaType: 'movie', result, answers }])
-    assert.deepEqual(
-      scores.map(({ levers, rounds, preferred }) => [levers, rounds, preferred]),
-      [
-        ['people', 3, { changed: 1, today: 2 }],
-        ['effort', 3, { changed: 0, today: 2 }],
-      ],
-    )
-    assert.deepEqual(scores[0].distance, { changed: 1.5, today: 1.5 })
+  it('scores verdicts without being answered, averaging over every title', () => {
+    const scored = (of: VerdictRound[]) => ({
+      levers: 'people|effort',
+      mediaType: 'movie' as const,
+      result: { kind: 'verdict' as const, added: [], rounds: of },
+      answers: null,
+    })
+    const [people] = scoreboard([scored(rounds), scored([round(5)])])
+    assert.deepEqual([people.levers, people.rounds, people.won], ['people', 4, { changed: 2, today: 1 }])
+    assert.deepEqual(people.distance, { changed: 4.5 / 4, today: 6.5 / 4 })
   })
 })
 
@@ -224,7 +225,7 @@ describe('scoreboard', () => {
       { levers: 'titles', mediaType: 'book', result: result('B'), answers: chose('same') },
     ])
     assert.deepEqual(
-      scores.map(({ levers, mediaType, preferred, wanted }) => [levers, mediaType, preferred, wanted]),
+      scores.map(({ levers, mediaType, won, wanted }) => [levers, mediaType, won, wanted]),
       [
         ['titles', 'movie', { changed: 2, today: 0 }, { changed: 2, today: 1 }],
         ['titles', 'book', { changed: 0, today: 0 }, { changed: 0, today: 0 }],
