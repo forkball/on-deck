@@ -15,12 +15,19 @@ interface ChatLink {
   href: string
 }
 
+export interface ChatButton {
+  label: string
+  // See presses.ts. Telegram holds 64 bytes, some of them kept for telegram.ts.
+  action: string
+}
+
 export interface ChatReply {
   heading?: string
   text: string
   picks?: ChatPick[]
   // Shown as is, in a block either app copies whole.
   code?: string
+  buttons?: ChatButton[]
   link?: ChatLink
 }
 
@@ -42,6 +49,11 @@ export const DISCORD_MARKUP: Markup = {
   link: (escaped, href) => `[${escaped}](${href.replaceAll('(', '%28').replaceAll(')', '%29')})`,
   // Nothing inside a block is markup.
   code: (text) => `\`\`\`\n${text}\n\`\`\``,
+}
+
+// The addresses in what `link` wrote. A bracket that is only text was escaped.
+export function linksInDiscordMarkup(markdown: string): string[] {
+  return [...markdown.matchAll(/(?<!\\)\]\((https?:[^\s)]+)\)/g)].map(([, href]) => href)
 }
 
 const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }

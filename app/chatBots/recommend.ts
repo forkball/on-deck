@@ -15,6 +15,7 @@ import { displayLabel } from '../data/users.ts'
 import { mediaTypeUiFor } from '../mediaTypes.ts'
 import { routes } from '../routes.ts'
 import { capitalize } from '../ui/shared/capitalize.ts'
+import { pickButtons } from './presses.ts'
 import type { ChatPick, ChatReply } from './reply.ts'
 
 // `/recommend`, whichever chat it was typed in.
@@ -120,6 +121,7 @@ async function runReply(db: Db, runId: number, user: User): Promise<ChatReply> {
     heading: picksHeading(user, run.mediaType),
     text: describeRequest(run.params, run.mediaType),
     picks,
+    buttons: pickButtons(picks),
     link: {
       label: 'Open in On Deck',
       href: appLink(routes.recommendations.show.href({ runId: String(run.id) })),

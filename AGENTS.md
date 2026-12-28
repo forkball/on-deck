@@ -111,7 +111,7 @@ where things are and the rules that reach across modules.
 - `app/middleware/` is the request lifecycle. `stack.ts` is the router's
   middleware list, kept out of `router.ts` so `context.ts` can derive the action
   context types from it without a cycle.
-- `app/chatBots/` is the Discord and Telegram bots: what each command does, how
+- `app/chatBots/` is the Discord and Telegram bots: what each command and button does, how
   a reply is written for each platform, and the worker that posts a finished
   run. Their webhooks are `app/actions/bots/`; what they store is
   `app/data/chat/`.

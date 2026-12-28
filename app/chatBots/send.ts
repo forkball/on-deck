@@ -1,7 +1,6 @@
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import { discordConfig, telegramConfig } from './config.ts'
-import { COPY_LINKS, copyLinksLabel } from './copy-links.ts'
-import { DISCORD_MARKUP, renderReply, TELEGRAM_MARKUP, type ChatReply } from './reply.ts'
+import { DISCORD_MARKUP, renderReply, TELEGRAM_MARKUP, type ChatButton, type ChatReply } from './reply.ts'
 
 // Posting to Discord and Telegram: a few HTTP calls each, so no SDK.
 
@@ -44,18 +43,62 @@ export function callTelegram(method: string, body: unknown): Promise<void> {
 const ACTION_ROW = 1
 const BUTTON = 2
 const SECONDARY = 2
+const BUTTONS_PER_ROW = 5
+const DISCORD_LABEL_LIMIT = 80
 
-const copyButton = (label: string) => ({ type: BUTTON, style: SECONDARY, label, custom_id: COPY_LINKS })
+function rowsOfButtons(buttons: ChatButton[], perRow: number): ChatButton[][] {
+  return Array.from({ length: Math.ceil(buttons.length / perRow) }, (_, row) =>
+    buttons.slice(row * perRow, (row + 1) * perRow),
+  )
+}
 
 // Mentions are off because a pick's title and reason are text the bot didn't
 // write, and could otherwise ping a whole server.
 export function discordMessage(reply: ChatReply) {
-  const label = copyLinksLabel(reply)
   return {
     embeds: [{ description: renderReply(reply, DISCORD_MARKUP) }],
-    components: label ? [{ type: ACTION_ROW, components: [copyButton(label)] }] : [],
+    components: rowsOfButtons(reply.buttons ?? [], BUTTONS_PER_ROW).map((row) => ({
+      type: ACTION_ROW,
+      components: row.map(({ label, action }) => ({
+        type: BUTTON,
+        style: SECONDARY,
+        label: label.slice(0, DISCORD_LABEL_LIMIT),
+        custom_id: action,
+      })),
+    })),
     allowed_mentions: { parse: [] },
   }
+}
+
+// Telegram shares a row's width out evenly and cuts off what doesn't fit, so
+// only short labels go side by side.
+const SHORT_LABEL = 10
+
+function telegramMessage(reply: ChatReply) {
+  const buttons = reply.buttons ?? []
+  const perRow = buttons.every(({ label }) => label.length <= SHORT_LABEL) ? BUTTONS_PER_ROW : 1
+  return {
+    text: renderReply(reply, TELEGRAM_MARKUP),
+    parse_mode: 'HTML',
+    link_preview_options: { is_disabled: true },
+    // Leaving it out of an edit takes the old buttons off.
+    reply_markup:
+      buttons.length === 0
+        ? undefined
+        : {
+            inline_keyboard: rowsOfButtons(buttons, perRow).map((row) =>
+              row.map(({ label, action }) => ({ text: label, callback_data: action })),
+            ),
+          },
+  }
+}
+
+export function editTelegramMessage(chatId: number, messageId: number, reply: ChatReply): Promise<void> {
+  return callTelegram('editMessageText', {
+    chat_id: chatId,
+    message_id: messageId,
+    ...telegramMessage(reply),
+  })
 }
 
 export const sendReply: SendReply = (target, reply) => {
@@ -64,14 +107,10 @@ export const sendReply: SendReply = (target, reply) => {
     const path = `/webhooks/${target.applicationId}/${target.token}/messages/@original`
     return call('Discord', 'PATCH', `${DISCORD_API}${path}`, discordMessage(reply))
   }
-  const label = copyLinksLabel(reply)
   return callTelegram('sendMessage', {
     chat_id: target.chatId,
-    text: renderReply(reply, TELEGRAM_MARKUP),
-    parse_mode: 'HTML',
-    link_preview_options: { is_disabled: true },
+    ...telegramMessage(reply),
     reply_parameters: { message_id: target.messageId, allow_sending_without_reply: true },
-    ...(label && { reply_markup: { inline_keyboard: [[{ text: label, callback_data: COPY_LINKS }]] } }),
   })
 }
 
