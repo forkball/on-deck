@@ -93,7 +93,7 @@ export async function registerBots(): Promise<void> {
         await callTelegram('setWebhook', {
           url: appLink(routes.bots.telegram.href()),
           secret_token: telegram.webhookSecret,
-          allowed_updates: ['message'],
+          allowed_updates: ['message', 'callback_query'],
         })
         await callTelegram('setMyCommands', { commands: TELEGRAM_COMMANDS })
       }),

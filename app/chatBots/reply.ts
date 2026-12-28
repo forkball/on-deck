@@ -19,6 +19,8 @@ export interface ChatReply {
   heading?: string
   text: string
   picks?: ChatPick[]
+  // Shown as is, in a block either app copies whole.
+  code?: string
   link?: ChatLink
 }
 
@@ -28,6 +30,7 @@ interface Markup {
   escape: (text: string) => string
   bold: (escaped: string) => string
   link: (escaped: string, href: string) => string
+  code: (text: string) => string
 }
 
 export const DISCORD_MARKUP: Markup = {
@@ -37,6 +40,8 @@ export const DISCORD_MARKUP: Markup = {
   bold: (escaped) => `**${escaped}**`,
   // A bracket in the address would end the link early.
   link: (escaped, href) => `[${escaped}](${href.replaceAll('(', '%28').replaceAll(')', '%29')})`,
+  // Nothing inside a block is markup.
+  code: (text) => `\`\`\`\n${text}\n\`\`\``,
 }
 
 const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
@@ -48,6 +53,7 @@ export const TELEGRAM_MARKUP: Markup = {
   escape: escapeHtml,
   bold: (escaped) => `<b>${escaped}</b>`,
   link: (escaped, href) => `<a href="${escapeHtml(href)}">${escaped}</a>`,
+  code: (text) => `<pre>${escapeHtml(text)}</pre>`,
 }
 
 // Picks that would overflow the message are left off whole rather than cut
@@ -66,5 +72,6 @@ export function renderReply(reply: ChatReply, markup: Markup): string {
     if (body.length + block.length + footer.length > markup.limit) break
     body += block
   }
+  if (reply.code) body += `\n${markup.code(reply.code)}`
   return body + footer
 }
