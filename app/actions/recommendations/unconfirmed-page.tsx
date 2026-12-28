@@ -30,7 +30,6 @@ export function UnconfirmedRunPage(handle: Handle<UnconfirmedRunPageProps>) {
         <Page
           heading={LUCKY_RUN_NAME}
           back={{ href: routes.recommendations.index.href(), label: '← Recommendations' }}
-          width="wide"
           displayName={displayName}
         >
           <p mix={css({ color: 'var(--soft)' })}>{date}</p>
@@ -53,7 +52,6 @@ export function UnconfirmedRunPage(handle: Handle<UnconfirmedRunPageProps>) {
         title={`Unconfirmed ${noun}`}
         heading="Suggested, but not confirmed"
         back={{ href: routes.recommendations.index.href(), label: '← Recommendations' }}
-        width="wide"
         displayName={displayName}
       >
         {/* One quiet line rather than a warning box: the heading already says these

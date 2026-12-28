@@ -157,12 +157,7 @@ export function RecommendationRunPage(handle: Handle<RecommendationRunPageProps>
     const backLink = backLinkFrom(from)
 
     return (
-      <Page
-        heading={run.name || `Recommendations for ${forLabel}`}
-        back={backLink}
-        width="wide"
-        displayName={displayName}
-      >
+      <Page heading={run.name || `Recommendations for ${forLabel}`} back={backLink} displayName={displayName}>
         {prunedOldestRun && (
           <Toast message="You can keep up to 3 recommendation runs at a time, so your oldest one was removed." />
         )}

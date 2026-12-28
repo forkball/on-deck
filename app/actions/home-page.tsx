@@ -154,12 +154,7 @@ export function HomePage(handle: Handle<HomePageProps>) {
     const { dashboard } = handle.props
 
     return (
-      <Page
-        title={null}
-        heading={`Hey, ${dashboard.displayName}`}
-        width="wide"
-        displayName={dashboard.displayName}
-      >
+      <Page title={null} heading={`Hey, ${dashboard.displayName}`} displayName={dashboard.displayName}>
         <div mix={css({ display: 'flex', flexWrap: 'wrap', gap: '12px' })}>
           <ButtonLink href={routes.media.href()} mix={CTA_BUTTON}>
             Search for media

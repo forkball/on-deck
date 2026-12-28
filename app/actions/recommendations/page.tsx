@@ -195,7 +195,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
     const ui = MEDIA_TYPE_UI[mediaType]
 
     return (
-      <Page heading="Recommendations" width="wide" displayName={displayName}>
+      <Page heading="Recommendations" displayName={displayName}>
         <p mix={css({ margin: 0, color: 'var(--soft)' })}>
           Reads your {ui.attributive} taste profile, rewriting it if your log has changed enough, then finds
           picks to try next.

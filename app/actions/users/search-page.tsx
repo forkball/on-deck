@@ -25,8 +25,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
     const returnTo = routes.users.search.href(null, { searchParams: { q: query || null } })
 
     return (
-      // Wide, like the media searches, so the shared tab bar sits the same.
-      <Page heading="Search users" width="wide" displayName={displayName}>
+      <Page heading="Search users" displayName={displayName}>
         <MediaTabLinks
           current="people"
           order={mediaOrder}

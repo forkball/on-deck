@@ -6,13 +6,11 @@ import { Document } from './document.tsx'
 import { Nav, NAV_WIDTH } from './nav.tsx'
 import { Link } from '../shared/form-controls.tsx'
 
-// The three column widths a page comes in. `wide` is the nav's own width, for
-// pages whose content is itself wide — tabs, result grids, a poster beside its
-// details. `narrow` is a lone form.
+// The nav sets the width of a page, so content lines up with the bar above it.
+// `narrow` is for a lone form, whose fields would stretch too far.
 const MAIN_STYLES = {
+  default: css({ maxWidth: NAV_WIDTH, margin: '0 auto', padding: '32px 24px' }),
   narrow: css({ maxWidth: '420px', margin: '0 auto', padding: '32px 24px' }),
-  default: css({ maxWidth: '640px', margin: '0 auto', padding: '32px 24px' }),
-  wide: css({ maxWidth: NAV_WIDTH, margin: '0 auto', padding: '32px 24px' }),
 }
 
 const backStyle = css({ margin: '0 0 16px' })

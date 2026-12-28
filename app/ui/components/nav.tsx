@@ -9,8 +9,7 @@ import { ProfileMenu } from '../../browser/profile-menu.tsx'
 import { routes } from '../../routes.ts'
 import { Link } from '../shared/form-controls.tsx'
 
-// The widest a page gets: Page's `wide` column matches it, so wide content
-// lines up with the nav above it.
+// The width of a page: Page's column takes it too.
 export const NAV_WIDTH = '720px'
 
 export function Nav(handle: Handle<{ authed: boolean; displayName?: string }>) {
