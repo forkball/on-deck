@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import {
-  buildPicksPrompt,
-  type PicksChanges,
-  type RecommendationFilters,
-} from '../app/data/recommendations/picks.ts'
+import { buildPicksPrompt, type RecommendationFilters } from '../app/data/recommendations/picks.ts'
 
 const profile = {
   label: 'Reader',
@@ -109,24 +105,33 @@ describe('buildPicksPrompt', () => {
   })
 })
 
-describe('the changes a comparison makes to the prompt', () => {
-  const titles = Array.from({ length: 300 }, (_, n) => `Film ${n}`)
-  const prompt = (changes?: PicksChanges) =>
-    buildPicksPrompt([profile], { seen: titles, rejected: [] }, {}, 'movie', ['movie'], changes).content
+describe('what the prompt says of titles already seen and suggested', () => {
+  const titles = (count: number) => Array.from({ length: count }, (_, n) => `Film ${n}`)
+  const prompt = (seen: string[], recent?: string[]) =>
+    buildPicksPrompt([profile], { seen, rejected: [] }, {}, 'movie', ['movie'], recent).content
 
-  it('are nowhere in it unless asked for', () => {
-    assert.match(prompt(), /300 movies as seen — here are the 200 most recent/)
-    assert.doesNotMatch(prompt(), /highest rated|prevent repeats|different sides/)
+  it('names every seen title, as something to avoid only', () => {
+    assert.match(prompt(titles(900)), /Already seen by Reader \(do not.*"Film 899"\]\. .*prevent repeats/)
+    assert.doesNotMatch(prompt([]), /Already seen/)
   })
 
-  it('name as many seen titles as asked, and say how they were chosen', () => {
-    const best = prompt({ highestRatedSeen: 200 })
-    assert.match(best, /here are the 200 highest rated.*"Film 199"\].*prevent repeats/)
-    assert.doesNotMatch(best, /"Film 200"/)
-    assert.match(prompt({ highestRatedSeen: 1500 }), /do not suggest any of these.*"Film 299"\]\. That list/)
+  it('trims a very long log, and says so', () => {
+    const long = prompt(titles(1600))
+    assert.match(long, /1600 movies\. Here are the 1500 rated highest.*"Film 1499"\]/)
+    assert.doesNotMatch(long, /"Film 1500"/)
   })
 
-  it('ask for variety', () => {
-    assert.match(prompt({ variety: true }), /no more than two picks from any one corner/)
+  it('asks for something other than the latest suggestions, when there are any', () => {
+    assert.match(prompt([], ['Gamera']), /Already suggested lately: \["Gamera"\]/)
+    assert.doesNotMatch(prompt([]), /lately/)
+  })
+
+  it('asks for variety, of one taste or several', () => {
+    assert.match(prompt([]), /different sides of the taste above/)
+    const group = buildPicksPrompt([profile, profile], { seen: ['Heat'], rejected: [] }, {}, 'movie', [
+      'movie',
+    ])
+    assert.match(group.content, /different sides of the tastes above/)
+    assert.match(group.content, /Already seen by this group/)
   })
 })

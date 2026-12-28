@@ -123,9 +123,6 @@ where things are and the rules that reach across modules.
   - `recommendations/`: the generation pipeline and the daily lucky pick
   - `tasteVerdicts/`: "Would I like this?" on a detail page, one title
     weighed against the member's taste profile
-  - `promptComparison/`: temporary blind tests of what makes better
-    recommendations, judged at `/admin/compare`; its migration says when it goes.
-    A new thing to try is an entry in `levers.ts`
   - `profileTitles/`: the credits a member earns and wears as a title
   - `featureFlags/`: gating a feature by member
   - `passwordResets/`: "Forgot your password?"

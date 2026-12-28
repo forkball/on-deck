@@ -66,6 +66,17 @@ describe('buildExclusions', () => {
     }
   })
 
+  it('names what was seen highest rated first, by the best rating anyone gave it', () => {
+    const rated = (id: string, title: string, rating: number | null) => {
+      const row = entry(id, title, 'consumed')
+      return { ...row, interaction: { ...row.interaction, rating } }
+    }
+    const alice = [rated('tt1', 'Unrated', null), rated('tt2', 'Good', 4), rated('tt3', 'Shared', 1)]
+    const bob = [rated('tt3', 'Shared', 5)]
+    const { titles } = buildExclusions([alice, bob], { seenBy: 'no_one' })
+    assert.deepEqual(titles.seen, ['Shared', 'Good', 'Unrated'])
+  })
+
   it('counts one person twice as one person', () => {
     // Two rows for the same title — a re-watch, or a duplicate from an import.
     const alice = [entry('tt1', 'Heat', 'consumed'), entry('tt1', 'Heat', 'consumed')]

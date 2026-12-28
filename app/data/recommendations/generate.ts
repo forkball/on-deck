@@ -40,7 +40,13 @@ import {
   type Pick,
   type RecommendationFilters,
 } from './picks.ts'
-import { pruneOldRuns, saveRun, type GenerationParams, type RecommendationResult } from './runs.ts'
+import {
+  listRecentlyRecommended,
+  pruneOldRuns,
+  saveRun,
+  type GenerationParams,
+  type RecommendationResult,
+} from './runs.ts'
 import { emptyDrops, logPickTally, TARGET_COUNT, type PickTally } from './tally.ts'
 import { finishTranscript, startTranscript } from './transcripts.ts'
 import { ensureTasteProfile, profileSettingsFor } from './tasteProfile.ts'
@@ -223,7 +229,8 @@ export async function generateRecommendations(
       checkpoint = { ...checkpoint, charged: true }
       onCheckpoint(checkpoint)
     }
-    const asked = await requestPicks(profiles, excluded, filters, mediaType, profileTypes)
+    const recent = await listRecentlyRecommended(requestingUserId, mediaType)
+    const asked = await requestPicks(profiles, excluded, filters, mediaType, profileTypes, recent)
     picks = asked.picks
     // Before anything is done with the answer, so a run that dies in the stages
     // below still leaves what was asked and what came back.
