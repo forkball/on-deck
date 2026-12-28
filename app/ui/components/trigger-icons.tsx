@@ -40,6 +40,15 @@ export function PencilIcon() {
   )
 }
 
+// A menu of what else can be done with a row.
+export function MoreIcon() {
+  return () => (
+    <TriggerIcon>
+      <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" />
+    </TriggerIcon>
+  )
+}
+
 // "Would I like this?", which asks a model.
 export function SparkleIcon() {
   return () => (
