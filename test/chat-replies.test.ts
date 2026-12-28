@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import { DISCORD_MARKUP, renderReply, TELEGRAM_MARKUP } from '../app/chatBots/reply.ts'
-import { parseRecommendArgument, parseTelegramCommand } from '../app/chatBots/telegram.ts'
+import { parseTelegramCommand } from '../app/chatBots/telegram.ts'
 
 const pick = {
   title: 'Fast & <Furious>',
@@ -48,12 +48,5 @@ describe('Telegram commands', () => {
   it('ignores another bot’s command and ordinary text', () => {
     assert.equal(parseTelegramCommand('/recommend@OtherBot movies', 'OnDeckBot'), null)
     assert.equal(parseTelegramCommand('recommend movies', 'OnDeckBot'), null)
-  })
-
-  it('takes a type in the singular or plural', () => {
-    assert.deepEqual(parseRecommendArgument('Movies'), { mediaType: 'movie', force: false })
-    assert.deepEqual(parseRecommendArgument('book new'), { mediaType: 'book', force: true })
-    assert.deepEqual(parseRecommendArgument('tv'), { mediaType: 'tv', force: false })
-    assert.deepEqual(parseRecommendArgument('new'), { mediaType: null, force: true })
   })
 })

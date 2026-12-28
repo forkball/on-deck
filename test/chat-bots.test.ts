@@ -244,7 +244,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
 
     it('answers Discord at once and starts the run after', async () => {
       await logSomething()
-      const answer = await discord(await link('discord'), 'recommend', [{ name: 'type', value: 'movie' }])
+      const answer = await discord(await link('discord'), 'recommend', [{ type: 1, name: 'movies' }])
       assert.deepEqual(answer?.body, { type: 5 })
       await answer?.after?.()
       assert.equal(sent.length, 0)
@@ -257,6 +257,39 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
         token: 'reply-token',
       })
       assert.match(lastText(), /The catalog is down\./)
+    })
+
+    it('runs with the filters asked for, on either platform', async () => {
+      await logSomething()
+      const paramsOf = async () => {
+        const { rows } = await pool.query<{ params: string }>(
+          'delete from recommendation_jobs where user_id = $1 returning params',
+          [member.id],
+        )
+        return JSON.parse(rows[0].params) as { filters: object; sourceTypes: string[] }
+      }
+      const filters = { genre: 'horror', decade: 1990, decadeRelation: 'before', length: 'short' }
+
+      await telegram(await link('telegram'), '/recommend movies horror before 1990s short')
+      assert.match(lastText(), /Genre: Horror · Decade: Before 1990 · Length: 90 min or less/)
+      const typed = await paramsOf()
+      assert.deepEqual(typed.filters, filters)
+      assert.deepEqual(typed.sourceTypes, ['movie'])
+
+      const options = [
+        { type: 3, name: 'genre', value: 'horror' },
+        { type: 3, name: 'decade', value: '1990' },
+        { type: 3, name: 'relative_to_decade', value: 'before' },
+        { type: 3, name: 'length', value: 'short' },
+      ]
+      const answer = await discord(await link('discord'), 'recommend', [{ type: 1, name: 'movies', options }])
+      await answer?.after?.()
+      assert.deepEqual((await paramsOf()).filters, filters)
+    })
+
+    it('lists the filters when it is sent one it does not know', async () => {
+      await telegram(await link('telegram'), '/recommend movies spooky')
+      assert.match(lastText(), /I don't know the filter[\s\S]*genre: action, adventure/)
     })
 
     it('holds to the daily limit', async () => {
@@ -286,7 +319,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
     it('tells a stranger to connect, without starting anything', async () => {
       await telegram('5151', '/recommend movies')
       assert.match(lastText(), /isn't connected/)
-      const answer = await discord('5151', 'recommend', [{ name: 'type', value: 'movie' }])
+      const answer = await discord('5151', 'recommend', [{ type: 1, name: 'movies' }])
       assert.match(JSON.stringify(answer?.body), /isn't connected.*"flags":64/)
     })
 

@@ -6,9 +6,10 @@ import { findUserByChatAccount } from '../data/chat/accounts.ts'
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
-import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../mediaTypes.ts'
+import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, mediaTypeUiFor, parseMediaType } from '../mediaTypes.ts'
+import { describeFilterWords, parseRecommendWords } from './filter-words.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
-import { recommendInChat } from './recommend.ts'
+import { describeRequest, recommendInChat } from './recommend.ts'
 import type { ChatReply } from './reply.ts'
 import type { SendReply } from './send.ts'
 
@@ -47,21 +48,10 @@ export function parseTelegramCommand(text: string, botUsername: string): Telegra
   return { name: name.toLowerCase(), argument: argument.trim() }
 }
 
-export function parseRecommendArgument(argument: string): {
-  mediaType: ActiveMediaType | null
-  force: boolean
-} {
-  const words = argument.toLowerCase().split(/\s+/)
-  const mediaType = ACTIVE_MEDIA_TYPES.find((type) =>
-    [type, MEDIA_TYPE_UI[type].slug].some((name) => words.includes(name)),
-  )
-  return { mediaType: mediaType ?? null, force: words.includes('new') }
-}
-
 const EXAMPLES = ACTIVE_MEDIA_TYPES.map((type) => `/recommend ${MEDIA_TYPE_UI[type].slug}`).join('\n')
 
 const HELP: ChatReply = {
-  text: `Ask for picks from your On Deck taste profile:\n${EXAMPLES}\n\nAdd "new" for a fresh run when you haven't tried your last picks.`,
+  text: `Ask for picks from your On Deck taste profile:\n${EXAMPLES}\n\nAdd filters in any order, like "/recommend movies horror before 1990s short". Send "/filters movies" to see them all.\n\nAdd "new" for a fresh run when you haven't tried your last picks.`,
 }
 
 export async function handleTelegramUpdate(
@@ -103,15 +93,34 @@ export async function handleTelegramUpdate(
     if (name === 'recommend') {
       const user = await findUserByChatAccount(db, 'telegram', String(from.id))
       if (!user) return notLinkedReply()
-      const { mediaType, force } = parseRecommendArgument(argument)
-      if (!mediaType) return { text: `Which kind?\n${EXAMPLES}` }
+      const asked = parseRecommendWords(argument)
+      if (asked.kind === 'no_type') return { text: `Which kind?\n${EXAMPLES}` }
+      if (asked.kind === 'refused') {
+        const { slug } = MEDIA_TYPE_UI[asked.mediaType]
+        return { text: `${asked.message} Filters for ${slug}:\n\n${describeFilterWords(asked.mediaType)}` }
+      }
 
-      const immediate = await recommendInChat(db, user, { mediaType, force }, target)
+      const { request } = asked
+      const { attributive } = mediaTypeUiFor(request.mediaType)
+      const immediate = await recommendInChat(db, user, request, target)
+      const about = describeRequest(
+        { ...request.filters, sourceTypes: request.sourceTypes },
+        request.mediaType,
+      )
       return (
         immediate ?? {
-          text: `Choosing your ${MEDIA_TYPE_UI[mediaType].attributive} picks. This can take a few minutes.`,
+          text: `Choosing your ${attributive} picks. This can take a few minutes.${about && `\n${about}`}`,
         }
       )
+    }
+
+    if (name === 'filters') {
+      const asked = parseRecommendWords(argument)
+      if (asked.kind === 'no_type') {
+        return { text: ACTIVE_MEDIA_TYPES.map((type) => `/filters ${MEDIA_TYPE_UI[type].slug}`).join('\n') }
+      }
+      const type = asked.kind === 'refused' ? asked.mediaType : parseMediaType(asked.request.mediaType)!
+      return { text: `Filters for ${MEDIA_TYPE_UI[type].slug}:\n\n${describeFilterWords(type)}` }
     }
 
     // A group has other bots' commands in it, so only a direct message gets help.

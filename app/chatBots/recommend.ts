@@ -3,9 +3,11 @@ import type { Db } from '../data/db.ts'
 import { appLink } from '../data/mail.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import type { MediaType } from '../data/mediaItems.ts'
+import { describeParams } from '../data/recommendations/describeParams.ts'
 import { getJob } from '../data/recommendations/jobs.ts'
+import type { RecommendationFilters } from '../data/recommendations/picks.ts'
 import { requestRun } from '../data/recommendations/requestRun.ts'
-import { getRecommendationRun } from '../data/recommendations/runs.ts'
+import { getRecommendationRun, type GenerationParams } from '../data/recommendations/runs.ts'
 import { getUnconfirmedRun } from '../data/recommendations/unconfirmed.ts'
 import type { User } from '../data/schema.ts'
 import { mediaTypeUiFor } from '../mediaTypes.ts'
@@ -14,18 +16,34 @@ import type { ChatPick, ChatReply } from './reply.ts'
 
 // `/recommend`, whichever chat it was typed in.
 
+export interface ChatRunRequest {
+  mediaType: MediaType
+  filters: RecommendationFilters
+  // The tastes to base picks on, never empty.
+  sourceTypes: MediaType[]
+  force: boolean
+}
+
+// "Genre: Horror · Decade: 1990s". The taste is named only when it isn't the
+// medium's own, which is what everyone expects.
+export function describeRequest(params: GenerationParams, mediaType: MediaType): string {
+  const [basis, ...levers] = describeParams(params, mediaType).map(({ text }) => text)
+  const isDefault = params.sourceTypes.length === 1 && params.sourceTypes[0] === mediaType
+  return (isDefault ? levers : [basis, ...levers]).join(' · ')
+}
+
 // Null when a run was queued: its picks are posted to `target` when it ends.
 export async function recommendInChat(
   db: Db,
   user: User,
-  request: { mediaType: MediaType; force: boolean },
+  request: ChatRunRequest,
   target: ReplyTarget,
 ): Promise<ChatReply | null> {
   const result = await requestRun(db, user, {
     memberIds: [user.id],
     mediaType: request.mediaType,
-    filters: {},
-    sourceTypes: [request.mediaType],
+    filters: request.filters,
+    sourceTypes: request.sourceTypes,
     force: request.force,
   })
 
@@ -39,7 +57,7 @@ export async function recommendInChat(
         ...reply,
         text:
           `You haven't logged any of your last ${mediaTypeUiFor(request.mediaType).attributive} picks yet, ` +
-          `so here they are again. Ask for new ones to start a fresh run.`,
+          `so here they are again. Ask for new ones to start a fresh run.${reply.about}`,
       }
     }
     case 'active_job':
@@ -67,9 +85,9 @@ export async function jobReply(db: Db, jobId: string, userId: number): Promise<C
   return job?.error ? { text: job.error } : FAILED
 }
 
-async function runReply(db: Db, runId: number, userId: number): Promise<ChatReply> {
+async function runReply(db: Db, runId: number, userId: number): Promise<ChatReply & { about: string }> {
   const run = await getRecommendationRun(db, runId, userId)
-  if (!run) return FAILED
+  if (!run) return { ...FAILED, about: '' }
 
   const ui = mediaTypeUiFor(run.mediaType)
   const picks: ChatPick[] = [
@@ -81,8 +99,11 @@ async function runReply(db: Db, runId: number, userId: number): Promise<ChatRepl
     })),
     ...run.unmatched.map(({ title, year, reason }) => ({ title, year, reason, href: null })),
   ]
+  const described = describeRequest(run.params, run.mediaType)
+  const about = described && `\n${described}`
   return {
-    text: `Your ${ui.attributive} picks`,
+    about,
+    text: `Your ${ui.attributive} picks${about}`,
     picks,
     link: {
       label: 'Open in On Deck',
