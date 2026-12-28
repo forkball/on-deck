@@ -7,6 +7,7 @@ import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI } from '../mediaTypes.ts'
+import { COPY_LINKS, copyLinksReply, linksInMarkdown } from './copy-links.ts'
 import { chatRunRequest } from './filters.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
 import { recommendInChat } from './recommend.ts'
@@ -54,15 +55,21 @@ const interactionSchema = s.object({
   data: s.optional(
     s.object({
       name: s.optional(s.string()),
+      custom_id: s.optional(s.string()),
       options: s.optional(
         s.array(s.object({ ...givenOption, options: s.optional(s.array(s.object(givenOption))) })),
       ),
     }),
   ),
+  // The message a pressed button is on.
+  message: s.optional(
+    s.object({ embeds: s.optional(s.array(s.object({ description: s.optional(s.string()) }))) }),
+  ),
 })
 
 const PING = 1
 const APPLICATION_COMMAND = 2
+const MESSAGE_COMPONENT = 3
 
 const PONG = { type: 1 }
 const MESSAGE = 4
@@ -90,6 +97,12 @@ export async function answerDiscord(
   if (!parsed.success) return null
   const { type, application_id: applicationId, token, data } = parsed.value
   if (type === PING) return { body: PONG }
+
+  if (type === MESSAGE_COMPONENT) {
+    if (data?.custom_id !== COPY_LINKS) return null
+    const written = parsed.value.message?.embeds?.map(({ description }) => description ?? '').join('\n')
+    return { body: privately(copyLinksReply(linksInMarkdown(written ?? ''))) }
+  }
 
   const from = parsed.value.member?.user ?? parsed.value.user
   if (type !== APPLICATION_COMMAND || !from) return null

@@ -1,5 +1,6 @@
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import { discordConfig, telegramConfig } from './config.ts'
+import { COPY_LINKS, copyLinksLabel } from './copy-links.ts'
 import { DISCORD_MARKUP, renderReply, TELEGRAM_MARKUP, type ChatReply } from './reply.ts'
 
 // Posting to Discord and Telegram: a few HTTP calls each, so no SDK.
@@ -40,10 +41,21 @@ export function callTelegram(method: string, body: unknown): Promise<void> {
   return call('Telegram', 'POST', `https://api.telegram.org/bot${config.botToken}/${method}`, body)
 }
 
+const ACTION_ROW = 1
+const BUTTON = 2
+const SECONDARY = 2
+
+const copyButton = (label: string) => ({ type: BUTTON, style: SECONDARY, label, custom_id: COPY_LINKS })
+
 // Mentions are off because a pick's title and reason are text the bot didn't
 // write, and could otherwise ping a whole server.
 export function discordMessage(reply: ChatReply) {
-  return { embeds: [{ description: renderReply(reply, DISCORD_MARKUP) }], allowed_mentions: { parse: [] } }
+  const label = copyLinksLabel(reply)
+  return {
+    embeds: [{ description: renderReply(reply, DISCORD_MARKUP) }],
+    components: label ? [{ type: ACTION_ROW, components: [copyButton(label)] }] : [],
+    allowed_mentions: { parse: [] },
+  }
 }
 
 export const sendReply: SendReply = (target, reply) => {
@@ -52,12 +64,14 @@ export const sendReply: SendReply = (target, reply) => {
     const path = `/webhooks/${target.applicationId}/${target.token}/messages/@original`
     return call('Discord', 'PATCH', `${DISCORD_API}${path}`, discordMessage(reply))
   }
+  const label = copyLinksLabel(reply)
   return callTelegram('sendMessage', {
     chat_id: target.chatId,
     text: renderReply(reply, TELEGRAM_MARKUP),
     parse_mode: 'HTML',
     link_preview_options: { is_disabled: true },
     reply_parameters: { message_id: target.messageId, allow_sending_without_reply: true },
+    ...(label && { reply_markup: { inline_keyboard: [[{ text: label, callback_data: COPY_LINKS }]] } }),
   })
 }
 

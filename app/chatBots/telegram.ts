@@ -7,11 +7,12 @@ import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, parseMediaType } from '../mediaTypes.ts'
+import { COPY_LINKS, copyLinksReply } from './copy-links.ts'
 import { describeFilterWords, parseRecommendWords } from './filter-words.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
 import { describeRequest, picksHeading, recommendInChat } from './recommend.ts'
 import type { ChatReply } from './reply.ts'
-import type { SendReply } from './send.ts'
+import { callTelegram, type SendReply } from './send.ts'
 
 // Telegram posts each message meant for the bot here:
 // https://core.telegram.org/bots/api#setwebhook
@@ -32,6 +33,23 @@ const updateSchema = s.object({
     text: s.string(),
   }),
 })
+
+// A press of a button under one of the bot's messages. The message is missing
+// its contents when it is too old.
+const pressSchema = s.object({
+  callback_query: s.object({
+    id: s.string(),
+    data: s.string(),
+    message: s.object({
+      message_id: s.number(),
+      chat: s.object({ id: s.number() }),
+      entities: s.optional(s.array(s.object({ type: s.string(), url: s.optional(s.string()) }))),
+    }),
+  }),
+})
+
+// The button shows as loading until this is sent.
+const endPress = (id: string) => callTelegram('answerCallbackQuery', { callback_query_id: id })
 
 export interface TelegramCommand {
   name: string
@@ -59,7 +77,24 @@ export async function handleTelegramUpdate(
   payload: unknown,
   botUsername: string,
   send: SendReply,
+  acknowledge: (pressId: string) => Promise<void> = endPress,
 ): Promise<void> {
+  const press = s.parseSafe(pressSchema, payload)
+  if (press.success) {
+    const { id, data, message } = press.value.callback_query
+    const target: ReplyTarget = {
+      platform: 'telegram',
+      chatId: message.chat.id,
+      messageId: message.message_id,
+    }
+    const hrefs = (message.entities ?? []).flatMap(({ url }) => url ?? [])
+    await Promise.all([
+      acknowledge(id),
+      data === COPY_LINKS ? send(target, copyLinksReply(hrefs)) : undefined,
+    ])
+    return
+  }
+
   const parsed = s.parseSafe(updateSchema, payload)
   if (!parsed.success) return
   const { message_id: messageId, from, chat, text } = parsed.value.message
