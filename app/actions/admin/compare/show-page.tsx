@@ -1,31 +1,23 @@
 import { css, type Handle, type RemixNode } from 'remix/component'
 
 import { PageRefresher } from '../../../browser/page-refresher.tsx'
-import type {
-  ComparisonPick,
-  ComparisonResult,
-  PicksRound,
-  VerdictRound,
-} from '../../../data/promptComparison/compare.ts'
+import type { ComparisonPick, ComparisonResult, PicksRound } from '../../../data/promptComparison/compare.ts'
 import {
-  distanceFromRatings,
+  alreadySeenOf,
+  differentOf,
   LETTERS,
-  nearerOf,
   preferredOf,
   sideAt,
-  VERDICT_VALUE,
   wantedOf,
   type ComparisonAnswers,
   type Letter,
 } from '../../../data/promptComparison/outcome.ts'
 import { leverLabels } from '../../../data/promptComparison/levers.ts'
 import type { PromptComparison } from '../../../data/schema.ts'
-import { TASTE_VERDICT_LABELS } from '../../../data/tasteVerdicts/prompt.ts'
 
 import { routes } from '../../../routes.ts'
 import { Page } from '../../../ui/components/page.tsx'
 import { capitalize } from '../../../ui/shared/capitalize.ts'
-import { Collapsible } from '../../../ui/shared/collapsible.tsx'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
 import { Button, CheckboxOption, ChoiceGroup, RadioOption } from '../../../ui/shared/form-controls.tsx'
 import { Poster } from '../../../ui/shared/poster.tsx'
@@ -65,23 +57,8 @@ function sideOf(round: PicksRound, letter: Letter): ComparisonPick[] {
 
 const lettersOf = (round: PicksRound) => LETTERS.slice(0, round.sides.length)
 
-function titled({ title, year }: { title: string; year: number | null }): string {
-  return year == null ? title : `${title} (${year})`
-}
-
-function VerdictRoundHead(handle: Handle<{ round: VerdictRound }>) {
-  return () => {
-    const { round } = handle.props
-    return (
-      <div mix={posterRowStyle}>
-        <Poster src={round.posterUrl} size="card" alt={`${round.title} poster`} />
-        <div>
-          <h2 mix={css({ margin: 0 })}>{titled(round)}</h2>
-          {round.rating == null ? 'You disliked it' : `You gave it ${round.rating}`}
-        </div>
-      </div>
-    )
-  }
+function titled({ title, year }: { title: string; year: number }): string {
+  return `${title} (${year})`
 }
 
 function PickDescription(handle: Handle<{ pick: ComparisonPick }>) {
@@ -183,39 +160,6 @@ function Ballot(handle: Handle<{ comparisonId: number; rounds: PicksRound[] }>) 
   }
 }
 
-function AddedList(handle: Handle<{ heading: string; lines: string[] }>) {
-  return () => {
-    const { heading, lines } = handle.props
-    if (lines.length === 0) return null
-    return (
-      <div mix={cardStyle}>
-        <h3>{heading}</h3>
-        <ul>
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </div>
-    )
-  }
-}
-
-function Added(handle: Handle<{ added: ComparisonResult['added'] }>) {
-  return () => {
-    const { added } = handle.props
-    if (added.length === 0) return null
-    return (
-      <Collapsible summary="What was added" heading mix={adminSectionStyle}>
-        <div mix={listsStyle}>
-          {added.map(({ heading, lines }) => (
-            <AddedList key={heading} heading={heading} lines={lines} />
-          ))}
-        </div>
-      </Collapsible>
-    )
-  }
-}
-
 // A row per name, a number per column.
 function NumbersTable(
   handle: Handle<{ columns: string[]; rows: { name: string; cells: (string | number)[] }[] }>,
@@ -258,11 +202,16 @@ function PicksReveal(handle: Handle<{ names: string[]; rounds: PicksRound[]; ans
     const { names, rounds, answers } = handle.props
     const preferred = preferredOf(rounds, answers)
     const wanted = wantedOf(rounds, answers)
+    const different = differentOf(rounds)
+    const alreadySeen = alreadySeenOf(rounds)
     return (
       <>
         <NumbersTable
-          columns={['Rounds won', 'You’d try']}
-          rows={names.map((name, side) => ({ name, cells: [preferred[side], wanted[side]] }))}
+          columns={['Rounds won', 'You’d try', 'Different', 'Already seen']}
+          rows={names.map((name, side) => ({
+            name,
+            cells: [preferred[side], wanted[side], different[side], alreadySeen[side]],
+          }))}
         />
         <PicksRounds
           rounds={rounds}
@@ -285,58 +234,6 @@ function PicksReveal(handle: Handle<{ names: string[]; rounds: PicksRound[]; ans
   }
 }
 
-function VerdictScores(handle: Handle<{ names: string[]; rounds: VerdictRound[] }>) {
-  return () => {
-    const { names, rounds } = handle.props
-    const distance = distanceFromRatings(rounds)
-    return (
-      <>
-        <NumbersTable
-          columns={['Points off', 'Closer', 'Further']}
-          rows={names.map((name, side) => {
-            const { changed, today } = nearerOf(rounds, side)
-            return { name, cells: [distance[side].toFixed(2), ...(side === 0 ? ['', ''] : [changed, today])] }
-          })}
-        />
-        <section mix={adminSectionStyle}>
-          <h2>Titles</h2>
-          <NumbersTable
-            columns={['You', ...names]}
-            rows={rounds.map((round) => ({
-              name: titled(round),
-              cells: [
-                round.rating ?? 'Disliked',
-                ...round.sides.map(({ verdict }) => VERDICT_VALUE[verdict]),
-              ],
-            }))}
-          />
-        </section>
-        <Collapsible summary="Answers" heading mix={adminSectionStyle}>
-          {rounds.map((round) => (
-            <section key={titled(round)} mix={adminSectionStyle}>
-              <VerdictRoundHead round={round} />
-              <div mix={listsStyle}>
-                {round.sides.map(({ verdict, reason }, side) => (
-                  <div key={side} mix={cardStyle}>
-                    <h3>{names[side]}</h3>
-                    <p>
-                      <strong>{TASTE_VERDICT_LABELS[verdict]}</strong>
-                    </p>
-                    <p>{reason}</p>
-                  </div>
-                ))}
-              </div>
-              {round.inCommon.length > 0 && (
-                <p mix={adminRowNoteStyle}>Shared: {round.inCommon.join(', ')}</p>
-              )}
-            </section>
-          ))}
-        </Collapsible>
-      </>
-    )
-  }
-}
-
 function Outcome(
   handle: Handle<{
     comparison: PromptComparison
@@ -346,20 +243,9 @@ function Outcome(
 ) {
   return () => {
     const { comparison, result, answers } = handle.props
-    if (result.kind === 'picks' && !answers) {
-      return <Ballot comparisonId={comparison.id} rounds={result.rounds} />
-    }
+    if (!answers) return <Ballot comparisonId={comparison.id} rounds={result.rounds} />
     const names = ['Today’s', ...comparison.levers.split('|').map(leverLabels)]
-    return (
-      <>
-        {result.kind === 'verdict' ? (
-          <VerdictScores names={names} rounds={result.rounds} />
-        ) : (
-          <PicksReveal names={names} rounds={result.rounds} answers={answers!} />
-        )}
-        <Added added={result.added} />
-      </>
-    )
+    return <PicksReveal names={names} rounds={result.rounds} answers={answers} />
   }
 }
 
@@ -378,7 +264,7 @@ export function ComparisonPage(handle: Handle<ComparisonPageProps>) {
     return (
       <Page
         title="Compare prompts"
-        heading={comparisonSubject(comparison)}
+        heading={comparisonSubject(comparison.media_type)}
         displayName={displayName}
         back={{ href: routes.admin.compare.index.href(), label: '← Compare prompts' }}
         head={

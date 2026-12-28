@@ -19,33 +19,12 @@ const picks = (name: string) => [
   },
 ]
 const PICKS: ComparisonResult = {
-  kind: 'picks',
-  added: [{ heading: 'People above your average', lines: ['Agnes Example (made 3 rated, average 4.8)'] }],
   rounds: [
     [1, 0],
     [0, 1],
     [1, 0],
-  ].map((order) => ({ sides: [picks('Old'), picks('Fresh')], order })),
+  ].map((order) => ({ sides: [picks('Old'), picks('Fresh')], alreadySeen: [6, 2], order })),
 }
-const VERDICTS: ComparisonResult = {
-  kind: 'verdict',
-  added: [],
-  rounds: [
-    {
-      title: 'Judged Film',
-      year: 2016,
-      posterUrl: null,
-      rating: 4.5,
-      inCommon: ['Agnes Example'],
-      sides: [
-        { verdict: 'mixed', reason: 'Plain reason.' },
-        { verdict: 'love', reason: 'Other reason.' },
-        { verdict: 'skip', reason: 'Third reason.' },
-      ],
-    },
-  ],
-}
-
 // Nothing here starts a comparison that would run: that calls the model.
 describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
   let admin: { user: TestUser; cookie: string }
@@ -53,8 +32,8 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
   let member: { user: TestUser; cookie: string }
 
   async function insert(
-    result: { kind: ComparisonResult['kind']; rounds: unknown[] } | null,
-    { updatedAt = Date.now(), levers = 'people' } = {},
+    result: ComparisonResult | null,
+    { updatedAt = Date.now(), levers = 'whole', kind = 'picks' } = {},
   ): Promise<string> {
     const { rows } = await pool.query<{ id: number }>(
       `insert into prompt_comparisons
@@ -62,7 +41,7 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
        values ($1, $2, 'movie', $6, $3, 'Choosing picks', $4, $5, $5) returning id`,
       [
         admin.user.id,
-        result?.kind ?? 'picks',
+        kind,
         result ? 'ready' : 'running',
         result && JSON.stringify(result),
         updatedAt,
@@ -99,24 +78,24 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
   })
 
   it('refuses a log with nothing in it', async () => {
-    const response = await post(
-      '/admin/compare',
-      { kind: 'picks', mediaType: 'game', 'setup-0': 'people' },
-      admin.cookie,
-    )
+    const response = await post('/admin/compare', { mediaType: 'game', 'setup-0': 'whole' }, admin.cookie)
     assert.match(response.location ?? '', /error=/)
   })
-  it('refuses either kind with nothing changed', async () => {
+  it('refuses a setup that changes nothing, or that asks for two lists at once', async () => {
     const { rows } = await pool.query<{ id: number }>(
       `insert into media_items (type, external_source, external_id, title, metadata, created_at)
        values ('movie', 'test', $1, 'Logged', '{}', 1) returning id`,
       [`compare-${admin.user.id}`],
     )
     await post(`/movies/${rows[0].id}/log`, { status: 'consumed' }, admin.cookie)
-    for (const kind of ['picks', 'verdict']) {
-      const response = await post('/admin/compare', { kind, mediaType: 'movie' }, admin.cookie)
-      assert.match(response.location ?? '', /Tick/)
-    }
+    const nothing = await post('/admin/compare', { mediaType: 'movie' }, admin.cookie)
+    assert.match(nothing.location ?? '', /Tick\+at\+least/)
+    const both = [
+      ['mediaType', 'movie'],
+      ['setup-1', 'whole'],
+      ['setup-1', 'best'],
+    ] as [string, string][]
+    assert.match((await post('/admin/compare', both, admin.cookie)).location ?? '', /not\+both/)
     await pool.query('delete from user_media_interactions where media_item_id = $1', [rows[0].id])
     await pool.query('delete from media_items where id = $1', [rows[0].id])
   })
@@ -126,7 +105,7 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     const ballot = await textOf(path)
     assert.match(ballot, /Fresh film/)
     assert.match(ballot, /About Fresh/)
-    assert.doesNotMatch(ballot, /(Old|Fresh) reason|Agnes|Changed/)
+    assert.doesNotMatch(ballot, /(Old|Fresh) reason|Whole|Already seen/)
 
     for (const third of [[], [['better-2', 'C']]] as [string, string][][]) {
       const refused = await post(path, [['better-0', 'A'], ['better-1', 'A'], ...third], admin.cookie)
@@ -145,29 +124,22 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
       admin.cookie,
     )
     const revealed = await textOf(path)
-    assert.match(revealed, /You’d tryToday’s10People12/)
-    assert.match(revealed, /Agnes Example/)
-    assert.match(await textOf('/admin/compare'), /Recommended movies: People1 vs 1 of 32 vs 0/)
+    assert.match(revealed, /Already seenToday’s10118Whole log1216/)
+    assert.match(
+      await textOf('/admin/compare'),
+      /Recommended movies: Whole log1 vs 1 of 32 vs 01 vs 16 vs 18/,
+    )
     await post(path, { 'better-0': 'B', 'better-1': 'B', 'better-2': 'B' }, admin.cookie)
-    assert.match(await textOf(path), /You’d tryToday’s10People12/)
+    assert.match(await textOf(path), /Already seenToday’s10118Whole log1216/)
   })
 
-  it('measures every setup’s answer about a title against its rating, with nothing to judge', async () => {
-    const path = await insert(VERDICTS, { levers: 'people|genres,effort' })
-    const text = await textOf(path)
-    assert.match(text, /Today’s1\.50People0\.5010Genres \+ More thinking3\.0001/)
-    assert.match(text, /Judged Film \(2016\)4\.5351\.5/)
-    assert.match(text, /Plain reason.*Other reason.*Third reason.*Shared: Agnes Example/)
-    assert.match(await textOf('/admin/compare'), /movies: People1 vs 0 of 10\.50 vs 1\.50/)
-    assert.equal((await post(path, { 'better-0': 'B' }, admin.cookie)).status, 404)
-  })
-
-  it('still opens one stored when a comparison held a single setup', async () => {
-    const pair = (changedIs: 'A' | 'B') => ({ today: picks('Old'), changed: picks('Fresh'), changedIs })
-    const path = await insert({ kind: 'picks', rounds: [pair('A'), pair('B')] })
-    assert.match(await textOf(path), /List A.*Fresh film.*List B.*Old film.*List A.*Old film.*List B.*Fresh/)
-    await post(path, { 'better-0': 'A', 'better-1': 'B' }, admin.cookie)
-    assert.match(await textOf(path), /You’d tryToday’s00People20/)
+  it('leaves out a comparison of what can no longer be compared', async () => {
+    const paths = [await insert(PICKS, { levers: 'people' }), await insert(PICKS, { kind: 'verdict' })]
+    const index = (await get('/admin/compare', admin.cookie)).body
+    for (const path of paths) {
+      assert.equal((await get(path, admin.cookie)).status, 404)
+      assert.ok(!index.includes(`"${path}"`))
+    }
   })
 
   it('fails one whose heartbeat stopped', async () => {
@@ -179,17 +151,14 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     const response = await post(
       '/admin/compare',
       [
-        ['kind', 'picks'],
-        ['kind', 'verdict'],
-        ['mediaType', 'movie'],
-        ['mediaType', 'tv'],
-        ['setup-0', 'people'],
+        ...['movie', 'tv', 'book', 'game'].map((type): [string, string] => ['mediaType', type]),
+        ['setup-0', 'whole'],
       ],
       admin.cookie,
     )
     assert.match(response.location ?? '', /4\+comparisons/)
-    const none = await post('/admin/compare', { mediaType: 'movie', 'setup-0': 'people' }, admin.cookie)
-    assert.match(none.location ?? '', /one\+test/)
+    const none = await post('/admin/compare', { 'setup-0': 'whole' }, admin.cookie)
+    assert.match(none.location ?? '', /one\+log/)
   })
 
   it('refreshes while running', async () => {
@@ -204,17 +173,17 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
         admin.user.id,
       ])
     const start = (levers: string[]) =>
-      startComparison(db, user, { kind: 'picks', mediaType: 'movie', setups: [levers as Lever[]] })
+      startComparison(db, user, { mediaType: 'movie', setups: [levers as Lever[]] })
     await pool.query('delete from prompt_comparisons where user_id = $1', [admin.user.id])
 
     await insert(null)
-    assert.equal(await start(['people']), null)
+    assert.equal(await start(['whole']), null)
     assert.equal((await running()).rowCount, 1)
 
-    await insert(null, { levers: 'titles' })
-    await insert(null, { levers: 'genres' })
+    await insert(null, { levers: 'best' })
+    await insert(null, { levers: 'variety' })
     assert.equal((await running()).rowCount, MAX_RUNNING)
-    assert.equal(await start(['recent']), null)
+    assert.equal(await start(['best', 'variety']), null)
     assert.equal((await running()).rowCount, MAX_RUNNING)
   })
 })

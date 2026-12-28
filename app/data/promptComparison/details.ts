@@ -9,7 +9,7 @@ import {
 import type { Pick } from '../recommendations/picks.ts'
 
 // What the catalog says a pick is, so someone can judge a title they have never
-// heard of. The same source for both lists, so it can't hint at which is which.
+// heard of. The same source for every list, so it can't hint at which is which.
 export interface PickDetails {
   posterUrl: string | null
   genres: string[]

@@ -3,8 +3,9 @@ import { pool, type Db } from '../db.ts'
 import { GenerationError } from '../recommendations/errors.ts'
 import { promptComparisons, type PromptComparison, type User } from '../schema.ts'
 import { runComparison, type ComparisonChoice, type ComparisonResult } from './compare.ts'
-import { serializeSetups } from './levers.ts'
+import { parseSetups, serializeSetups } from './levers.ts'
 import { scoreboard, type ComparisonAnswers, type Score } from './outcome.ts'
+
 const log = logger('comparison')
 
 // Runs in the process that took the request rather than through a queue, so a
@@ -23,39 +24,26 @@ async function failStale(userId: number): Promise<void> {
   )
 }
 
+// A comparison of something that is not a lever can't be named or scored,
+// so it is left in the table and off the page.
+function isCurrent({ kind, levers }: PromptComparison): boolean {
+  return kind === 'picks' && serializeSetups(parseSetups(levers)) === levers
+}
+
 export async function listComparisons(db: Db, userId: number): Promise<PromptComparison[]> {
   await failStale(userId)
-  return db.findMany(promptComparisons, { where: { user_id: userId }, orderBy: ['id', 'desc'] })
+  const all = await db.findMany(promptComparisons, { where: { user_id: userId }, orderBy: ['id', 'desc'] })
+  return all.filter(isCurrent)
 }
 
 export async function getComparison(db: Db, id: number, userId: number): Promise<PromptComparison | null> {
   await failStale(userId)
-  return db.findOne(promptComparisons, { where: { id, user_id: userId } })
+  const comparison = await db.findOne(promptComparisons, { where: { id, user_id: userId } })
+  return comparison && isCurrent(comparison) ? comparison : null
 }
 
 export function resultOf(comparison: PromptComparison): ComparisonResult | null {
-  return comparison.result ? withSides(JSON.parse(comparison.result) as StoredResult) : null
-}
-
-// A round as it was stored when a comparison held one setup.
-interface PairRound {
-  changed: unknown
-  today: unknown
-  changedIs: 'A' | 'B'
-}
-
-type StoredResult = Omit<ComparisonResult, 'rounds'> & { rounds: (PairRound | { sides: unknown[] })[] }
-
-function withSides({ rounds, ...result }: StoredResult): ComparisonResult {
-  return {
-    ...result,
-    added: result.added ?? [],
-    rounds: rounds.map((round) => {
-      if ('sides' in round) return round
-      const { changed, today, changedIs, ...rest } = round
-      return { ...rest, sides: [today, changed], order: changedIs === 'A' ? [1, 0] : [0, 1] }
-    }),
-  } as ComparisonResult
+  return comparison.result ? (JSON.parse(comparison.result) as ComparisonResult) : null
 }
 
 export function answersOf(comparison: PromptComparison): ComparisonAnswers | null {
@@ -67,7 +55,9 @@ export function scoresOf(comparisons: PromptComparison[]): Score[] {
     comparisons.flatMap((comparison) => {
       const result = resultOf(comparison)
       const answers = answersOf(comparison)
-      return result ? [{ levers: comparison.levers, mediaType: comparison.media_type, result, answers }] : []
+      return result && answers
+        ? [{ levers: comparison.levers, mediaType: comparison.media_type, result, answers }]
+        : []
     }),
   )
 }
@@ -78,20 +68,20 @@ export function scoresOf(comparisons: PromptComparison[]): Score[] {
 export async function startComparison(
   db: Db,
   user: User,
-  { kind, mediaType, setups }: ComparisonChoice,
+  { mediaType, setups }: ComparisonChoice,
 ): Promise<number | null> {
   await failStale(user.id)
   const { rows } = await pool.query<{ id: number }>(
     `insert into prompt_comparisons (user_id, kind, media_type, levers, status, progress, created_at, updated_at)
-     select $1::integer, $2, $3, $4, 'running', 'Starting', $5::bigint, $5::bigint
-      where (select count(*) from prompt_comparisons where user_id = $1 and status = 'running') < $6
+     select $1::integer, 'picks', $2, $3, 'running', 'Starting', $4::bigint, $4::bigint
+      where (select count(*) from prompt_comparisons where user_id = $1 and status = 'running') < $5
      on conflict (user_id, kind, media_type, levers) where status = 'running' do nothing
      returning id`,
-    [user.id, kind, mediaType, serializeSetups(setups), Date.now(), MAX_RUNNING],
+    [user.id, mediaType, serializeSetups(setups), Date.now(), MAX_RUNNING],
   )
   if (!rows[0]) return null
   const { id } = rows[0]
-  void withLogContext({ user: user.id }, () => run(db, id, user, { kind, mediaType, setups }))
+  void withLogContext({ user: user.id }, () => run(db, id, user, { mediaType, setups }))
   return id
 }
 

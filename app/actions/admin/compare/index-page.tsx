@@ -30,15 +30,13 @@ export interface ComparisonIndexPageProps {
   displayName: string
 }
 
-function stateOf({ kind, status, answers }: PromptComparison): string {
+function stateOf({ status, answers }: PromptComparison): string {
   if (status === 'running') return 'Running'
   if (status === 'failed') return 'Failed'
-  if (kind === 'verdict') return 'Scored'
   return answers ? 'Answered' : 'Ready to judge'
 }
 
-const versus = ({ changed, today }: Tally, digits = 0) =>
-  `${changed.toFixed(digits)} vs ${today.toFixed(digits)}`
+const versus = ({ changed, today }: Tally) => `${changed} vs ${today}`
 
 // Each cell is the setup's number, then today's.
 function Scoreboard(handle: Handle<{ scores: Score[] }>) {
@@ -52,18 +50,20 @@ function Scoreboard(handle: Handle<{ scores: Score[] }>) {
               <th />
               <th class="count">Rounds won</th>
               <th class="count">You’d try</th>
-              <th class="count">Points off</th>
+              <th class="count">Different</th>
+              <th class="count">Already seen</th>
             </tr>
           </thead>
           <tbody>
-            {handle.props.scores.map(({ kind, mediaType, levers, rounds, won, wanted, distance }) => (
-              <tr key={`${kind}|${mediaType}|${levers}`}>
-                <td>{comparisonName({ kind, levers, media_type: mediaType })}</td>
+            {handle.props.scores.map(({ mediaType, levers, rounds, won, wanted, different, alreadySeen }) => (
+              <tr key={`${mediaType}|${levers}`}>
+                <td>{comparisonName(mediaType, levers)}</td>
                 <td class="count">
                   {versus(won)} of {rounds}
                 </td>
-                <td class="count">{wanted && versus(wanted)}</td>
-                <td class="count">{distance && versus(distance, 2)}</td>
+                <td class="count">{versus(wanted)}</td>
+                <td class="count">{versus(different)}</td>
+                <td class="count">{versus(alreadySeen)}</td>
               </tr>
             ))}
           </tbody>
@@ -106,8 +106,6 @@ function SetupGrid() {
   )
 }
 
-const hiddenLegend = (text: string) => <span class="visually-hidden">{text}</span>
-
 export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
   return () => {
     const { comparisons, scores, order, outcome, displayName } = handle.props
@@ -119,15 +117,7 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
       >
         <OutcomeToast outcome={outcome} />
         <form method="post" action={routes.admin.compare.start.href()} mix={adminFormStyle}>
-          <ChoiceGroup legend={hiddenLegend('Test')} layout="row">
-            <CheckboxOption name="kind" value="picks" defaultChecked>
-              Recommendations
-            </CheckboxOption>
-            <CheckboxOption name="kind" value="verdict">
-              “Would you like it?”
-            </CheckboxOption>
-          </ChoiceGroup>
-          <ChoiceGroup legend={hiddenLegend('Logs')} layout="row">
+          <ChoiceGroup legend={<span class="visually-hidden">Logs</span>} layout="row">
             {order.map((type, index) => (
               <CheckboxOption key={type} name="mediaType" value={type} defaultChecked={index === 0}>
                 {mediaTypeUiFor(type).tabLabel}
@@ -152,7 +142,8 @@ export function ComparisonIndexPage(handle: Handle<ComparisonIndexPageProps>) {
                   <tr key={comparison.id}>
                     <td>
                       <Link href={routes.admin.compare.show.href({ comparisonId: String(comparison.id) })}>
-                        {comparisonName(comparison)}, {formatDay(comparison.created_at)}
+                        {comparisonName(comparison.media_type, comparison.levers)},{' '}
+                        {formatDay(comparison.created_at)}
                       </Link>
                     </td>
                     <td class="count">{stateOf(comparison)}</td>

@@ -1,5 +1,5 @@
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
-import { REQUESTED_COUNT } from './tally.ts'
+import { REQUESTED_COUNT, TARGET_COUNT } from './tally.ts'
 import type { SeenBy } from '../../ui/shared/seen-by.ts'
 import {
   describeLength,
@@ -134,34 +134,54 @@ export function isNarrowed(filters: RecommendationFilters): boolean {
 
 // Safe to trim because this list enforces nothing — exclusion is applied by
 // catalog id in generate.ts, which stays whole.
-const SEEN_TITLES_IN_PROMPT = 200
+export const SEEN_TITLES_IN_PROMPT = 200
+
+// What the comparison at /admin/compare asks for differently. Nothing else sets it.
+export interface PicksChanges {
+  // How many seen titles to name, from a list its caller has put highest rated first.
+  highestRatedSeen?: number
+  variety?: boolean
+}
+
+const VARIETY_RULE =
+  ` Cover the different sides of this taste rather than its loudest one: no more than two picks from any ` +
+  `one corner of it (a blend of genres, a scene, a director), the rest drawn from others it shows. Order ` +
+  `them so the first ${TARGET_COUNT} are as varied as the whole list.`
 
 // A backstop against an unbounded prompt rather than a limit anyone reaches.
 const REJECTED_TITLES_IN_PROMPT = 100
 
 // `subject` is the person's name for a solo run, or null for a group — where
 // there's no single "they" to name, so the prompt stays pronoun-generic.
-export function describeSeen(seen: string[], noun: string, subject: string | null): string {
+export function describeSeen(
+  seen: string[],
+  noun: string,
+  subject: string | null,
+  highestRated?: number,
+): string {
   if (seen.length === 0) return ''
 
-  const shown = seen.slice(0, SEEN_TITLES_IN_PROMPT)
+  const order = highestRated == null ? 'most recent' : 'highest rated'
+  const shown = seen.slice(0, highestRated ?? SEEN_TITLES_IN_PROMPT)
+  const purpose =
+    highestRated == null ? '' : ' That list is only there to prevent repeats, not as a guide to what to pick.'
   if (shown.length === seen.length) {
     return subject
-      ? `\n\n${subject} has already seen (do not suggest any of these): ${JSON.stringify(seen)}`
-      : `\n\nThey've already seen (do not suggest any of these): ${JSON.stringify(seen)}`
+      ? `\n\n${subject} has already seen (do not suggest any of these): ${JSON.stringify(seen)}${purpose && `.${purpose}`}`
+      : `\n\nThey've already seen (do not suggest any of these): ${JSON.stringify(seen)}${purpose && `.${purpose}`}`
   }
 
   // The count matters: handed a bare 200 out of 900, the model reads that as the
   // whole of what they've watched and pitches at someone barely started.
   return subject
-    ? `\n\n${subject} has logged ${seen.length} ${noun} as seen — here are the ${shown.length} most recent, none ` +
+    ? `\n\n${subject} has logged ${seen.length} ${noun} as seen — here are the ${shown.length} ${order}, none ` +
         `of which you should suggest: ${JSON.stringify(shown)}. Take it as read that there are many more you ` +
         `haven't been shown: ${subject} is well past the obvious picks, so favour things ${subject} is unlikely to ` +
-        `have already worked through.`
-    : `\n\nThey've logged ${seen.length} ${noun} as seen — here are the ${shown.length} most recent, none of ` +
+        `have already worked through.${purpose}`
+    : `\n\nThey've logged ${seen.length} ${noun} as seen — here are the ${shown.length} ${order}, none of ` +
         `which you should suggest: ${JSON.stringify(shown)}. Take it as read that there are many more you ` +
         `haven't been shown: this is someone well past the obvious picks, so favour things they're unlikely to ` +
-        `have already worked through.`
+        `have already worked through.${purpose}`
 }
 
 function buildFilterInstructions(
@@ -246,6 +266,7 @@ export function buildPicksPrompt(
   filters: RecommendationFilters = {},
   mediaType: MediaType = 'movie',
   sourceTypes: MediaType[] = ['movie'],
+  changes: PicksChanges = {},
 ): { content: string; requestedCount: number; hasFilters: boolean; searchesCreator: boolean } {
   const isGroup = profiles.length > 1
   const subject = isGroup ? null : profiles[0].label
@@ -281,7 +302,8 @@ export function buildPicksPrompt(
     buildFilterInstructions(filters, noun, singular, mediaType) +
     sourceInstructions +
     seriesRule +
-    creatorRule
+    creatorRule +
+    (changes.variety ? VARIETY_RULE : '')
 
   const prompt = isGroup
     ? `Group of ${profiles.length} people, each with their own ${noun} taste profile:\n${JSON.stringify(profiles, null, 2)}\n\n` +
@@ -300,7 +322,7 @@ export function buildPicksPrompt(
   return {
     content:
       prompt +
-      describeSeen(excluded.seen, noun, subject) +
+      describeSeen(excluded.seen, noun, subject, changes.highestRatedSeen) +
       (excluded.rejected.length > 0
         ? subject
           ? `\n\n${subject} has explicitly ruled these out as not interesting — never suggest them, and treat ` +
@@ -322,7 +344,7 @@ export async function requestPicks(
   filters: RecommendationFilters = {},
   mediaType: MediaType = 'movie',
   sourceTypes: MediaType[] = ['movie'],
-  effort: 'medium' | 'high' = 'medium',
+  changes: PicksChanges = {},
 ): Promise<PicksResult> {
   const { content, hasFilters, searchesCreator } = buildPicksPrompt(
     profiles,
@@ -330,16 +352,14 @@ export async function requestPicks(
     filters,
     mediaType,
     sourceTypes,
+    changes,
   )
   // Scales per person because the reasoning does — a run that exhausts its budget
   // thinking comes back with no picks at all.
   //
   // Capped where a non-streaming request stops being comfortable: past this a
   // call wants .stream() and get_final_message(), not a bigger ceiling.
-  const maxTokens = Math.min(
-    6000 + 3000 * profiles.length + (hasFilters ? 4000 : 0) + (effort === 'high' ? 10000 : 0),
-    32000,
-  )
+  const maxTokens = Math.min(6000 + 3000 * profiles.length + (hasFilters ? 4000 : 0), 32000)
 
   let response = ''
 
@@ -352,7 +372,7 @@ export async function requestPicks(
       model: 'claude-opus-5-5',
       max_tokens: maxTokens,
       output_config: {
-        effort,
+        effort: 'medium',
         format: {
           type: 'json_schema',
           schema: picksSchema({ partOfSeries: filters.series != null, creator: searchesCreator }),

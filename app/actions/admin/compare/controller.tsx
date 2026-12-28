@@ -16,7 +16,13 @@ import {
   scoresOf,
   startComparison,
 } from '../../../data/promptComparison/comparisons.ts'
-import { MAX_SETUPS, parseSetups, serializeSetups } from '../../../data/promptComparison/levers.ts'
+import {
+  contradicts,
+  LEVERS,
+  MAX_SETUPS,
+  parseSetups,
+  serializeSetups,
+} from '../../../data/promptComparison/levers.ts'
 import { BETTER_CHOICES, sideAt, type ComparisonAnswers } from '../../../data/promptComparison/outcome.ts'
 import { MEDIA_TYPES } from '../../../data/schema.ts'
 import { displayLabel } from '../../../data/users.ts'
@@ -29,7 +35,6 @@ import { ComparisonIndexPage } from './index-page.tsx'
 import { ComparisonPage } from './show-page.tsx'
 
 const startSchema = f.object({
-  kind: f.fields(s.array(s.enum_(['verdict', 'picks']))),
   mediaType: f.fields(s.array(s.enum_(MEDIA_TYPES))),
 })
 const choiceSchema = s.enum_(BETTER_CHOICES)
@@ -57,9 +62,8 @@ export default createController(routes.admin.compare, {
       const form = context.get(FormData)
       const parsed = s.parseSafe(startSchema, form)
       if (!parsed.success) return new Response('Invalid request', { status: 400 })
-      // One comparison for each test on each log.
-      const { kind: kinds, mediaType: mediaTypes } = parsed.value
-      const choices = mediaTypes.flatMap((mediaType) => kinds.map((kind) => ({ kind, mediaType })))
+      // One comparison for each log.
+      const { mediaType: mediaTypes } = parsed.value
       const chosen = serializeSetups(
         Array.from({ length: MAX_SETUPS }, (_, index) => form.getAll(`setup-${index}`).map(String)),
       )
@@ -67,10 +71,14 @@ export default createController(routes.admin.compare, {
       const identity = context.get(Auth).identity
       const index = routes.admin.compare.index.href()
       const refuse = (error: string) => redirectWithOutcome(index, { error })
-      if (choices.length === 0) return refuse('Tick at least one test and one log.')
+      if (mediaTypes.length === 0) return refuse('Tick at least one log.')
       if (chosen === '') return refuse('Tick at least one thing to change.')
-      if (choices.length > MAX_RUNNING) {
-        return refuse(`That is ${choices.length} comparisons, and ${MAX_RUNNING} can run at once.`)
+      const setups = parseSetups(chosen)
+      if (setups.some(contradicts)) {
+        return refuse(`Tick “${LEVERS.whole}” or “${LEVERS.best}” in a setup, not both.`)
+      }
+      if (mediaTypes.length > MAX_RUNNING) {
+        return refuse(`That is ${mediaTypes.length} comparisons, and ${MAX_RUNNING} can run at once.`)
       }
       for (const mediaType of mediaTypes) {
         if ((await countUserMediaLog(db, identity.id, { type: mediaType })) === 0) {
@@ -78,15 +86,14 @@ export default createController(routes.admin.compare, {
         }
       }
 
-      const setups = parseSetups(chosen)
       const started: number[] = []
-      for (const choice of choices) {
-        const id = await startComparison(db, identity, { ...choice, setups })
+      for (const mediaType of mediaTypes) {
+        const id = await startComparison(db, identity, { mediaType, setups })
         if (id !== null) started.push(id)
       }
-      if (started.length < choices.length) {
+      if (started.length < mediaTypes.length) {
         return refuse(
-          `Started ${started.length} of ${choices.length}. The rest are already running, or would make ` +
+          `Started ${started.length} of ${mediaTypes.length}. The rest are already running, or would make ` +
             `more than ${MAX_RUNNING} at once.`,
         )
       }
@@ -120,7 +127,7 @@ export default createController(routes.admin.compare, {
       const identity = context.get(Auth).identity
       const comparison = await getComparison(context.get(Database), id, identity.id)
       const result = comparison && resultOf(comparison)
-      if (result?.kind !== 'picks') return notFound()
+      if (!result) return notFound()
 
       const form = context.get(FormData)
       const better: ComparisonAnswers['better'] = []

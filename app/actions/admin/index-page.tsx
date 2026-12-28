@@ -31,7 +31,7 @@ const SECTIONS = [
   {
     href: routes.admin.compare.index.href(),
     label: 'Compare prompts',
-    note: 'Judge picks and answers made from your own log, to find what makes them better.',
+    note: 'Judge recommendations made from your own log, to find what makes them better.',
   },
 ]
 
