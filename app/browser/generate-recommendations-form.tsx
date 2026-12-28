@@ -2,6 +2,13 @@ import { clientEntry, css, on, ref } from 'remix/component'
 
 import { Field } from '../ui/shared/field.tsx'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
+import {
+  DECADE_RELATION_LABELS,
+  DECADES,
+  MULTIPLAYER_TYPE_LABELS,
+  PLAYER_TYPE_LABELS,
+  SERIES_TYPE_LABELS,
+} from '../ui/shared/filter-labels.ts'
 import { SEEN_BY_OPTIONS, type SeenBy } from '../ui/shared/seen-by.ts'
 import {
   FriendPicker,
@@ -71,15 +78,6 @@ const sectionLabel = css({
   textTransform: 'uppercase',
   color: 'var(--muted)',
 })
-
-const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020]
-
-const PLAYER_TYPE_LABELS: Record<string, string> = {
-  singleplayer: 'Singleplayer',
-  multiplayer: 'Multiplayer',
-}
-const MULTIPLAYER_TYPE_LABELS: Record<string, string> = { coop: 'Co-op', versus: 'Versus' }
-const SERIES_TYPE_LABELS: Record<string, string> = { series: 'Part of a series', standalone: 'Standalone' }
 
 // Remix (3.4.0) replays a checkbox, radio or text field the browser changed
 // before hydration — a click while the bundle loads, or what it restores on
@@ -367,9 +365,11 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                   {decade !== '' && (
                     <Field label="Relative to decade">
                       <Select name="decade_relation" defaultValue="within">
-                        <option value="before">Before</option>
-                        <option value="within">Within</option>
-                        <option value="after">After</option>
+                        {Object.entries(DECADE_RELATION_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
                       </Select>
                     </Field>
                   )}
