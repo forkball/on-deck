@@ -7,11 +7,11 @@ import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI } from '../mediaTypes.ts'
-import { COPY_LINKS, copyLinksReply, linksInMarkdown } from './copy-links.ts'
 import { chatRunRequest } from './filters.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
+import { answerPress } from './presses.ts'
 import { recommendInChat } from './recommend.ts'
-import type { ChatReply } from './reply.ts'
+import { linksInDiscordMarkup, type ChatReply } from './reply.ts'
 import { discordMessage, type SendReply } from './send.ts'
 
 // Discord posts each slash command here and gives three seconds to answer:
@@ -74,6 +74,7 @@ const MESSAGE_COMPONENT = 3
 const PONG = { type: 1 }
 const MESSAGE = 4
 const THINKING = { type: 5 }
+const UPDATE_MESSAGE = 7
 const EPHEMERAL = 1 << 6
 
 // Seen only by whoever ran the command.
@@ -98,14 +99,26 @@ export async function answerDiscord(
   const { type, application_id: applicationId, token, data } = parsed.value
   if (type === PING) return { body: PONG }
 
+  const from = parsed.value.member?.user ?? parsed.value.user
+  if (!from) return null
+
   if (type === MESSAGE_COMPONENT) {
-    if (data?.custom_id !== COPY_LINKS) return null
     const written = parsed.value.message?.embeds?.map(({ description }) => description ?? '').join('\n')
-    return { body: privately(copyLinksReply(linksInMarkdown(written ?? ''))) }
+    const answer = await answerPress(db, {
+      platform: 'discord',
+      externalId: from.id,
+      action: data?.custom_id ?? '',
+      hrefs: linksInDiscordMarkup(written ?? ''),
+    })
+    if (!answer) return null
+    const { reply, replaces, after } = answer
+    return {
+      body: replaces ? { type: UPDATE_MESSAGE, data: discordMessage(reply) } : privately(reply),
+      after,
+    }
   }
 
-  const from = parsed.value.member?.user ?? parsed.value.user
-  if (type !== APPLICATION_COMMAND || !from) return null
+  if (type !== APPLICATION_COMMAND) return null
 
   if (data?.name === 'link') {
     const code = data.options?.find(({ name }) => name === 'code')?.value

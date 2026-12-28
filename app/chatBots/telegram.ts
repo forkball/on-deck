@@ -7,12 +7,12 @@ import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, parseMediaType } from '../mediaTypes.ts'
-import { COPY_LINKS, copyLinksReply } from './copy-links.ts'
 import { describeFilterWords, parseRecommendWords } from './filter-words.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
+import { answerPress } from './presses.ts'
 import { describeRequest, picksHeading, recommendInChat } from './recommend.ts'
 import type { ChatReply } from './reply.ts'
-import { callTelegram, type SendReply } from './send.ts'
+import { callTelegram, editTelegramMessage, type SendReply } from './send.ts'
 
 // Telegram posts each message meant for the bot here:
 // https://core.telegram.org/bots/api#setwebhook
@@ -39,6 +39,7 @@ const updateSchema = s.object({
 const pressSchema = s.object({
   callback_query: s.object({
     id: s.string(),
+    from: s.object({ id: s.number() }),
     data: s.string(),
     message: s.object({
       message_id: s.number(),
@@ -48,8 +49,57 @@ const pressSchema = s.object({
   }),
 })
 
-// The button shows as loading until this is sent.
-const endPress = (id: string) => callTelegram('answerCallbackQuery', { callback_query_id: id })
+// What a press needs besides a message sent.
+export interface TelegramPressCalls {
+  // The button shows as loading until this is called. A notice pops up for
+  // whoever pressed it alone.
+  end: (pressId: string, notice?: string) => Promise<void>
+  edit: (chatId: number, messageId: number, reply: ChatReply) => Promise<void>
+}
+
+const PRESS_CALLS: TelegramPressCalls = {
+  end: (pressId, notice) =>
+    callTelegram('answerCallbackQuery', { callback_query_id: pressId, text: notice, show_alert: !!notice }),
+  edit: editTelegramMessage,
+}
+
+// Everyone in a group can press the buttons in a reply to one of them, so its
+// buttons name who they are for: "log:12:consumed@4567".
+function keptFor(reply: ChatReply, telegramId: number): ChatReply {
+  const buttons = reply.buttons?.map(({ label, action }) => ({ label, action: `${action}@${telegramId}` }))
+  return { ...reply, buttons }
+}
+
+async function handlePress(
+  db: Db,
+  { id, from, data, message }: s.InferOutput<typeof pressSchema>['callback_query'],
+  send: SendReply,
+  calls: TelegramPressCalls,
+): Promise<void> {
+  const [action, keptForId] = data.split('@')
+  if (keptForId && keptForId !== String(from.id)) {
+    return calls.end(
+      id,
+      'These buttons are for someone else. Press "Log a pick" under the picks for your own.',
+    )
+  }
+
+  const { chat, message_id: messageId } = message
+  const press = async () => {
+    const answer = await answerPress(db, {
+      platform: 'telegram',
+      externalId: String(from.id),
+      action,
+      hrefs: (message.entities ?? []).flatMap(({ url }) => url ?? []),
+    })
+    if (!answer) return
+    const reply = keptFor(answer.reply, from.id)
+    if (answer.replaces) await calls.edit(chat.id, messageId, reply)
+    else await send({ platform: 'telegram', chatId: chat.id, messageId }, reply)
+    await answer.after?.()
+  }
+  await Promise.all([calls.end(id), press()])
+}
 
 export interface TelegramCommand {
   name: string
@@ -77,23 +127,10 @@ export async function handleTelegramUpdate(
   payload: unknown,
   botUsername: string,
   send: SendReply,
-  acknowledge: (pressId: string) => Promise<void> = endPress,
+  pressCalls: TelegramPressCalls = PRESS_CALLS,
 ): Promise<void> {
   const press = s.parseSafe(pressSchema, payload)
-  if (press.success) {
-    const { id, data, message } = press.value.callback_query
-    const target: ReplyTarget = {
-      platform: 'telegram',
-      chatId: message.chat.id,
-      messageId: message.message_id,
-    }
-    const hrefs = (message.entities ?? []).flatMap(({ url }) => url ?? [])
-    await Promise.all([
-      acknowledge(id),
-      data === COPY_LINKS ? send(target, copyLinksReply(hrefs)) : undefined,
-    ])
-    return
-  }
+  if (press.success) return handlePress(db, press.value.callback_query, send, pressCalls)
 
   const parsed = s.parseSafe(updateSchema, payload)
   if (!parsed.success) return
