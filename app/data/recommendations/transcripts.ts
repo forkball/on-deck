@@ -10,7 +10,7 @@ import { logger } from '../../log.ts'
 const log = logger('generation')
 
 // Enough to compare a run that went wrong against the two before it, and few
-// enough that a prompt carrying 200 logged titles doesn't accumulate.
+// enough that a prompt carrying someone's whole log doesn't accumulate.
 export const MAX_TRANSCRIPTS_PER_USER = 5
 
 export interface TranscriptInput {

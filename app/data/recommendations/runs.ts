@@ -1,7 +1,7 @@
 import { and, eq, inList, lt, or } from 'remix/data-table'
 
 import type { LengthBucket } from '../catalog/provider.ts'
-import type { Db } from '../db.ts'
+import { pool, type Db } from '../db.ts'
 import { listFollowerIds, listFollowingIds } from '../follows.ts'
 import type { MediaType } from '../mediaItems.ts'
 import {
@@ -289,6 +289,28 @@ export async function saveRun(db: Db, input: SaveRunInput): Promise<number> {
   ])
 
   return run.id
+}
+
+// The titles in this member's saved runs of one type, newest run first: as far back
+// as the pruning below leaves.
+export async function listRecentlyRecommended(userId: number, mediaType: MediaType): Promise<string[]> {
+  const { rows } = await pool.query<{ titles: string[]; unmatched_picks: string }>(
+    `select r.unmatched_picks,
+            array(select m.title
+                    from user_recommendations ur
+                    join media_items m on m.id = ur.media_item_id
+                   where ur.run_id = r.id
+                   order by ur.rank) as titles
+       from recommendation_runs r
+      where r.user_id = $1 and r.media_type = $2
+      order by r.created_at desc, r.id desc`,
+    [userId, mediaType],
+  )
+  const titles = rows.flatMap((run) => [
+    ...run.titles,
+    ...parseUnmatchedPicks(run.unmatched_picks).map(({ title }) => title),
+  ])
+  return [...new Set(titles)]
 }
 
 export async function saveRunTimings(db: Db, runId: number, timings: RunTimings): Promise<void> {

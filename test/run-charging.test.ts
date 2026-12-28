@@ -5,6 +5,7 @@ import { after, before, beforeEach, describe, it } from 'node:test'
 
 import type { GenerationCheckpoint } from '../app/data/recommendations/generate.ts'
 import { db, pool } from '../app/data/db.ts'
+import { saveRun } from '../app/data/recommendations/runs.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 
 // Stands in for the Claude API: a whole taste profile, then picks cut off
@@ -12,6 +13,7 @@ import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
 interface ModelRequest {
   model: string
   fallbacks: unknown
+  messages: { content: string }[]
   output_config: { format: { schema: { properties: Record<string, unknown> } } }
 }
 const requests: ModelRequest[] = []
@@ -40,7 +42,7 @@ const model = createServer((request, response) => {
   })
 })
 
-describe('what a failed run costs', { skip: skipWithoutDatabase }, () => {
+describe('what a run asks the model, and costs when it fails', { skip: skipWithoutDatabase }, () => {
   let generate: typeof import('../app/data/recommendations/generate.ts').generateRecommendations
   let userId: number
 
@@ -102,6 +104,22 @@ describe('what a failed run costs', { skip: skipWithoutDatabase }, () => {
     await failedRun(await failedRun({}, true), true)
     assert.equal(await charged(), 0)
     assert.equal(await charged('lucky_draw_usage'), 1)
+  })
+
+  it('tells the model what this member was last suggested, of this type only', async () => {
+    const suggest = (title: string, mediaType: 'movie' | 'book') =>
+      saveRun(db, {
+        requestingUserId: userId,
+        memberUserIds: [userId],
+        mediaType,
+        params: { sourceTypes: [mediaType] },
+        results: [],
+        unmatched: [{ title, year: null, reason: '' }],
+      })
+    await suggest('Gamera', 'movie')
+    await suggest('Solaris', 'book')
+    await failedRun()
+    assert.match(requests.at(-1)!.messages[0].content, /lately: \["Gamera"\]/)
   })
 
   it('names the model a declined request is retried on', async () => {
