@@ -6,12 +6,20 @@ export interface ChatPick {
   reason: string
   // Null for a pick no catalog entry was found for, which has no page.
   href: string | null
+  // Its page on the catalog it came from.
+  source?: ChatLink
+}
+
+interface ChatLink {
+  label: string
+  href: string
 }
 
 export interface ChatReply {
+  heading?: string
   text: string
   picks?: ChatPick[]
-  link?: { label: string; href: string }
+  link?: ChatLink
 }
 
 interface Markup {
@@ -27,7 +35,8 @@ export const DISCORD_MARKUP: Markup = {
   limit: 4096,
   escape: (text) => text.replace(/[\\*_~`|>#[\]()<-]/g, '\\$&'),
   bold: (escaped) => `**${escaped}**`,
-  link: (escaped, href) => `[${escaped}](${href})`,
+  // A bracket in the address would end the link early.
+  link: (escaped, href) => `[${escaped}](${href.replaceAll('(', '%28').replaceAll(')', '%29')})`,
 }
 
 const HTML_ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }
@@ -44,13 +53,16 @@ export const TELEGRAM_MARKUP: Markup = {
 // Picks that would overflow the message are left off whole rather than cut
 // mid-tag, which Telegram refuses outright; the link has the rest.
 export function renderReply(reply: ChatReply, markup: Markup): string {
-  const footer = reply.link ? `\n\n${markup.link(markup.escape(reply.link.label), reply.link.href)}` : ''
-  let body = markup.escape(reply.text)
+  const linkTo = ({ label, href }: ChatLink) => markup.link(markup.escape(label), href)
+  const footer = reply.link ? `\n\n${linkTo(reply.link)}` : ''
+  const heading = reply.heading && markup.bold(markup.escape(reply.heading))
+  let body = [heading, markup.escape(reply.text)].filter(Boolean).join('\n')
 
   for (const [index, pick] of (reply.picks ?? []).entries()) {
     const name = markup.escape(pick.year == null ? pick.title : `${pick.title} (${pick.year})`)
     const title = markup.bold(pick.href ? markup.link(name, pick.href) : name)
-    const block = `\n\n${index + 1}. ${title}\n${markup.escape(pick.reason)}`
+    const source = pick.source ? ` · ${linkTo(pick.source)}` : ''
+    const block = `\n\n${index + 1}. ${title}${source}\n${markup.escape(pick.reason)}`
     if (body.length + block.length + footer.length > markup.limit) break
     body += block
   }

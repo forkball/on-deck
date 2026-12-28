@@ -225,7 +225,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
     it('queues a run and posts its picks once it is done', async () => {
       await logSomething()
       await telegram(await link('telegram'), '/recommend movies', 'group')
-      assert.match(lastText(), /Choosing your movie picks/)
+      assert.match(lastText(), /<b>Movie picks for chat-.*<\/b>\nChoosing now/)
 
       await postDueReplies(db, send)
       assert.equal(sent.length, 1, 'nothing to post while the run is queued')
@@ -238,7 +238,10 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
 
       assert.equal(sent.length, 2, 'posted once')
       assert.deepEqual(sent[1].target, { platform: 'telegram', chatId: 99, messageId: 7 })
-      assert.match(lastText(), /Heat \(1995\).*\nYou like heists\./)
+      assert.match(
+        lastText(),
+        /^<b>Movie picks for chat-.*<\/b>\n\n1\. .*Heat \(1995\).* · <a href="https:\/\/www\.themoviedb\.org\/movie\/.*">TMDB<\/a>\nYou like heists\./,
+      )
       assert.ok(lastText().includes(`/recommendations/${runId}`))
     })
 
@@ -256,7 +259,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
         applicationId: '1234',
         token: 'reply-token',
       })
-      assert.match(lastText(), /The catalog is down\./)
+      assert.match(lastText(), /Picks for chat-.*\nThe catalog is down\./)
     })
 
     it('runs with the filters asked for, on either platform', async () => {
@@ -296,7 +299,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
       await logSomething()
       await recordRunAgainstDailyLimit(db, member.id, RUNS_PER_DAY)
       await telegram(await link('telegram'), '/recommend movies')
-      assert.match(lastText(), /used all 3 of your recommendation runs/)
+      assert.match(lastText(), /Movie picks for chat-.*\nYou've used all 3 of your recommendation runs/)
     })
 
     it('says so when nothing is logged', async () => {

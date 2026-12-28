@@ -25,6 +25,16 @@ describe('writing a chat reply', () => {
     assert.doesNotMatch(text, /x\.test/)
   })
 
+  it('links a pick to its source, brackets in the address and all', () => {
+    const source = { label: 'IGDB', href: 'https://igdb.test/?q=Doom%20(2016)' }
+    const reply = { text: '', picks: [{ ...pick, source }] }
+    assert.match(
+      renderReply(reply, DISCORD_MARKUP),
+      / · \[IGDB\]\(https:\/\/igdb\.test\/\?q=Doom%20%282016%29\)\n/,
+    )
+    assert.match(renderReply(reply, TELEGRAM_MARKUP), / · <a href="https:\/\/igdb\.test\/[^"]*">IGDB<\/a>\n/)
+  })
+
   it('drops whole picks past the limit and keeps the link', () => {
     const picks = Array.from({ length: 8 }, () => ({ ...pick, reason: 'r'.repeat(900) }))
     const link = { label: 'Open', href: 'https://x.test/run' }

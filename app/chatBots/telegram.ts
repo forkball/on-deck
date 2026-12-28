@@ -6,10 +6,10 @@ import { findUserByChatAccount } from '../data/chat/accounts.ts'
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
-import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, mediaTypeUiFor, parseMediaType } from '../mediaTypes.ts'
+import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, parseMediaType } from '../mediaTypes.ts'
 import { describeFilterWords, parseRecommendWords } from './filter-words.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
-import { describeRequest, recommendInChat } from './recommend.ts'
+import { describeRequest, picksHeading, recommendInChat } from './recommend.ts'
 import type { ChatReply } from './reply.ts'
 import type { SendReply } from './send.ts'
 
@@ -101,7 +101,6 @@ export async function handleTelegramUpdate(
       }
 
       const { request } = asked
-      const { attributive } = mediaTypeUiFor(request.mediaType)
       const immediate = await recommendInChat(db, user, request, target)
       const about = describeRequest(
         { ...request.filters, sourceTypes: request.sourceTypes },
@@ -109,7 +108,8 @@ export async function handleTelegramUpdate(
       )
       return (
         immediate ?? {
-          text: `Choosing your ${attributive} picks. This can take a few minutes.${about && `\n${about}`}`,
+          heading: picksHeading(user, request.mediaType),
+          text: `Choosing now. This can take a few minutes.${about && `\n${about}`}`,
         }
       )
     }
