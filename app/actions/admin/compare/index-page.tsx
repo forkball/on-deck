@@ -4,7 +4,7 @@ import { PageRefresher } from '../../../browser/page-refresher.tsx'
 import type { MediaType } from '../../../data/mediaItems.ts'
 import type { PromptComparison } from '../../../data/schema.ts'
 import { LEVERS, LEVER_KEYS, MAX_SETUPS } from '../../../data/promptComparison/levers.ts'
-import type { Score } from '../../../data/promptComparison/outcome.ts'
+import type { Score, Tally } from '../../../data/promptComparison/outcome.ts'
 import { mediaTypeUiFor } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
 import { formatDay } from '../../../ui/components/dates.ts'
@@ -30,11 +30,15 @@ export interface ComparisonIndexPageProps {
   displayName: string
 }
 
-function stateOf({ status, answers }: PromptComparison): string {
+function stateOf({ kind, status, answers }: PromptComparison): string {
   if (status === 'running') return 'Running'
   if (status === 'failed') return 'Failed'
+  if (kind === 'verdict') return 'Scored'
   return answers ? 'Answered' : 'Ready to judge'
 }
+
+const versus = ({ changed, today }: Tally, digits = 0) =>
+  `${changed.toFixed(digits)} vs ${today.toFixed(digits)}`
 
 // Each cell is the setup's number, then today's.
 function Scoreboard(handle: Handle<{ scores: Score[] }>) {
@@ -52,16 +56,14 @@ function Scoreboard(handle: Handle<{ scores: Score[] }>) {
             </tr>
           </thead>
           <tbody>
-            {handle.props.scores.map(({ kind, mediaType, levers, rounds, preferred, wanted, distance }) => (
+            {handle.props.scores.map(({ kind, mediaType, levers, rounds, won, wanted, distance }) => (
               <tr key={`${kind}|${mediaType}|${levers}`}>
                 <td>{comparisonName({ kind, levers, media_type: mediaType })}</td>
                 <td class="count">
-                  {preferred.changed} vs {preferred.today} of {rounds}
+                  {versus(won)} of {rounds}
                 </td>
-                <td class="count">{kind === 'picks' && `${wanted.changed} vs ${wanted.today}`}</td>
-                <td class="count">
-                  {distance && `${distance.changed.toFixed(1)} vs ${distance.today.toFixed(1)}`}
-                </td>
+                <td class="count">{wanted && versus(wanted)}</td>
+                <td class="count">{distance && versus(distance, 2)}</td>
               </tr>
             ))}
           </tbody>

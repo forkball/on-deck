@@ -129,6 +129,16 @@ export function withoutSubtitle(title: string): string {
   return normalizeTitle(mainTitle(title))
 }
 
+// Whether a piece of writing names a title, with or without its subtitle. A title
+// that is an everyday word ("Her") is found where the word is only a word, so it
+// is for a caller that loses little by a false match.
+export function namesTitle(text: string, title: string): boolean {
+  const words = ` ${normalizeTitle(text)} `
+  return [normalizeTitle(title), withoutSubtitle(title)].some(
+    (name) => name !== '' && words.includes(` ${name} `),
+  )
+}
+
 // Every place a title could be cut into a main title and a subtitle, first
 // separator first: "Mission: Impossible – Fallout" is "Mission" with
 // "Impossible – Fallout", and "Mission: Impossible" with "Fallout".

@@ -29,7 +29,7 @@ import {
   type TasteVerdictKind,
 } from '../tasteVerdicts/prompt.ts'
 import { requestVerdict } from '../tasteVerdicts/verdicts.ts'
-import { sameWorkKey } from '../titles.ts'
+import { namesTitle, sameWorkKey } from '../titles.ts'
 import { displayLabel } from '../users.ts'
 import { withCredits } from './credits.ts'
 import { lookUpPicks, pickKey, type PickDetails } from './details.ts'
@@ -38,7 +38,7 @@ import { judgedValue, withPeopleInCommon } from './standouts.ts'
 
 const log = logger('comparison')
 
-const VERDICT_ROUNDS = 8
+const VERDICT_ROUNDS = 24
 const PICKS_ROUNDS = 3
 
 // How many rounds ask at once, over every comparison running here, since they
@@ -60,11 +60,9 @@ async function inTurn<T>(round: () => Promise<T>): Promise<T> {
   }
 }
 
-export interface Round<Side> {
+interface Round<Side> {
   // Today's, then each setup's in the order they were chosen.
   sides: Side[]
-  // Which of them is shown first, second and so on, drawn per round.
-  order: number[]
 }
 
 export interface VerdictSide {
@@ -90,7 +88,10 @@ export interface ComparisonPick {
   details: PickDetails | null
 }
 
-export type PicksRound = Round<ComparisonPick[]>
+export interface PicksRound extends Round<ComparisonPick[]> {
+  // Which of the sides is shown first, second and so on, drawn per round.
+  order: number[]
+}
 
 export type ComparisonResult =
   // `added` is everything any setup added.
@@ -130,11 +131,13 @@ async function finishedRounds<T>(rounds: (() => Promise<T>)[]): Promise<T[]> {
   return finished
 }
 
-// Spread over the ratings, so the titles they disliked are asked about too.
+// One at random from each step up the ratings: the titles they disliked are asked
+// about too, and another run asks about others.
 export function spreadByRating<T extends { value: number }>(cases: T[], count: number): T[] {
   const sorted = cases.toSorted((a, b) => a.value - b.value)
   if (sorted.length <= count) return sorted
-  return Array.from({ length: count }, (_, n) => sorted[Math.round((n * (sorted.length - 1)) / (count - 1))])
+  const edge = (step: number) => Math.floor((step * sorted.length) / count)
+  return Array.from({ length: count }, (_, step) => sorted[randomInt(edge(step), edge(step + 1))])
 }
 
 // A lever with nothing behind it stops the run, or its score would be for a
@@ -233,14 +236,17 @@ async function verdictRounds(input: {
   // With nobody in common, adding people would change little.
   const cases = (people ? withPeopleInCommon(entries) : entries).flatMap((entry) => {
     const value = judgedValue(entry)
-    return entry.item && value != null ? [{ item: entry.item, rating: entry.interaction.rating, value }] : []
+    if (!entry.item || value == null) return []
+    // The summary is in every prompt, and one that names the title answers for it.
+    if (namesTitle(profile.summary, entry.item.title)) return []
+    return [{ item: entry.item, rating: entry.interaction.rating, value }]
   })
   if (cases.length === 0) {
     const { plural } = mediaTypeUiFor(mediaType)
     throw new GenerationError(
       people
-        ? `None of the ${plural} you rated share anyone with another.`
-        : `You haven't rated any ${plural} yet.`,
+        ? `None of the ${plural} you rated can be asked about: they share nobody with another.`
+        : `You haven't rated any ${plural} that can be asked about yet.`,
     )
   }
 
@@ -270,7 +276,6 @@ async function verdictRounds(input: {
         rating,
         inCommon: people ? sharedPeople(entries, settings, item).map(({ name }) => name) : [],
         sides,
-        order: drawOrder(sides.length),
       }
     }),
   )

@@ -42,7 +42,6 @@ const VERDICTS: ComparisonResult = {
         { verdict: 'love', reason: 'Other reason.' },
         { verdict: 'skip', reason: 'Third reason.' },
       ],
-      order: [0, 1, 2],
     },
   ],
 }
@@ -153,19 +152,14 @@ describe('comparing prompts', { skip: skipWithoutDatabase }, () => {
     assert.match(await textOf(path), /You’d tryToday’s10People12/)
   })
 
-  it('shows every setup’s answer about a title, then measures them against its rating', async () => {
+  it('measures every setup’s answer about a title against its rating, with nothing to judge', async () => {
     const path = await insert(VERDICTS, { levers: 'people|genres,effort' })
-    const ballot = await textOf(path)
-    assert.match(
-      ballot,
-      /Judged Film \(2016\).*You gave it 4\.5.*Answer A.*Plain reason.*Answer B.*Other reason.*Answer C.*Third reason/,
-    )
-    assert.doesNotMatch(ballot.split('Judged Film')[1], /Today’s|Genres|Shared:/)
-
-    await post(path, { 'better-0': 'B' }, admin.cookie)
-    const revealed = await textOf(path)
-    assert.match(revealed, /Today’s01\.5People10\.5Genres \+ More thinking03\.0/)
-    assert.match(revealed, /Shared: Agnes Example/)
+    const text = await textOf(path)
+    assert.match(text, /Today’s1\.50People0\.5010Genres \+ More thinking3\.0001/)
+    assert.match(text, /Judged Film \(2016\)4\.5351\.5/)
+    assert.match(text, /Plain reason.*Other reason.*Third reason.*Shared: Agnes Example/)
+    assert.match(await textOf('/admin/compare'), /movies: People1 vs 0 of 10\.50 vs 1\.50/)
+    assert.equal((await post(path, { 'better-0': 'B' }, admin.cookie)).status, 404)
   })
 
   it('still opens one stored when a comparison held a single setup', async () => {

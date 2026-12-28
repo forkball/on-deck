@@ -67,9 +67,7 @@ export function scoresOf(comparisons: PromptComparison[]): Score[] {
     comparisons.flatMap((comparison) => {
       const result = resultOf(comparison)
       const answers = answersOf(comparison)
-      return result && answers
-        ? [{ levers: comparison.levers, mediaType: comparison.media_type, result, answers }]
-        : []
+      return result ? [{ levers: comparison.levers, mediaType: comparison.media_type, result, answers }] : []
     }),
   )
 }
