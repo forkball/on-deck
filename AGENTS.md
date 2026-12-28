@@ -111,6 +111,10 @@ where things are and the rules that reach across modules.
 - `app/middleware/` is the request lifecycle. `stack.ts` is the router's
   middleware list, kept out of `router.ts` so `context.ts` can derive the action
   context types from it without a cycle.
+- `app/chatBots/` is the Discord and Telegram bots: what each command does, how
+  a reply is written for each platform, and the worker that posts a finished
+  run. Their webhooks are `app/actions/bots/`; what they store is
+  `app/data/chat/`.
 - `app/data/` is persistence and the services built on it:
   - root: `db`, `schema`, `mediaItems`, `mediaMetadata`, `users`, `follows`,
     `notifications`, `feed`, `mediaSummary`, `watchProviders`, `watchRegion`,
@@ -123,6 +127,7 @@ where things are and the rules that reach across modules.
   - `recommendations/`: the generation pipeline and the daily lucky pick
   - `tasteVerdicts/`: "Would I like this?" on a detail page, one title
     weighed against the member's taste profile
+  - `chat/`: members' linked chat accounts, and the messages waiting on a run
   - `profileTitles/`: the credits a member earns and wears as a title
   - `featureFlags/`: gating a feature by member
   - `passwordResets/`: "Forgot your password?"
@@ -173,6 +178,9 @@ importing anything from `app/browser/` that is not a client entry.
 
 ## Build-Out Notes
 
+- Anything that starts an ordinary recommendation run goes through `requestRun`
+  (`recommendations/requestRun.ts`), which holds the daily limit and the other
+  checks. Calling `enqueueJob` directly skips them.
 - **Duplication** becomes a component or a function, not a copy. The second
   time something would be written out — markup, a look, a lookup table, a
   helper — extract it and have both places use it: a component if it renders, a

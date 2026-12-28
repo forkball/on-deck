@@ -106,6 +106,12 @@ export const routes = route({
       callback: get('callback'),
       disconnect: post('disconnect'),
     }),
+    // Connecting a Discord or Telegram account to the bots. `connect` answers a
+    // page with a code on it, which the member sends to the bot.
+    chat: route('chat/:platform', {
+      connect: post('connect'),
+      disconnect: post('disconnect'),
+    }),
     // Naming a Letterboxd member to read the public diary feed of. Both POST,
     // and there is no callback: nothing is being authorized, so there is no
     // round-trip to come back from — which is also why the name is a claim
@@ -120,6 +126,12 @@ export const routes = route({
       // skips the cooldown and answers with what it found.
       sync: post('sync'),
     }),
+  }),
+  // Where Discord and Telegram post what people type to the bots
+  // (app/chatBots/). Not pages: each request is checked as coming from them.
+  bots: route('bots', {
+    discord: post('discord'),
+    telegram: post('telegram'),
   }),
   recommendations: route('recommendations', {
     index: get('/'),

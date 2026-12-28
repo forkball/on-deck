@@ -225,7 +225,7 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
             {
               id: PROFILE_TABS.connections,
               label: 'Connections',
-              panel: <Connections letterboxd={connections.letterboxd} steam={connections.steam} />,
+              panel: <Connections {...connections} />,
             },
           ]}
         />

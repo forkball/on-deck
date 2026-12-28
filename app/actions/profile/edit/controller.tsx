@@ -5,8 +5,10 @@ import { Auth } from 'remix/middleware/auth'
 import { createController } from 'remix/router'
 import { redirect } from 'remix/response/redirect'
 
+import { isBotConfigured } from '../../../chatBots/config.ts'
+import { listChatAccounts } from '../../../data/chat/accounts.ts'
 import type { Db } from '../../../data/db.ts'
-import type { User } from '../../../data/schema.ts'
+import { CHAT_PLATFORMS, type User } from '../../../data/schema.ts'
 import {
   bioSchema,
   displayLabel,
@@ -54,7 +56,12 @@ function steamError(code: string | null): string | undefined {
 // failed, and dropping them on a bad password would be a strange thing to do to
 // someone who mistyped one.
 async function connectionsFor(db: Db, identity: User, url: URL): Promise<ConnectionsProps> {
+  const chatAccounts = await listChatAccounts(db, identity.id)
   return {
+    chat: CHAT_PLATFORMS.filter(isBotConfigured).map((platform) => ({
+      platform,
+      name: chatAccounts.find((account) => account.platform === platform)?.name ?? null,
+    })),
     letterboxd: {
       username: identity.letterboxd_username ?? null,
       justConnected: url.searchParams.get('letterboxdConnected') === '1',

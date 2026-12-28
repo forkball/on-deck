@@ -1,6 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
+import type { ChatPlatform } from '../../../data/schema.ts'
 import { routes } from '../../../routes.ts'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, Link, TextInput } from '../../../ui/shared/form-controls.tsx'
@@ -42,9 +43,17 @@ export interface SteamConnection {
   error?: string
 }
 
+export interface ChatConnection {
+  platform: ChatPlatform
+  // What that platform calls the connected account, or null when none is.
+  name: string | null
+}
+
 export interface ConnectionsProps {
   letterboxd: LetterboxdConnection
   steam: SteamConnection
+  // One per bot that is set up; empty when none is.
+  chat: ChatConnection[]
 }
 
 const PANEL = css({ ...card(), marginBottom: '16px' })
@@ -266,9 +275,32 @@ function SteamBlock(handle: Handle<{ connection: SteamConnection }>) {
   }
 }
 
+const CHAT_PLATFORM_NAMES: Record<ChatPlatform, string> = { discord: 'Discord', telegram: 'Telegram' }
+
+function ChatBlock(handle: Handle<{ connection: ChatConnection }>) {
+  return () => {
+    const { platform, name } = handle.props.connection
+    const chat = routes.profile.chat
+
+    return (
+      <section mix={PANEL}>
+        <h3 mix={css(CARD_HEADING)}>{CHAT_PLATFORM_NAMES[platform]}</h3>
+        {name && (
+          <p mix={css({ margin: '0 0 12px', color: 'var(--soft)' })}>
+            Connected as <strong>{name}</strong>.
+          </p>
+        )}
+        <form method="post" action={(name ? chat.disconnect : chat.connect).href({ platform })}>
+          <Button type="submit">{name ? 'Disconnect' : 'Connect'}</Button>
+        </form>
+      </section>
+    )
+  }
+}
+
 export function Connections(handle: Handle<ConnectionsProps>) {
   return () => {
-    const { letterboxd, steam } = handle.props
+    const { letterboxd, steam, chat } = handle.props
 
     // Inside a tab panel the bar above is the separator, so this carries no
     // top margin of its own.
@@ -282,6 +314,19 @@ export function Connections(handle: Handle<ConnectionsProps>) {
 
         <LetterboxdBlock connection={letterboxd} />
         <SteamBlock connection={steam} />
+
+        {chat.length > 0 && (
+          <>
+            <h2>Chat bots</h2>
+            <p mix={css({ margin: '0 0 16px', color: 'var(--soft)' })}>
+              Ask for picks with <code>/recommend</code>. They use your daily runs, and everyone in the chat
+              you ask from can see them.
+            </p>
+            {chat.map((connection) => (
+              <ChatBlock key={connection.platform} connection={connection} />
+            ))}
+          </>
+        )}
       </section>
     )
   }

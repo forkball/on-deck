@@ -9,11 +9,13 @@ import authForgotController from './actions/auth/forgot/controller.tsx'
 import authLoginController from './actions/auth/login/controller.tsx'
 import authResetController from './actions/auth/reset/controller.tsx'
 import authSignupController from './actions/auth/signup/controller.tsx'
+import botsController from './actions/bots/controller.tsx'
 import booksController from './actions/books/controller.tsx'
 import gamesController from './actions/games/controller.tsx'
 import interactionsController from './actions/interactions/controller.tsx'
 import moviesController from './actions/movies/controller.tsx'
 import notificationsController from './actions/notifications/controller.tsx'
+import profileChatController from './actions/profile/chat/controller.tsx'
 import profileController from './actions/profile/controller.tsx'
 import profileEditController from './actions/profile/edit/controller.tsx'
 import profilePasswordController from './actions/profile/password/controller.tsx'
@@ -51,11 +53,13 @@ router.map(routes.auth.reset, authResetController)
 router.map(routes.auth.signup, authSignupController)
 router.map(routes.movies, moviesController)
 router.map(routes.books, booksController)
+router.map(routes.bots, botsController)
 router.map(routes.games, gamesController)
 router.map(routes.tv, tvController)
 router.map(routes.interactions, interactionsController)
 router.map(routes.notifications, notificationsController)
 router.map(routes.profile, profileController)
+router.map(routes.profile.chat, profileChatController)
 router.map(routes.profile.edit, profileEditController)
 router.map(routes.profile.password, profilePasswordController)
 router.map(routes.profile.importMovies, profileImportMoviesController)

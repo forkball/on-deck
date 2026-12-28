@@ -8,17 +8,16 @@ import { redirect } from 'remix/response/redirect'
 import { getCatalogProvider } from '../../data/catalog/provider.ts'
 import type { Db } from '../../data/db.ts'
 import { listFollowedUsers, listFollowingIds } from '../../data/follows.ts'
-import { syncLetterboxdBeforeReading } from '../../data/imports/letterboxdSync.ts'
 import { loadLoggedTypesByUser } from '../../data/mediaItems.ts'
-import { getDailyRunAllowance, runCostFor, timeUntil } from '../../data/recommendations/dailyLimit.ts'
+import { getDailyRunAllowance } from '../../data/recommendations/dailyLimit.ts'
 import { enqueueJob, getJob, phaseLabels, type GenerationJob } from '../../data/recommendations/jobs.ts'
 import { getLuckyState, LUCKY_RUN_NAME, luckySpentMessage } from '../../data/recommendations/lucky.ts'
 import type { User } from '../../data/schema.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { describeMissingLogs, findMembersMissingSourceLogs } from '../../data/recommendations/missingLogs.ts'
 import type { RecommendationFilters } from '../../data/recommendations/picks.ts'
+import { requestRun, RUN_IN_PROGRESS_ERROR } from '../../data/recommendations/requestRun.ts'
 import {
-  findUnusedDuplicateRun,
   getRecommendationRun,
   listRecommendationRuns,
   listRecommendationRunsFromOthers,
@@ -199,10 +198,6 @@ async function requestedFriendIds(
 // keep their button disabled instead, so only a hand-built request reads this.
 const NO_FRIENDS_PICKED_ERROR = 'Tick at least one friend, or switch to "Just me".'
 
-// Both actions refuse a second run in the same words, pointing at the first one
-// while it is still there to point at.
-const RUN_IN_PROGRESS_ERROR = 'You already have a run in progress — give that one a moment to finish first.'
-
 function runInProgressLink(activeJobId: string | null): ErrorLink | undefined {
   if (activeJobId == null) return undefined
   return { href: routes.recommendations.generating.href({ jobId: activeJobId }), label: 'See its progress' }
@@ -342,68 +337,44 @@ export default createController(routes.recommendations, {
 
       const sourceTypes = parsed.value.source
 
-      // Ahead of everything that reads the log, including the gate below: a run
-      // built on a week-stale diary recommends films already watched, and
-      // someone whose movies live entirely on Letterboxd would otherwise be
-      // turned away for having nothing logged. Bounded, so a slow feed delays
-      // the run rather than failing it — and it is a no-op for the vast
-      // majority of runs, which are inside the fetch cooldown.
-      await syncLetterboxdBeforeReading(db, auth.identity)
-
       const memberIds = [auth.identity.id, ...friendIds]
       const mediaType = parseMediaType(parsed.value.mediaType) ?? DEFAULT_MEDIA_TYPE
-      const profileTypes = sourceTypes.length > 0 ? sourceTypes : [mediaType]
 
-      const missing = await findMembersMissingSourceLogs(db, memberIds, profileTypes)
-      if (missing.length > 0) {
-        const detail = describeMissingLogs(missing, auth.identity.id)
-        return context.render(
-          await indexPage(db, auth.identity, mediaType, {
-            error:
-              `Can't generate this run — ${detail}. Everyone included needs something ` +
-              `logged for each taste you're basing picks on.`,
-          }),
-          { status: 400 },
-        )
-      }
+      const result = await requestRun(db, auth.identity, {
+        memberIds,
+        mediaType,
+        filters,
+        sourceTypes,
+        name: parsed.value.name || undefined,
+        force: Boolean(parsed.value.force),
+      })
 
-      const allowance = await getDailyRunAllowance(db, auth.identity)
-      const runCost = runCostFor(memberIds.length)
-      if (!allowance.unlimited && allowance.remaining < runCost) {
-        const wait =
-          allowance.resetsAt == null
-            ? ''
-            : ` The next one frees up in about ${timeUntil(allowance.resetsAt)}.`
-
-        return context.render(
-          await indexPage(db, auth.identity, mediaType, {
-            error:
-              allowance.remaining === 0
-                ? `You've used all ${allowance.limit} of your recommendation runs for today.${wait}`
-                : `A run for ${memberIds.length} people costs ${runCost} of your ${allowance.limit} daily runs, ` +
-                  `and you have ${allowance.remaining} left. Try again with fewer people, or later.${wait}`,
-          }),
-          { status: 429 },
-        )
-      }
-
-      if (!parsed.value.force) {
-        const duplicate = await findUnusedDuplicateRun(
-          db,
-          auth.identity.id,
-          memberIds,
-          mediaType,
-          filters,
-          sourceTypes,
-        )
-
-        if (duplicate) {
+      switch (result.kind) {
+        case 'queued':
+          return redirect(routes.recommendations.generating.href({ jobId: result.jobId }), 303)
+        case 'missing_logs':
+          return context.render(await indexPage(db, auth.identity, mediaType, { error: result.message }), {
+            status: 400,
+          })
+        case 'limit':
+          return context.render(await indexPage(db, auth.identity, mediaType, { error: result.message }), {
+            status: 429,
+          })
+        case 'active_job':
+          return context.render(
+            await indexPage(db, auth.identity, mediaType, {
+              error: result.message,
+              errorLink: runInProgressLink(result.activeJobId),
+            }),
+            { status: 409 },
+          )
+        case 'duplicate':
           return context.render(
             await indexPage(db, auth.identity, mediaType, {
               duplicate: {
-                runId: duplicate.runId,
-                name: duplicate.name,
-                createdAt: duplicate.createdAt,
+                runId: result.run.runId,
+                name: result.run.name,
+                createdAt: result.run.createdAt,
                 fields: [
                   ['mediaType', mediaType],
                   ['mode', parsed.value.mode],
@@ -423,30 +394,7 @@ export default createController(routes.recommendations, {
               },
             }),
           )
-        }
       }
-
-      // No pre-check: the insert refuses a second active run for this user, so
-      // two requests arriving together can't both get through.
-      const enqueued = await enqueueJob(db, auth.identity.id, {
-        memberIds,
-        mediaType,
-        filters: filters as Record<string, unknown>,
-        sourceTypes,
-        name: parsed.value.name || undefined,
-      })
-
-      if (!enqueued.ok) {
-        return context.render(
-          await indexPage(db, auth.identity, mediaType, {
-            error: RUN_IN_PROGRESS_ERROR,
-            errorLink: runInProgressLink(enqueued.activeJobId),
-          }),
-          { status: 409 },
-        )
-      }
-
-      return redirect(routes.recommendations.generating.href({ jobId: enqueued.jobId }), 303)
     },
 
     // One pick, no levers, once a day: nothing to read but the medium and
