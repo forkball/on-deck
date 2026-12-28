@@ -275,6 +275,44 @@ export const luckyDrawUsage = table({
   },
 })
 
+export const CHAT_PLATFORMS = ['discord', 'telegram'] as const
+
+export type ChatPlatform = (typeof CHAT_PLATFORMS)[number]
+
+export const chatAccounts = table({
+  name: 'chat_accounts',
+  primaryKey: ['platform', 'external_id'],
+  columns: {
+    platform: c.enum(CHAT_PLATFORMS).notNull(),
+    external_id: c.text().notNull(),
+    user_id: c.integer().notNull().references('users', 'id'),
+    name: c.text().notNull(),
+    linked_at: c.integer().notNull(),
+  },
+})
+
+export const chatLinkCodes = table({
+  name: 'chat_link_codes',
+  primaryKey: ['user_id', 'platform'],
+  columns: {
+    user_id: c.integer().notNull().references('users', 'id'),
+    platform: c.enum(CHAT_PLATFORMS).notNull(),
+    code_hash: c.text().notNull(),
+    expires_at: c.integer().notNull(),
+  },
+})
+
+export const chatReplies = table({
+  name: 'chat_replies',
+  primaryKey: ['job_id'],
+  columns: {
+    job_id: c.text().notNull().references('recommendation_jobs', 'id'),
+    target: c.json().notNull(),
+    attempts: c.integer().notNull(),
+    next_attempt_at: c.integer().notNull(),
+  },
+})
+
 export const recommendationRunMembers = table({
   name: 'recommendation_run_members',
   primaryKey: ['run_id', 'user_id'],
@@ -483,6 +521,7 @@ export type User = TableRow<typeof users>
 export type MediaItem = TableRow<typeof mediaItems>
 export type UserMediaInteraction = TableRow<typeof userMediaInteractions>
 export type UserTasteProfile = TableRow<typeof userTasteProfiles>
+export type ChatAccount = TableRow<typeof chatAccounts>
 export type TasteVerdict = TableRow<typeof tasteVerdicts>
 export type UnconfirmedRun = TableRow<typeof unconfirmedRuns>
 export type RecommendationRun = TableRow<typeof recommendationRuns>
