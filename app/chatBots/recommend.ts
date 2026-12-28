@@ -9,9 +9,11 @@ import type { RecommendationFilters } from '../data/recommendations/picks.ts'
 import { requestRun } from '../data/recommendations/requestRun.ts'
 import { getRecommendationRun, type GenerationParams } from '../data/recommendations/runs.ts'
 import { getUnconfirmedRun } from '../data/recommendations/unconfirmed.ts'
-import type { User } from '../data/schema.ts'
+import { users, type User } from '../data/schema.ts'
+import { displayLabel } from '../data/users.ts'
 import { mediaTypeUiFor } from '../mediaTypes.ts'
 import { routes } from '../routes.ts'
+import { capitalize } from '../ui/shared/capitalize.ts'
 import type { ChatPick, ChatReply } from './reply.ts'
 
 // `/recommend`, whichever chat it was typed in.
@@ -32,6 +34,12 @@ export function describeRequest(params: GenerationParams, mediaType: MediaType):
   return (isDefault ? levers : [basis, ...levers]).join(' · ')
 }
 
+// Everyone in the chat sees a reply, and several people's runs can be in it at
+// once, so each one says whose it is.
+export function picksHeading(user: User, mediaType: MediaType): string {
+  return `${capitalize(mediaTypeUiFor(mediaType).attributive)} picks for ${displayLabel(user)}`
+}
+
 // Null when a run was queued: its picks are posted to `target` when it ends.
 export async function recommendInChat(
   db: Db,
@@ -46,22 +54,25 @@ export async function recommendInChat(
     sourceTypes: request.sourceTypes,
     force: request.force,
   })
+  const heading = picksHeading(user, request.mediaType)
 
   switch (result.kind) {
     case 'queued':
       await awaitJobInChat(db, result.jobId, target)
       return null
     case 'duplicate': {
-      const reply = await runReply(db, result.run.runId, user.id)
+      const reply = await runReply(db, result.run.runId, user)
       return {
         ...reply,
         text:
           `You haven't logged any of your last ${mediaTypeUiFor(request.mediaType).attributive} picks yet, ` +
-          `so here they are again. Ask for new ones to start a fresh run.${reply.about}`,
+          `so here they are again. Ask for new ones to start a fresh run.` +
+          (reply.text && `\n${reply.text}`),
       }
     }
     case 'active_job':
       return {
+        heading,
         text: result.message,
         link: result.activeJobId
           ? {
@@ -71,7 +82,7 @@ export async function recommendInChat(
           : undefined,
       }
     default:
-      return { text: result.message }
+      return { heading, text: result.message }
   }
 }
 
@@ -79,15 +90,16 @@ const FAILED: ChatReply = { text: 'Generating failed. Try again.' }
 
 // What a job that has ended came to.
 export async function jobReply(db: Db, jobId: string, userId: number): Promise<ChatReply> {
-  const job = await getJob(db, jobId, userId)
-  if (job?.runId != null) return runReply(db, job.runId, userId)
-  if (job?.unconfirmedRunId != null) return unconfirmedReply(db, job.unconfirmedRunId, userId)
-  return job?.error ? { text: job.error } : FAILED
+  const [job, user] = await Promise.all([getJob(db, jobId, userId), db.find(users, userId)])
+  if (!job || !user) return FAILED
+  if (job.runId != null) return runReply(db, job.runId, user)
+  if (job.unconfirmedRunId != null) return unconfirmedReply(db, job.unconfirmedRunId, user)
+  return { heading: `Picks for ${displayLabel(user)}`, text: job.error ?? FAILED.text }
 }
 
-async function runReply(db: Db, runId: number, userId: number): Promise<ChatReply & { about: string }> {
-  const run = await getRecommendationRun(db, runId, userId)
-  if (!run) return { ...FAILED, about: '' }
+async function runReply(db: Db, runId: number, user: User): Promise<ChatReply> {
+  const run = await getRecommendationRun(db, runId, user.id)
+  if (!run) return FAILED
 
   const ui = mediaTypeUiFor(run.mediaType)
   const picks: ChatPick[] = [
@@ -99,11 +111,9 @@ async function runReply(db: Db, runId: number, userId: number): Promise<ChatRepl
     })),
     ...run.unmatched.map(({ title, year, reason }) => ({ title, year, reason, href: null })),
   ]
-  const described = describeRequest(run.params, run.mediaType)
-  const about = described && `\n${described}`
   return {
-    about,
-    text: `Your ${ui.attributive} picks${about}`,
+    heading: picksHeading(user, run.mediaType),
+    text: describeRequest(run.params, run.mediaType),
     picks,
     link: {
       label: 'Open in On Deck',
@@ -112,11 +122,12 @@ async function runReply(db: Db, runId: number, userId: number): Promise<ChatRepl
   }
 }
 
-async function unconfirmedReply(db: Db, unconfirmedId: number, userId: number): Promise<ChatReply> {
-  const run = await getUnconfirmedRun(db, unconfirmedId, userId)
+async function unconfirmedReply(db: Db, unconfirmedId: number, user: User): Promise<ChatReply> {
+  const run = await getUnconfirmedRun(db, unconfirmedId, user.id)
   if (!run) return FAILED
 
   return {
+    heading: picksHeading(user, run.mediaType),
     text: run.reason,
     picks: run.picks.map(({ title, year, reason }) => ({
       title,

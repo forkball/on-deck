@@ -9,6 +9,7 @@ export interface ChatPick {
 }
 
 export interface ChatReply {
+  heading?: string
   text: string
   picks?: ChatPick[]
   link?: { label: string; href: string }
@@ -45,7 +46,8 @@ export const TELEGRAM_MARKUP: Markup = {
 // mid-tag, which Telegram refuses outright; the link has the rest.
 export function renderReply(reply: ChatReply, markup: Markup): string {
   const footer = reply.link ? `\n\n${markup.link(markup.escape(reply.link.label), reply.link.href)}` : ''
-  let body = markup.escape(reply.text)
+  const heading = reply.heading && markup.bold(markup.escape(reply.heading))
+  let body = [heading, markup.escape(reply.text)].filter(Boolean).join('\n')
 
   for (const [index, pick] of (reply.picks ?? []).entries()) {
     const name = markup.escape(pick.year == null ? pick.title : `${pick.title} (${pick.year})`)
