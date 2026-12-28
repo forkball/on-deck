@@ -93,7 +93,7 @@ export function MediaSearchPage(handle: Handle<MediaSearchPageProps>) {
     }
 
     return (
-      <Page heading={ui.searchHeading} width="wide" displayName={displayName}>
+      <Page heading={ui.searchHeading} displayName={displayName}>
         {message && <Toast message={message} />}
         <MediaTabLinks
           current={mediaType}

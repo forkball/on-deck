@@ -89,7 +89,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
 
     return (
       // No heading: the title sits beside the poster, in the layout below.
-      <Page title={item.title} back={backLink} width="wide" displayName={displayName}>
+      <Page title={item.title} back={backLink} displayName={displayName}>
         {rematched && (
           <p mix={css({ color: 'var(--success)' })}>
             {merged
