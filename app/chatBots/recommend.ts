@@ -1,4 +1,5 @@
 import { awaitJobInChat, type ReplyTarget } from '../data/chat/replies.ts'
+import { catalogPageFor } from '../data/catalog/links.ts'
 import type { Db } from '../data/db.ts'
 import { appLink } from '../data/mail.ts'
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
@@ -103,12 +104,16 @@ async function runReply(db: Db, runId: number, user: User): Promise<ChatReply> {
 
   const ui = mediaTypeUiFor(run.mediaType)
   const picks: ChatPick[] = [
-    ...run.results.map(({ item, reason }) => ({
-      title: item.title,
-      year: parseMediaMetadata(item.metadata).releaseYear,
-      reason,
-      href: appLink(ui.hrefs.show(item.id)),
-    })),
+    ...run.results.map(({ item, reason }) => {
+      const page = catalogPageFor(item)
+      return {
+        title: item.title,
+        year: parseMediaMetadata(item.metadata).releaseYear,
+        reason,
+        href: appLink(ui.hrefs.show(item.id)),
+        source: page ? { label: page.name, href: page.url } : undefined,
+      }
+    }),
     ...run.unmatched.map(({ title, year, reason }) => ({ title, year, reason, href: null })),
   ]
   return {

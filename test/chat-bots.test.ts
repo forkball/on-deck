@@ -238,7 +238,10 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
 
       assert.equal(sent.length, 2, 'posted once')
       assert.deepEqual(sent[1].target, { platform: 'telegram', chatId: 99, messageId: 7 })
-      assert.match(lastText(), /^<b>Movie picks for chat-.*<\/b>\n\n1\. .*Heat \(1995\).*\nYou like heists\./)
+      assert.match(
+        lastText(),
+        /^<b>Movie picks for chat-.*<\/b>\n\n1\. .*Heat \(1995\).* · <a href="https:\/\/www\.themoviedb\.org\/movie\/.*">TMDB<\/a>\nYou like heists\./,
+      )
       assert.ok(lastText().includes(`/recommendations/${runId}`))
     })
 
