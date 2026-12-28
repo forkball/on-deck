@@ -19,18 +19,24 @@ export function FloatingDropdown(
     // Drawn in place of the label, which becomes the trigger's accessible name
     // and tooltip — for a row too narrow to spare the words.
     icon?: RemixNode
+    // An `icon` trigger with no frame until it is pointed at or open, for a menu
+    // that repeats down a list.
+    quiet?: boolean
   }>,
 ) {
   return () => {
-    const { triggerLabel, children, align = 'left', compact, icon } = handle.props
+    const { triggerLabel, children, align = 'left', compact, icon, quiet } = handle.props
 
     return (
       // data-close-on-submit: a form inside posted in place folds the dropdown
       // once it has saved (browser/shared/submit-in-place.ts).
       <details mix={css({ position: 'relative', display: 'inline-block' })} data-close-on-submit>
         <summary
-          // `icon` and `compact` are sized in app.css, beside the button look.
-          class={buttonFrameClass('default', icon ? 'icon' : compact ? 'compact' : undefined)}
+          // `icon`, `quiet` and `compact` are sized in app.css, beside the button look.
+          class={buttonFrameClass(
+            'default',
+            icon ? (quiet ? 'icon quiet' : 'icon') : compact ? 'compact' : undefined,
+          )}
           aria-label={icon ? triggerLabel : undefined}
           title={icon ? triggerLabel : undefined}
           mix={css({
