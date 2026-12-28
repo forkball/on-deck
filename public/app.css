@@ -254,6 +254,16 @@ label.choice-label:has(> input:disabled) {
   line-height: 0;
 }
 
+/* FloatingDropdown's `quiet`: the frame shows only under the pointer or while
+   the menu is open. */
+.uk-button.icon.quiet:not(:hover) {
+  border-color: transparent;
+}
+
+details[open] > .uk-button.icon.quiet {
+  border-color: var(--rule);
+}
+
 /* A Modal a page's BottomBar opens on a phone (its `phone`). There its own
    trigger is hidden and its wrapper steps aside, leaving no gap where it was
    placed. The width is PHONE in app/ui/shared/breakpoints.ts. */

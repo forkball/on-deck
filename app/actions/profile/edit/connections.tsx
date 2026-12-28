@@ -6,6 +6,8 @@ import { routes } from '../../../routes.ts'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, ButtonLink, Link, TextInput } from '../../../ui/shared/form-controls.tsx'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
+import { FloatingDropdown } from '../../../ui/components/floating-dropdown.tsx'
+import { MoreIcon } from '../../../ui/components/trigger-icons.tsx'
 import { formatDay } from '../../../ui/components/dates.ts'
 
 // The accounts On Deck reads from, on the page where the rest of the account
@@ -73,25 +75,24 @@ const NOTE = css({ margin: '4px 0 0', fontSize: '13px', color: 'var(--muted)' })
 
 const ERROR = css({ margin: '0 0 4px', color: 'var(--danger)' })
 
-const ACTIONS = css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' })
-
 interface ConnectionRowProps {
   name: string
   children?: RemixNode
-  // The row's controls. They drop below the text when the two don't fit.
-  actions?: RemixNode
+  // The row's one control: Connect, or the menu of a connected account. It
+  // drops below the text when the two don't fit.
+  action?: RemixNode
 }
 
 function ConnectionRow(handle: Handle<ConnectionRowProps>) {
   return () => {
-    const { name, children, actions } = handle.props
+    const { name, children, action } = handle.props
 
     return (
       <section
         mix={css({
           display: 'flex',
           flexWrap: 'wrap',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           gap: '12px 24px',
           padding: '16px 0',
         })}
@@ -100,8 +101,33 @@ function ConnectionRow(handle: Handle<ConnectionRowProps>) {
           <h3 mix={css({ ...CARD_HEADING, marginBottom: '4px' })}>{name}</h3>
           {children}
         </div>
-        {actions}
+        {action}
       </section>
+    )
+  }
+}
+
+interface ConnectionMenuProps {
+  name: string
+  disconnectHref: string
+  // What else the account can do, above Disconnect.
+  children?: RemixNode
+}
+
+// Behind a menu because a connected account needs nothing done to it.
+function ConnectionMenu(handle: Handle<ConnectionMenuProps>) {
+  return () => {
+    const { name, disconnectHref, children } = handle.props
+
+    return (
+      <FloatingDropdown triggerLabel={`${name} options`} icon={<MoreIcon />} align="right" quiet>
+        <form method="post" action={disconnectHref} mix={css({ display: 'flex', flexDirection: 'column' })}>
+          {children}
+          <Button type="submit" variant="menu-choice">
+            Disconnect
+          </Button>
+        </form>
+      </FloatingDropdown>
     )
   }
 }
@@ -139,15 +165,12 @@ function LetterboxdRow(handle: Handle<{ connection: LetterboxdConnection }>) {
     return (
       <ConnectionRow
         name="Letterboxd"
-        actions={
-          // One form for both: forms can't nest, and neither action needs more
-          // than the username already stored.
-          <form method="post" action={letterboxd.sync.href()} mix={ACTIONS}>
-            <Button type="submit">Sync now</Button>
-            <Button type="submit" variant="link" formaction={letterboxd.disconnect.href()}>
-              Disconnect
+        action={
+          <ConnectionMenu name="Letterboxd" disconnectHref={letterboxd.disconnect.href()}>
+            <Button type="submit" variant="menu-choice" formaction={letterboxd.sync.href()}>
+              Sync now
             </Button>
-          </form>
+          </ConnectionMenu>
         }
       >
         {error && <p mix={ERROR}>{error}</p>}
@@ -183,18 +206,18 @@ function SteamRow(handle: Handle<{ connection: SteamConnection }>) {
       return (
         <ConnectionRow
           name="Steam"
-          actions={
+          action={
             // `data-rmx-document` is load-bearing. The href is same-origin, so the
             // framework would fetch it as a frame, but it answers with a redirect
             // to steamcommunity.com, which sends no CORS headers: the browser
             // blocks the fetch and the sign-in never starts.
             <ButtonLink href={steam.connect.href()} data-rmx-document="">
-              Sign in through Steam
+              Connect
             </ButtonLink>
           }
         >
           {error && <p mix={ERROR}>{error}</p>}
-          <p mix={LINE}>Import the games you own and how long you've played them.</p>
+          <p mix={LINE}>Sign in to import the games you own and how long you've played them.</p>
           <p mix={NOTE}>
             On Deck can't change anything on your account. Set <strong>Game details</strong> to Public in your
             Steam privacy settings, or Steam won't share the list.
@@ -206,20 +229,16 @@ function SteamRow(handle: Handle<{ connection: SteamConnection }>) {
     return (
       <ConnectionRow
         name="Steam"
-        actions={
-          <form method="post" action={steam.disconnect.href()} mix={ACTIONS}>
-            <ButtonLink href={routes.profile.importGames.index.href()}>Import games</ButtonLink>
-            <Button type="submit" variant="link">
-              Disconnect
-            </Button>
-          </form>
-        }
+        action={<ConnectionMenu name="Steam" disconnectHref={steam.disconnect.href()} />}
       >
         {error && <p mix={ERROR}>{error}</p>}
         <p mix={LINE}>
           Connected as <strong>{persona ?? steamId}</strong>
         </p>
-        <p mix={NOTE}>Games are only read when you import them.</p>
+        <p mix={NOTE}>
+          Games are only read when you <Link href={routes.profile.importGames.index.href()}>import them</Link>
+          .
+        </p>
       </ConnectionRow>
     )
   }
@@ -235,12 +254,17 @@ function ChatRow(handle: Handle<{ connection: ChatConnection }>) {
     return (
       <ConnectionRow
         name={CHAT_PLATFORM_NAMES[platform]}
-        actions={
-          <form method="post" action={(name ? chat.disconnect : chat.connect).href({ platform })}>
-            <Button type="submit" variant={name ? 'link' : 'default'}>
-              {name ? 'Disconnect' : 'Connect'}
-            </Button>
-          </form>
+        action={
+          name ? (
+            <ConnectionMenu
+              name={CHAT_PLATFORM_NAMES[platform]}
+              disconnectHref={chat.disconnect.href({ platform })}
+            />
+          ) : (
+            <form method="post" action={chat.connect.href({ platform })}>
+              <Button type="submit">Connect</Button>
+            </form>
+          )
         }
       >
         <p mix={LINE}>
