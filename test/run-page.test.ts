@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { describeParams } from '../app/actions/recommendations/run-page.tsx'
+import { describeParams } from '../app/data/recommendations/describeParams.ts'
 import type { GenerationParams } from '../app/data/recommendations/runs.ts'
 
 const params = (overrides: Partial<GenerationParams>): GenerationParams => ({

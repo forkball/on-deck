@@ -6,7 +6,8 @@ import { findUserByChatAccount } from '../data/chat/accounts.ts'
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
 import { logger } from '../log.ts'
-import { DEFAULT_MEDIA_TYPE, parseMediaType } from '../mediaTypes.ts'
+import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI } from '../mediaTypes.ts'
+import { chatRunRequest } from './filters.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
 import { recommendInChat } from './recommend.ts'
 import type { ChatReply } from './reply.ts'
@@ -41,6 +42,8 @@ export function isFromDiscord(publicKey: string, headers: Headers, body: string)
 
 const sender = s.object({ id: s.string(), username: s.string() })
 
+const givenOption = { name: s.string(), value: s.optional(s.any()) }
+
 const interactionSchema = s.object({
   type: s.number(),
   application_id: s.string(),
@@ -51,7 +54,9 @@ const interactionSchema = s.object({
   data: s.optional(
     s.object({
       name: s.optional(s.string()),
-      options: s.optional(s.array(s.object({ name: s.string(), value: s.optional(s.any()) }))),
+      options: s.optional(
+        s.array(s.object({ ...givenOption, options: s.optional(s.array(s.object(givenOption))) })),
+      ),
     }),
   ),
 })
@@ -88,23 +93,24 @@ export async function answerDiscord(
 
   const from = parsed.value.member?.user ?? parsed.value.user
   if (type !== APPLICATION_COMMAND || !from) return null
-  const option = (name: string): unknown => data?.options?.find((given) => given.name === name)?.value
 
   if (data?.name === 'link') {
-    const code = option('code')
+    const code = data.options?.find(({ name }) => name === 'code')?.value
     const chat = { platform: 'discord' as const, externalId: from.id, name: from.username }
     return { body: privately(await linkReply(db, chat, typeof code === 'string' ? code : '')) }
   }
 
   if (data?.name === 'recommend') {
+    // A subcommand per media type, each with its own filters: `/recommend movies`.
+    const subcommand = data.options?.[0]
+    const mediaType = ACTIVE_MEDIA_TYPES.find((type) => MEDIA_TYPE_UI[type].slug === subcommand?.name)
+    if (!mediaType) return null
     const user = await findUserByChatAccount(db, 'discord', from.id)
     if (!user) return { body: privately(notLinkedReply()) }
 
     const target: ReplyTarget = { platform: 'discord', applicationId, token }
-    const request = {
-      mediaType: parseMediaType(option('type')) ?? DEFAULT_MEDIA_TYPE,
-      force: option('new') === true,
-    }
+    const given = Object.fromEntries((subcommand?.options ?? []).map(({ name, value }) => [name, value]))
+    const request = chatRunRequest(mediaType, given, given.new === true)
     return {
       body: THINKING,
       after: async () => {
