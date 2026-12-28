@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { buildPicksPrompt, type RecommendationFilters } from '../app/data/recommendations/picks.ts'
+import {
+  buildPicksPrompt,
+  type PicksChanges,
+  type RecommendationFilters,
+} from '../app/data/recommendations/picks.ts'
 
 const profile = {
   label: 'Reader',
@@ -102,5 +106,27 @@ describe('buildPicksPrompt', () => {
   it('names the medium in its own words', () => {
     assert.match(promptFor({ playerType: 'multiplayer' }, 'game'), /Only suggest games playable multiplayer/)
     assert.match(promptFor({}, 'movie'), /real movies/)
+  })
+})
+
+describe('the changes a comparison makes to the prompt', () => {
+  const titles = Array.from({ length: 300 }, (_, n) => `Film ${n}`)
+  const prompt = (changes?: PicksChanges) =>
+    buildPicksPrompt([profile], { seen: titles, rejected: [] }, {}, 'movie', ['movie'], changes).content
+
+  it('are nowhere in it unless asked for', () => {
+    assert.match(prompt(), /300 movies as seen — here are the 200 most recent/)
+    assert.doesNotMatch(prompt(), /highest rated|prevent repeats|different sides/)
+  })
+
+  it('name as many seen titles as asked, and say how they were chosen', () => {
+    const best = prompt({ highestRatedSeen: 200 })
+    assert.match(best, /here are the 200 highest rated.*"Film 199"\].*prevent repeats/)
+    assert.doesNotMatch(best, /"Film 200"/)
+    assert.match(prompt({ highestRatedSeen: 1500 }), /do not suggest any of these.*"Film 299"\]\. That list/)
+  })
+
+  it('ask for variety', () => {
+    assert.match(prompt({ variety: true }), /no more than two picks from any one corner/)
   })
 })

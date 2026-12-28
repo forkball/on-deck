@@ -1,17 +1,12 @@
 import type { UserLogEntry } from '../mediaItems.ts'
-import { parseMediaMetadata } from '../mediaMetadata.ts'
-import { findStandouts, judgedValue } from './standouts.ts'
+import { SEEN_TITLES_IN_PROMPT, type PicksChanges } from '../recommendations/picks.ts'
 
-export type ComparisonKind = 'verdict' | 'picks'
-
-// What a comparison can add to today's prompts. Adding one is an entry here, and
-// a case in evidenceFor and a line in NOTES if it puts something in the prompt.
+// What a comparison can change about today's prompt. Adding one is an entry here
+// and a line in changesFor.
 export const LEVERS = {
-  people: 'People',
-  titles: 'Favourite titles',
-  genres: 'Genres',
-  recent: 'Recent taste',
-  effort: 'More thinking',
+  whole: 'Whole log',
+  best: `Best ${SEEN_TITLES_IN_PROMPT}`,
+  variety: 'More variety',
 } as const
 
 export type Lever = keyof typeof LEVERS
@@ -48,134 +43,28 @@ export function leverLabels(value: string): string {
     .join(' + ')
 }
 
-// What one lever adds: fields for the member's profile in the prompt, and the
-// same shown on the page once the comparison is answered.
-export interface Evidence {
-  prompt: Record<string, string | string[]>
-  shown: { heading: string; lines: string[] }[]
-}
+// What every seen title in the prompt stops at, so a long log can't grow it without end.
+const WHOLE_LOG_LIMIT = 1500
 
-const NOTES: Record<ComparisonKind, Record<Exclude<Lever, 'effort'>, string>> = {
-  picks: {
-    people:
-      'A clue to what they respond to. Something else by one of these people is welcome where it ' +
-      'fits, but do not fill the list with them.',
-    genres:
-      'A low genre is one to be choosy in, not to avoid: they keep trying it. Suggest what is ' +
-      'exceptional there.',
-    titles:
-      'Ratings run 0.5 to 5. Look for what the highest share that the lowest lack, beyond genre. ' +
-      'They have finished all of these, so suggest none of them.',
-    recent:
-      'Newest first, ratings 0.5 to 5. Lean towards where their taste is now, without dropping the ' +
-      'rest of the profile. They have finished all of these, so suggest none of them.',
-  },
-  verdict: {
-    people: 'A clue to what they respond to, where one of these people is behind the title below.',
-    genres:
-      'A low genre counts against the title below only a little: they keep trying it, and the ' +
-      'exceptional ones can still land.',
-    titles:
-      'Ratings run 0.5 to 5. Look for what the highest share that the lowest lack, beyond genre, and ' +
-      'which of the two the title below is closer to.',
-    recent:
-      'Newest first, ratings 0.5 to 5. Give where their taste is now a little more weight, without ' +
-      'dropping the rest of the profile.',
-  },
-}
-
-const HIGHEST = 30
-const LOWEST = 15
-const RECENT = 15
-
-const LIKED_FROM = 4
-const DISLIKED_TO = 2
-
-function titleLine({ item }: UserLogEntry, value: number): string {
-  const year = parseMediaMetadata(item!.metadata).releaseYear
-  return `${item!.title}${year == null ? '' : ` (${year})`}: ${value}`
-}
-
-// Null when the log has nothing to give this lever.
-export function evidenceFor(
-  lever: Exclude<Lever, 'effort'>,
-  log: UserLogEntry[],
-  kind: ComparisonKind,
-): Evidence | null {
-  const note = NOTES[kind][lever]
-  const judged = log.flatMap((entry) => {
-    const value = judgedValue(entry)
-    return value == null || !entry.item ? [] : [{ value, line: titleLine(entry, value) }]
-  })
-
-  switch (lever) {
-    case 'people': {
-      const people = findStandouts(log, ['creator', 'cast'])
-      return (
-        people && {
-          prompt: {
-            people_rated_above_their_average: people.above,
-            people_rated_below_their_average: people.below,
-            people_note: note,
-          },
-          shown: [
-            { heading: 'People above your average', lines: people.above },
-            { heading: 'People below your average', lines: people.below },
-          ],
-        }
-      )
-    }
-    case 'genres': {
-      const genres = findStandouts(log, ['genre'])
-      return (
-        genres && {
-          prompt: {
-            genres_rated_above_their_average: genres.above,
-            genres_rated_below_their_average: genres.below,
-            genres_note: note,
-          },
-          shown: [
-            { heading: 'Genres above your average', lines: genres.above },
-            { heading: 'Genres below your average', lines: genres.below },
-          ],
-        }
-      )
-    }
-    case 'titles': {
-      // The log arrives most recent first, so ties go to the recent ones.
-      const highest = judged
-        .filter(({ value }) => value >= LIKED_FROM)
-        .toSorted((a, b) => b.value - a.value)
-        .slice(0, HIGHEST)
-        .map(({ line }) => line)
-      const lowest = judged
-        .filter(({ value }) => value <= DISLIKED_TO)
-        .toSorted((a, b) => a.value - b.value)
-        .slice(0, LOWEST)
-        .map(({ line }) => line)
-      if (highest.length + lowest.length === 0) return null
-      return {
-        prompt: {
-          titles_rated_highest: highest,
-          titles_rated_lowest: lowest,
-          titles_note: note,
-        },
-        shown: [
-          { heading: 'Highest rated', lines: highest },
-          { heading: 'Lowest rated', lines: lowest },
-        ],
-      }
-    }
-    case 'recent': {
-      const recent = judged.slice(0, RECENT).map(({ line }) => line)
-      if (recent.length === 0) return null
-      return {
-        prompt: {
-          rated_most_recently: recent,
-          recent_note: note,
-        },
-        shown: [{ heading: 'Rated most recently', lines: recent }],
-      }
-    }
+export function changesFor(levers: readonly Lever[]): PicksChanges {
+  return {
+    ...(levers.includes('best') && { highestRatedSeen: SEEN_TITLES_IN_PROMPT }),
+    ...(levers.includes('whole') && { highestRatedSeen: WHOLE_LOG_LIMIT }),
+    ...(levers.includes('variety') && { variety: true }),
   }
+}
+
+export function namesMoreSeen(levers: readonly Lever[]): boolean {
+  return changesFor(levers).highestRatedSeen != null
+}
+
+// The whole log names the best of it too, so a setup with both is only the whole log.
+export function contradicts(levers: readonly Lever[]): boolean {
+  return levers.includes('whole') && levers.includes('best')
+}
+
+// Picks that repeat something seen mostly repeat something liked. The log arrives
+// most recent first, so ties go to the recent ones, and the unrated go last.
+export function highestRatedFirst(log: UserLogEntry[]): UserLogEntry[] {
+  return log.toSorted((a, b) => (b.interaction.rating ?? 0) - (a.interaction.rating ?? 0))
 }

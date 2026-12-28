@@ -3,7 +3,6 @@ import { describe, it } from 'node:test'
 
 import { titlesLikelyMatch } from '../app/data/recommendations/matching.ts'
 import {
-  namesTitle,
   normalizeName,
   normalizeTitle,
   withoutSubtitle,
@@ -79,15 +78,6 @@ describe('withoutSubtitle', () => {
     assert.equal(withoutSubtitle('Spider-Man'), 'spiderman')
     assert.equal(withoutSubtitle('The Great War 1914–1918'), 'the great war 19141918')
     assert.equal(withoutSubtitle('Re:Zero'), 'rezero')
-  })
-})
-
-describe('namesTitle', () => {
-  const summary = 'Loves offbeat drama (Her, Amélie) and the kung fu of Kill Bill, not catsuits.'
-
-  it('finds a title as whole words, with or without its subtitle', () => {
-    for (const title of ['Her', 'Amelie', 'Kill Bill: Vol. 1']) assert.ok(namesTitle(summary, title), title)
-    for (const title of ['Cats', 'Kill Bull', '黒澤明']) assert.ok(!namesTitle(summary, title), title)
   })
 })
 
