@@ -88,13 +88,19 @@ export function Poster(
       )
     }
 
+    const elevated = size !== 'tiny' && size !== 'thumb'
     const img = (
       <img
         src={src}
         alt={alt}
         loading={lazy ? 'lazy' : undefined}
         mix={[
-          css({ ...box, display: 'block', ...(crop ? { aspectRatio: '2 / 3', objectFit: 'cover' } : {}) }),
+          css({
+            ...box,
+            display: 'block',
+            ...(elevated ? { boxShadow: 'var(--shadow-poster)' } : {}),
+            ...(crop ? { aspectRatio: '2 / 3', objectFit: 'cover' } : {}),
+          }),
           ...(href || !mix ? [] : [mix]),
         ]}
       />

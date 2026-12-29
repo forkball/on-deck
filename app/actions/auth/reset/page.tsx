@@ -20,7 +20,7 @@ export function ResetPasswordPage(handle: Handle<ResetPasswordPageProps>) {
 
     if (!token) {
       return (
-        <Page heading="That link has expired" width="narrow">
+        <Page heading="That link has expired" width="narrow" chrome="auth">
           <p>Reset links work once and expire after an hour. Ask for a new one and use the latest email.</p>
           <ButtonLink href={routes.auth.forgot.index.href()}>Send a new link</ButtonLink>
         </Page>
@@ -28,7 +28,7 @@ export function ResetPasswordPage(handle: Handle<ResetPasswordPageProps>) {
     }
 
     return (
-      <Page heading="Choose a new password" width="narrow">
+      <Page heading="Choose a new password" width="narrow" chrome="auth">
         <form
           method="post"
           action={routes.auth.reset.action.href()}

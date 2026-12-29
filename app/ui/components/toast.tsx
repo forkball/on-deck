@@ -45,7 +45,7 @@ export function Toast(handle: Handle<{ message: string; variant?: ToastVariant }
             border: `1px solid ${isError ? 'var(--danger)' : 'var(--success)'}`,
             color: isError ? 'var(--danger)' : 'var(--success)',
             fontSize: '14px',
-            boxShadow: '0 2px 12px rgba(0, 0, 0, 0.14)',
+            boxShadow: 'var(--shadow-popover)',
             ...(isError
               ? {}
               : {

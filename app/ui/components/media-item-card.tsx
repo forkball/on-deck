@@ -14,6 +14,7 @@ import { StatusSelect } from './status-select.tsx'
 import { Field } from '../shared/field.tsx'
 import { Button, Link } from '../shared/form-controls.tsx'
 import { withReturnTo } from '../back-link.ts'
+import { Badge } from '../shared/badge.tsx'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
 
@@ -22,15 +23,6 @@ import { Poster } from '../shared/poster.tsx'
 function cardFrame(hue: string) {
   return css(card({ edge: hue }))
 }
-
-// The small rounded label your log is shown in.
-const chipStyle = css({
-  fontSize: '11px',
-  padding: '2px 8px',
-  borderRadius: '999px',
-  border: '1px solid var(--rule)',
-  color: 'var(--soft)',
-})
 
 // One catalog entry as a row in a list — a search result, a recommendation — so
 // the two read as the same thing: cover, title and year with the log control
@@ -80,34 +72,22 @@ export function MediaItemCard(
               five loose stars at this size floated off the title. Number()
               because the column is a decimal, which reads back as "4.0". */}
           {interaction.rating != null && (
-            <span
-              mix={[chipStyle, css({ display: 'inline-flex', alignItems: 'center', gap: '4px' })]}
-              role="img"
-              aria-label={`Rated ${Number(interaction.rating)} out of 5`}
-            >
+            <Badge role="img" aria-label={`Rated ${Number(interaction.rating)} out of 5`}>
               <StarIcon variant="filled" size={12} />
               {Number(interaction.rating)}
-            </span>
+            </Badge>
           )}
           {showStatus && (
-            <span
-              mix={[
-                chipStyle,
-                css({
-                  borderColor: statusBadgeColor(interaction.status),
-                  color: statusBadgeColor(interaction.status),
-                }),
-              ]}
-            >
+            <Badge color={statusBadgeColor(interaction.status)}>
               {statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}
-            </span>
+            </Badge>
           )}
           {/* A chip, so beside the title it reads as your verdict
               rather than as part of the title. */}
           {interaction.disliked && (
-            <span mix={chipStyle}>
+            <Badge>
               <DislikedDisplay />
-            </span>
+            </Badge>
           )}
         </>
       ) : null

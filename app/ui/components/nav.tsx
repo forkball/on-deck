@@ -7,34 +7,60 @@ import { NotificationBell } from '../../browser/notification-bell.tsx'
 import { signedInUser } from '../../middleware/auth.ts'
 import { ProfileMenu } from '../../browser/profile-menu.tsx'
 import { routes } from '../../routes.ts'
-import { Link } from '../shared/form-controls.tsx'
+import { ButtonLink, Link } from '../shared/form-controls.tsx'
 
-// The width of a page: Page's column takes it too.
-export const NAV_WIDTH = '720px'
+// The width of an app page: Page's default column takes it too.
+export const NAV_WIDTH = 'var(--width-app)'
 
-export function Nav(handle: Handle<{ authed: boolean; displayName?: string }>) {
+export function BrandMark() {
+  return () => (
+    <span class="brand-mark" aria-hidden="true">
+      <span mix={css({ background: 'var(--movie)' })} />
+      <span mix={css({ background: 'var(--tv)' })} />
+      <span mix={css({ background: 'var(--book)' })} />
+      <span mix={css({ background: 'var(--game)' })} />
+    </span>
+  )
+}
+
+export function Nav(
+  handle: Handle<{ authed: boolean; displayName?: string; width?: string; overlay?: boolean }>,
+) {
   return () => {
-    const { authed, displayName } = handle.props
+    const { authed, displayName, width = NAV_WIDTH, overlay = false } = handle.props
 
     return (
       <nav
-        mix={css({
-          borderTop: '4px solid var(--accent)',
-          borderBottom: '1px solid var(--rule)',
-          fontSize: '14px',
-        })}
+        mix={css(
+          overlay
+            ? {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                zIndex: 20,
+                fontSize: '14px',
+              }
+            : {
+                borderBottom: '1px solid var(--rule)',
+                background: 'var(--canvas)',
+                fontSize: '14px',
+              },
+        )}
       >
         <div
           mix={css({
             display: 'flex',
             alignItems: 'center',
             gap: '20px',
-            maxWidth: NAV_WIDTH,
+            maxWidth: width,
             margin: '0 auto',
-            padding: '16px 24px',
+            padding: overlay ? '22px 36px' : '14px 24px',
+            ...(overlay ? { '@media (max-width: 640px)': { padding: '18px 20px' } } : {}),
           })}
         >
           <Link href={routes.home.href()} variant="brand" tapArea>
+            <BrandMark />
             On Deck
           </Link>
           {authed ? (
@@ -70,16 +96,28 @@ export function Nav(handle: Handle<{ authed: boolean; displayName?: string }>) {
               mix={css({
                 display: 'flex',
                 alignItems: 'center',
-                gap: '16px',
+                gap: '14px',
                 marginLeft: 'auto',
               })}
             >
-              <Link href={routes.auth.login.index.href()} tapArea>
+              <Link
+                href={routes.auth.login.index.href()}
+                tapArea
+                mix={css({
+                  color: 'var(--ink)',
+                  fontWeight: 500,
+                  textDecoration: 'none',
+                  padding: '6px 12px',
+                  borderRadius: 'var(--radius-pill)',
+                  whiteSpace: 'nowrap',
+                  '&:hover': { color: 'var(--accent)' },
+                })}
+              >
                 Log in
               </Link>
-              <Link href={routes.auth.signup.index.href()} tapArea>
+              <ButtonLink href={routes.auth.signup.index.href()} variant="primary" class="compact">
                 Sign up
-              </Link>
+              </ButtonLink>
             </div>
           )}
         </div>

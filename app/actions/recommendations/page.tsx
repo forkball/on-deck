@@ -104,7 +104,7 @@ function UnconfirmedSection(handle: Handle<{ runs: UnconfirmedRunDetail[] }>) {
         {handle.props.runs.map((run) => (
           <li key={run.id} mix={css({ padding: '8px 0', borderBottom: '1px solid var(--rule-soft)' })}>
             <Link href={routes.recommendations.unconfirmed.href({ unconfirmedId: String(run.id) })}>
-              {run.isLucky ? '🎲 Lucky pick' : `${run.picks.length} ${mediaTypeUiFor(run.mediaType).plural}`}
+              {run.isLucky ? 'Lucky pick' : `${run.picks.length} ${mediaTypeUiFor(run.mediaType).plural}`}
             </Link>
             <span mix={css({ color: 'var(--muted)', fontSize: '13px' })}>
               {' — '}

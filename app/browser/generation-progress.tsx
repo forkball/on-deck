@@ -3,6 +3,7 @@ import { clientEntry, css, ref } from 'remix/component'
 import { Link } from '../ui/shared/form-controls.tsx'
 import { ProgressBar } from '../ui/shared/progress-bar.tsx'
 import { Spinner } from '../ui/shared/spinner.tsx'
+import { stackList } from '../ui/shared/stack.ts'
 import { clock, WaitingDetail } from '../ui/shared/waiting.tsx'
 import { startClock } from './shared/start-clock.ts'
 
@@ -27,14 +28,7 @@ const summaryStyle = css({
   fontVariantNumeric: 'tabular-nums',
 })
 
-const listStyle = css({
-  listStyle: 'none',
-  margin: '0 0 20px',
-  padding: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '10px',
-})
+const listStyle = css({ ...stackList(3), marginBottom: '20px' })
 
 const stepStyle = css({
   display: 'flex',

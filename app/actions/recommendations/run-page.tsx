@@ -8,6 +8,7 @@ import { joinWithAnd } from '../../ui/shared/join-with-and.ts'
 import { Toast } from '../../ui/components/toast.tsx'
 import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
+import { stackList } from '../../ui/shared/stack.ts'
 import { MediaItemCard } from '../../ui/components/media-item-card.tsx'
 import { ModelProvided } from './model-provided.tsx'
 import { UnconfirmedPickList } from './unconfirmed-pick.tsx'
@@ -89,16 +90,7 @@ export function RecommendationRunPage(handle: Handle<RecommendationRunPageProps>
         </p>
 
         {run.results.length > 0 && (
-          <ul
-            mix={css({
-              listStyle: 'none',
-              margin: '24px 0 0',
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-            })}
-          >
+          <ul mix={css({ ...stackList(4), marginTop: '24px' })}>
             {run.results.map(({ item, reason, interaction }) => (
               <MediaItemCard
                 key={item.id}

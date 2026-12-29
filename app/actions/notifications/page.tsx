@@ -8,6 +8,7 @@ import { ExpandableText } from '../../ui/components/expandable-text.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { stackList } from '../../ui/shared/stack.ts'
 import { formatDay } from '../../ui/components/dates.ts'
 
 export interface NotificationsPageProps {
@@ -73,16 +74,7 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
             when someone you follow (and who follows you back) runs a group recommendation with you in it.
           </p>
         ) : (
-          <ul
-            mix={css({
-              listStyle: 'none',
-              margin: 0,
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-            })}
-          >
+          <ul mix={css(stackList(3))}>
             {notifications.map((notification) => {
               const date = formatDay(notification.createdAt)
               const list = notification.type === 'title' ? unlockedList(notification) : null

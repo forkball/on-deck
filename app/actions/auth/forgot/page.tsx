@@ -11,7 +11,7 @@ export function ForgotPasswordPage(handle: Handle<{ sent?: boolean }>) {
     const { sent } = handle.props
 
     return (
-      <Page heading="Forgot your password?" width="narrow">
+      <Page heading="Forgot your password?" width="narrow" chrome="auth">
         {sent ? (
           // Worded as a conditional on purpose, and shown whatever was typed:
           // saying "no account with that email" would let anyone check which

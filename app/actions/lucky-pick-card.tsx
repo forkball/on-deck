@@ -40,7 +40,7 @@ export function LuckyPickCard(handle: Handle<LuckyPickCardProps>) {
     const pickHref = withReturnTo(ui.hrefs.show(pick.mediaItemId), returnTo)
 
     return (
-      <div mix={css({ ...card(), display: 'flex', gap: '14px' })}>
+      <div mix={css({ ...card({ edge: ui.hue }), display: 'flex', gap: '16px', alignItems: 'flex-start' })}>
         <Poster src={posterUrl} size="feature" alt={`${pick.title} poster`} href={pickHref} />
         <div mix={css({ flex: '1 1 auto', minWidth: 0 })}>
           {showLabel && (
@@ -48,15 +48,25 @@ export function LuckyPickCard(handle: Handle<LuckyPickCardProps>) {
               mix={css({
                 margin: '0 0 6px',
                 fontSize: '12px',
-                letterSpacing: '0.04em',
-                color: 'var(--muted)',
+                fontWeight: 500,
+                color: 'var(--accent)',
               })}
             >
               {LUCKY_PICK_LABEL}
             </p>
           )}
           <p mix={css({ margin: 0 })}>
-            <Link href={pickHref}>{pick.title}</Link>
+            <Link
+              href={pickHref}
+              mix={css({
+                fontFamily: 'var(--font-display)',
+                fontSize: '19px',
+                fontWeight: 500,
+                color: 'var(--ink)',
+              })}
+            >
+              {pick.title}
+            </Link>
             {releaseYear ? ` (${releaseYear})` : ''}{' '}
             <span mix={css({ color: 'var(--muted)', fontSize: '13px' })}>· {ui.singular}</span>
           </p>

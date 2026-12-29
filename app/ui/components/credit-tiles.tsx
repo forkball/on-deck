@@ -12,6 +12,7 @@ import { Modal } from './modal.tsx'
 import { Field } from '../shared/field.tsx'
 import { Button, ChoiceGroup, RadioOption, Select, ToggleLabel } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
+import { ProgressBar } from '../shared/progress-bar.tsx'
 
 export interface Credit {
   title: TitleDefinition
@@ -127,7 +128,7 @@ function CreditModal(
           </p>
         ) : current != null ? (
           <>
-            <ProgressBar current={current} goal={title.goal} />
+            <ProgressBar size="sm" percent={Math.round((Math.min(current, title.goal) / title.goal) * 100)} />
             <p mix={css({ margin: '6px 0 0', fontSize: '13px', color: 'var(--muted)' })}>
               {Math.min(current, title.goal)} of {title.goal} so far
             </p>
@@ -137,32 +138,6 @@ function CreditModal(
         )}
         {earned && picking && <WearForm title={title} picking={picking} />}
       </Modal>
-    )
-  }
-}
-
-const barStyle = css({
-  display: 'block',
-  height: '4px',
-  borderRadius: '2px',
-  background: 'var(--rule)',
-  overflow: 'hidden',
-})
-
-function ProgressBar(handle: Handle<{ current: number; goal: number }>) {
-  return () => {
-    const { current, goal } = handle.props
-    return (
-      <span mix={barStyle} aria-hidden="true">
-        <span
-          mix={css({
-            display: 'block',
-            height: '100%',
-            width: `${Math.round((Math.min(current, goal) / goal) * 100)}%`,
-            background: 'var(--accent)',
-          })}
-        />
-      </span>
     )
   }
 }
@@ -230,7 +205,10 @@ export function CreditTiles(
                       (isEarned ? (
                         <span mix={css({ display: 'block', height: '4px' })} aria-hidden="true" />
                       ) : (
-                        <ProgressBar current={current} goal={title.goal} />
+                        <ProgressBar
+                          size="sm"
+                          percent={Math.round((Math.min(current, title.goal) / title.goal) * 100)}
+                        />
                       ))}
                   </span>
                 </ToggleLabel>

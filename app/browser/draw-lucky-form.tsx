@@ -75,7 +75,7 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
         )}
 
         <Button type="submit" variant="primary" disabled={disabled} mix={css({ width: '100%' })}>
-          {submitting ? 'Drawing…' : `🎲 Draw today's pick`}
+          {submitting ? 'Drawing…' : "Draw today's pick"}
         </Button>
       </form>
     )
