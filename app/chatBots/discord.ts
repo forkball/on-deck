@@ -8,11 +8,12 @@ import type { Db } from '../data/db.ts'
 import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI } from '../mediaTypes.ts'
-import { logForm, rateForm, saveForm } from './discord-log-forms.ts'
+import { NO_LINKS } from './copy-links.ts'
+import { copyForm, copyFormReply, logForm, rateForm, saveForm } from './discord-forms.ts'
 import { chatRunRequest } from './filters.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
 import { NO_PICKS } from './log-picks.ts'
-import { COPY_LINKS, copyLinksReply, LOG_PICKS } from './presses.ts'
+import { COPY_LINKS, LOG_PICKS } from './presses.ts'
 import { recommendInChat } from './recommend.ts'
 import { linksInDiscordMarkup, type ChatReply } from './reply.ts'
 import { discordMessage, type SendReply } from './send.ts'
@@ -121,7 +122,10 @@ export async function answerDiscord(
     const action = data?.custom_id ?? ''
     const written = parsed.value.message?.embeds?.map(({ description }) => description ?? '').join('\n')
     const hrefs = linksInDiscordMarkup(written ?? '')
-    if (action === COPY_LINKS) return { body: privately(copyLinksReply(hrefs)) }
+    if (action === COPY_LINKS) {
+      const form = await copyForm(db, hrefs)
+      return { body: form ? { type: OPEN_FORM, data: form } : privately({ text: NO_LINKS }) }
+    }
 
     // Asked before the form opens, not after it is filled in.
     if (!(await findUserByChatAccount(db, 'discord', from.id))) return { body: privately(notLinkedReply()) }
@@ -130,14 +134,18 @@ export async function answerDiscord(
   }
 
   if (type === FORM_SUBMIT) {
-    const user = await findUserByChatAccount(db, 'discord', from.id)
-    if (!user) return { body: privately(notLinkedReply()) }
+    const formId = data?.custom_id ?? ''
     const chosen = new Map(
       (data?.components ?? []).flatMap(({ component }) =>
         component ? [[component.custom_id, component.values ?? []] as const] : [],
       ),
     )
-    const answer = await saveForm(db, user, data?.custom_id ?? '', chosen)
+    const links = await copyFormReply(db, formId, chosen)
+    if (links) return { body: privately(links) }
+
+    const user = await findUserByChatAccount(db, 'discord', from.id)
+    if (!user) return { body: privately(notLinkedReply()) }
+    const answer = await saveForm(db, user, formId, chosen)
     if (!answer) return null
     return {
       body: answer.replaces

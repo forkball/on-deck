@@ -80,7 +80,7 @@ export function renderReply(reply: ChatReply, markup: Markup): string {
     const name = markup.escape(pick.year == null ? pick.title : `${pick.title} (${pick.year})`)
     const title = markup.bold(pick.href ? markup.link(name, pick.href) : name)
     const source = pick.source ? ` · ${linkTo(pick.source)}` : ''
-    const block = `\n\n${index + 1}. ${title}${source}\n${markup.escape(pick.reason)}`
+    const block = `\n\n${index + 1}. ${title}${source}${pick.reason && `\n${markup.escape(pick.reason)}`}`
     if (body.length + block.length + footer.length > markup.limit) break
     body += block
   }

@@ -34,7 +34,7 @@ const labels = (reply: ChatReply) => (reply.buttons ?? []).map(({ label }) => la
 describe('the buttons under picks', () => {
   it('offers to log them and to copy their links, named after their catalog', () => {
     assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2)])), ['Log picks', 'Copy TMDB links'])
-    assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2, 'IGDB')])), ['Log picks', 'Copy all links'])
+    assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2, 'IGDB')])), ['Log picks', 'Copy links'])
   })
 
   it('has none for picks with no page', () => {
@@ -156,11 +156,23 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
 
   const buttonsOf = ({ data }: Message) => data.components.flatMap(({ components }) => components)
 
-  it('copies the source links alone, for whoever pressed it', async () => {
-    const { type, data } = await press<Message>('copy_links', 'stranger')
-    assert.equal(type, 4)
-    assert.equal(data.flags, 64)
-    assert.ok(data.embeds[0].description.endsWith(`\`\`\`\n${TMDB}/${ronin.id}\n${TMDB}/${heat.id}\n\`\`\``))
+  const linkTo = ({ external_id: id }: MediaItem) => `${TMDB}/${id}`
+
+  it('copies the links of the picks chosen, or of them all, for anyone', async () => {
+    const form = await press<Form>('copy_links', 'stranger')
+    assert.equal(form.type, 9)
+    assert.deepEqual(
+      form.data.components[0].component.options.map(({ label }) => label),
+      ['Ronin (1995)', 'Heat (1995)'],
+    )
+    const copied = async (chosen: number[]) => {
+      const { type, data } = await submit(form, { copy_form: chosen }, 'stranger')
+      assert.equal(type, 4)
+      assert.equal(data.flags, 64, 'only whoever filled it in sees it')
+      return /```\n([^`]*)\n```$/.exec(data.embeds[0].description)?.[1]
+    }
+    assert.equal(await copied([heat.id]), linkTo(heat))
+    assert.equal(await copied([]), `${linkTo(ronin)}\n${linkTo(heat)}`)
   })
 
   it('logs every pick from one Discord form, then rates what was finished', async () => {
@@ -220,7 +232,8 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
     assert.deepEqual(await logged(), [])
   })
 
-  it('logs on Telegram from one direct message that changes in place', async () => {
+  // Presses buttons as Telegram reports them, and collects what comes back.
+  function telegramChat() {
     const sent: { chatId: number; reply: ChatReply }[] = []
     const edits: ChatReply[] = []
     const ended: (string | undefined)[] = []
@@ -254,8 +267,16 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
           edit: async (_chat, _message, reply) => void edits.push(reply),
         },
       )
-    const group = -99
     const direct = Number(telegramId)
+    const follow = async (reply: ChatReply, label: string): Promise<ChatReply> => {
+      await pressIn(direct, reply.buttons!.find((button) => button.label === label)!.action)
+      return edits.at(-1)!
+    }
+    return { sent, edits, ended, pressIn, follow, direct, group: -99 }
+  }
+
+  it('logs on Telegram from one direct message that changes in place', async () => {
+    const { sent, edits, ended, pressIn, follow, direct, group } = telegramChat()
 
     await pressIn(group, 'log', { from: 5 })
     assert.match(ended.at(-1)!, /connected/)
@@ -268,10 +289,6 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
     assert.equal(sent[0].chatId, direct, 'the group sees nothing')
     assert.deepEqual(labels(sent[0].reply), ['Ronin (1995)', 'Heat (1995)', 'Done'])
 
-    const follow = async (reply: ChatReply, label: string): Promise<ChatReply> => {
-      await pressIn(direct, reply.buttons!.find((button) => button.label === label)!.action)
-      return edits.at(-1)!
-    }
     const how = await follow(sent[0].reply, 'Heat (1995)')
     const rate = await follow(how, how.buttons![2].label)
     const list = await follow(rate, '4.5★')
@@ -288,5 +305,21 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
     await pressIn(group, `log:${ronin.id}:consumed`)
     assert.equal(edits.length, before, 'a form button works only in a direct message')
     assert.equal((await logged()).length, 1)
+  })
+
+  it('copies on Telegram from a direct message whose links follow the titles switched on', async () => {
+    const { sent, ended, pressIn, follow, direct, group } = telegramChat()
+    await pressIn(group, 'copy_links')
+    assert.match(ended.at(-1)!, /direct message/)
+    assert.equal(sent[0].chatId, direct, 'the group sees nothing')
+    const { reply } = sent[0]
+    assert.equal(reply.code, `${linkTo(ronin)}\n${linkTo(heat)}`)
+
+    const one = await follow(reply, '✅ Ronin (1995)')
+    assert.equal(one.code, linkTo(heat))
+    const none = await follow(one, '✅ Heat (1995)')
+    assert.equal(none.code, undefined)
+    assert.deepEqual(labels(none), ['⬜ Ronin (1995)', '⬜ Heat (1995)', 'Add all'])
+    assert.equal((await follow(none, 'Add all')).code, reply.code)
   })
 })
