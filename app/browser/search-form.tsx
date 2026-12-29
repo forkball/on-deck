@@ -68,7 +68,7 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
         method="get"
         action={searchHref}
         mix={[
-          css({ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }),
+          css({ display: 'flex', alignItems: 'stretch', gap: '8px', marginBottom: '16px' }),
           on('submit', () => {
             submitting = true
             void handle.update()
@@ -77,7 +77,7 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
       >
         <div
           mix={[
-            css({ position: 'relative' }),
+            css({ position: 'relative', flex: 1, minWidth: 0 }),
             ref((node, signal) => {
               document.addEventListener(
                 'click',
@@ -96,6 +96,9 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
               name="q"
               value={query}
               autocomplete="off"
+              // Only on a fresh search: with results below, focus would pull a
+              // keyboard or screen reader back above them.
+              autofocus={!handle.props.query}
               placeholder={placeholder}
               mix={[
                 on('input', (event) => {
@@ -118,7 +121,13 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
           type="submit"
           variant="primary"
           disabled={submitting}
-          mix={css({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' })}
+          mix={css({
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            flexShrink: 0,
+          })}
         >
           {submitting && <Spinner />}
           {submitting ? 'Searching…' : 'Search'}

@@ -23,6 +23,20 @@ export function BrandMark() {
   )
 }
 
+function SearchIcon() {
+  return () => (
+    <svg viewBox="0 0 24 24" width={20} height={20} mix={css({ display: 'block', color: 'var(--text)' })}>
+      <path
+        d="M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0M15.5 15.5 21 21"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      />
+    </svg>
+  )
+}
+
 export function Nav(
   handle: Handle<{ authed: boolean; displayName?: string; width?: string; overlay?: boolean }>,
 ) {
@@ -72,6 +86,16 @@ export function Nav(
                 marginLeft: 'auto',
               })}
             >
+              {/* One entry for both: Users is a tab on the search pages. */}
+              <Link
+                href={routes.media.href()}
+                aria-label="Search"
+                variant="wrap"
+                tapArea
+                mix={css({ display: 'inline-flex', alignItems: 'center' })}
+              >
+                <SearchIcon />
+              </Link>
               <NotificationBell
                 href={routes.notifications.index.href()}
                 countHref={routes.notifications.unreadCount.href()}
@@ -79,8 +103,6 @@ export function Nav(
               <ProfileMenu
                 displayName={displayName || 'My Profile'}
                 links={[
-                  // One entry for both: Users is a tab on the search pages.
-                  { href: routes.media.href(), label: 'Search' },
                   {
                     href: routes.recommendations.index.href(),
                     label: 'Recommendations',
