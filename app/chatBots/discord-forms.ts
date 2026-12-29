@@ -2,6 +2,7 @@ import type { Db } from '../data/db.ts'
 import type { MediaItem, User } from '../data/schema.ts'
 import { parseInteractionStatus, statusOptionsFor } from '../interactionStatus.ts'
 import { parseMediaType } from '../mediaTypes.ts'
+import { copyableItems, NO_LINKS, sourceLinks } from './copy-links.ts'
 import {
   linkedItemIds,
   loadItems,
@@ -14,16 +15,17 @@ import {
 } from './log-picks.ts'
 import type { ChatReply } from './reply.ts'
 
-// Discord's pop-up forms for logging picks, seen only by whoever opened one:
+// Discord's pop-up forms for logging picks and copying their links, seen only by whoever opened one:
 // https://docs.discord.com/developers/components/reference
 //
-// A form holds five fields, too few for one per pick, so it has one per status
+// To log, a form holds five fields, too few for one per pick, so it has one per status
 // and each takes any number of titles. Ratings are a second form, opened from
 // the reply to the first: a form can't open another by itself.
 
 const LOG_FORM = 'log_form'
 const RATE = 'rate'
 const RATE_FORM = 'rate_form'
+const COPY_FORM = 'copy_form'
 
 const MAX_FIELDS = 5
 const FIELD_LABEL_LIMIT = 45
@@ -85,6 +87,36 @@ export async function rateForm(db: Db, action: string): Promise<DiscordForm | nu
       .slice(0, MAX_FIELDS)
       .map((item) => field(String(item.id), titleOf(item), RATING_CHOICES, 1)),
   }
+}
+
+// Null when no pick has a link to copy.
+export async function copyForm(db: Db, hrefs: string[]): Promise<DiscordForm | null> {
+  const items = await copyableItems(db, hrefs)
+  if (items.length === 0) return null
+  const titles = items.map((item) => ({ label: titleOf(item), value: String(item.id) }))
+  return {
+    // Every title, for when none is chosen.
+    custom_id: `${COPY_FORM}:${titles.map(({ value }) => value).join(',')}`,
+    title: 'Copy links',
+    components: [
+      {
+        ...field(COPY_FORM, 'Which ones?', titles, titles.length),
+        description: 'Leave this empty for all of them.',
+      },
+    ],
+  }
+}
+
+// Null for any other form.
+export async function copyFormReply(
+  db: Db,
+  formId: string,
+  chosen: Map<string, string[]>,
+): Promise<ChatReply | null> {
+  const [form, all] = formId.split(':')
+  if (form !== COPY_FORM) return null
+  const code = sourceLinks(await loadItems(db, parseIds(chosen.get(COPY_FORM)?.join(',') || all)))
+  return code ? { text: 'Ready to copy:', code } : { text: NO_LINKS }
 }
 
 function parseIds(ids: string | undefined): number[] {
