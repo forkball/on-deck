@@ -72,30 +72,6 @@ const SHELF_COVERS = [
   },
 ] as const
 
-const FRIEND_NOTES = [
-  {
-    quote: '"Still thinking about the last ten minutes two days later."',
-    actor: 'Mina',
-    action: 'finished Aftersun',
-    src: 'https://image.tmdb.org/t/p/w500/evKz85EKouVbIr51zy5fOtpNRPg.jpg',
-    alt: 'Aftersun poster',
-  },
-  {
-    quote: '"Brought over 84 books from Goodreads and immediately found my next weekend read."',
-    actor: 'Devon',
-    action: 'started reading Pachinko',
-    src: 'https://covers.openlibrary.org/b/id/8044605-L.jpg',
-    alt: 'Pachinko book cover',
-  },
-  {
-    quote: '"Pooled a Friday shortlist with Mina and picked a movie in thirty seconds."',
-    actor: 'Sam',
-    action: 'ran a group shortlist',
-    src: 'https://image.tmdb.org/t/p/w500/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg',
-    alt: 'Parasite poster',
-  },
-] as const
-
 const containerStyle = css({
   maxWidth: 'var(--width-wide)',
   margin: '0 auto',
@@ -248,21 +224,10 @@ const ribbonStyle = css({
   gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
   gap: '28px',
   alignItems: 'start',
-  marginBottom: '68px',
   '@media (max-width: 640px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '18px' },
 })
 
 const RIBBON_OFFSETS = ['0', '30px', '10px', '36px'] as const
-
-const notesStripStyle = css({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-  gap: '36px',
-  paddingTop: '40px',
-  borderTop: '1px solid var(--rule)',
-  alignItems: 'stretch',
-  '@media (max-width: 980px)': { gridTemplateColumns: '1fr', gap: '24px' },
-})
 
 const closingStyle = css({
   position: 'relative',
@@ -610,7 +575,7 @@ export function LandingPage() {
           >
             <h2 mix={css({ fontSize: 'clamp(26px, 3vw, 34px)', margin: 0 })}>Recently on the shelf</h2>
             <p mix={css({ margin: 0, fontSize: '15px', color: 'var(--muted)' })}>
-              Ratings, short notes and group picks from people you follow.
+              What your shelf could look like once you start rating.
             </p>
           </div>
 
@@ -663,59 +628,6 @@ export function LandingPage() {
                   <Stars count={item.stars} />
                 </div>
               </article>
-            ))}
-          </div>
-
-          <div mix={notesStripStyle} aria-label="Notes from friends">
-            {FRIEND_NOTES.map((note) => (
-              <div
-                key={note.actor}
-                mix={css({
-                  paddingLeft: '16px',
-                  borderLeft: '2px solid var(--accent)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '16px',
-                })}
-              >
-                <p
-                  mix={css({
-                    fontFamily: 'var(--font-display)',
-                    fontStyle: 'italic',
-                    fontSize: '17px',
-                    lineHeight: 1.48,
-                    color: 'var(--ink)',
-                    margin: 0,
-                  })}
-                >
-                  {note.quote}
-                </p>
-                <div
-                  mix={css({
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    fontSize: '13.5px',
-                    color: 'var(--soft)',
-                  })}
-                >
-                  <img
-                    src={note.src}
-                    alt={note.alt}
-                    mix={css({
-                      width: '26px',
-                      height: '38px',
-                      borderRadius: '3px',
-                      objectFit: 'cover',
-                      flex: 'none',
-                    })}
-                  />
-                  <span>
-                    <strong mix={css({ color: 'var(--ink)' })}>{note.actor}</strong> {note.action}
-                  </span>
-                </div>
-              </div>
             ))}
           </div>
         </div>
