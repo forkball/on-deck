@@ -15,8 +15,8 @@ export interface MediaTabLinksProps {
   hrefFor: (type: ActiveMediaType) => string
   // Given, an All tab ahead of the types, for a page that can cover every one.
   allHref?: string
-  // Given, a Users tab at the far end of the bar: the search pages offer
-  // finding people beside finding things, so the two are one Search in the nav.
+  // Given, a Users tab after the types: the search pages offer finding
+  // people beside finding things, so the two are one Search in the nav.
   peopleHref?: string
   // The viewer's order for the media types (parseMediaOrder); the registry's
   // when not given.
@@ -78,7 +78,7 @@ export function MediaTabLinks(handle: Handle<MediaTabLinksProps>) {
             variant="tab"
             tapArea
             aria-current={current === 'people' ? 'page' : undefined}
-            mix={[tab, css({ marginLeft: 'auto' })]}
+            mix={tab}
           >
             Users
           </Link>
