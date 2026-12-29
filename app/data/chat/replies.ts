@@ -8,7 +8,7 @@ import { chatReplies } from '../schema.ts'
 export type ReplyTarget =
   // A Discord token is good for 15 minutes from the command that carried it.
   | { platform: 'discord'; applicationId: string; token: string }
-  | { platform: 'telegram'; chatId: number; messageId: number }
+  | { platform: 'telegram'; chatId: number; messageId?: number }
 
 export const MAX_REPLY_ATTEMPTS = 5
 

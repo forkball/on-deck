@@ -5,11 +5,14 @@ import * as s from 'remix/data-schema'
 import { findUserByChatAccount } from '../data/chat/accounts.ts'
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
+import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI } from '../mediaTypes.ts'
+import { logForm, rateForm, saveForm } from './discord-log-forms.ts'
 import { chatRunRequest } from './filters.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
-import { answerPress } from './presses.ts'
+import { NO_PICKS } from './log-picks.ts'
+import { COPY_LINKS, copyLinksReply, LOG_PICKS } from './presses.ts'
 import { recommendInChat } from './recommend.ts'
 import { linksInDiscordMarkup, type ChatReply } from './reply.ts'
 import { discordMessage, type SendReply } from './send.ts'
@@ -56,6 +59,16 @@ const interactionSchema = s.object({
     s.object({
       name: s.optional(s.string()),
       custom_id: s.optional(s.string()),
+      // A submitted form's fields.
+      components: s.optional(
+        s.array(
+          s.object({
+            component: s.optional(
+              s.object({ custom_id: s.string(), values: s.optional(s.array(s.string())) }),
+            ),
+          }),
+        ),
+      ),
       options: s.optional(
         s.array(s.object({ ...givenOption, options: s.optional(s.array(s.object(givenOption))) })),
       ),
@@ -70,11 +83,13 @@ const interactionSchema = s.object({
 const PING = 1
 const APPLICATION_COMMAND = 2
 const MESSAGE_COMPONENT = 3
+const FORM_SUBMIT = 5
 
 const PONG = { type: 1 }
 const MESSAGE = 4
 const THINKING = { type: 5 }
 const UPDATE_MESSAGE = 7
+const OPEN_FORM = 9
 const EPHEMERAL = 1 << 6
 
 // Seen only by whoever ran the command.
@@ -103,18 +118,34 @@ export async function answerDiscord(
   if (!from) return null
 
   if (type === MESSAGE_COMPONENT) {
+    const action = data?.custom_id ?? ''
     const written = parsed.value.message?.embeds?.map(({ description }) => description ?? '').join('\n')
-    const answer = await answerPress(db, {
-      platform: 'discord',
-      externalId: from.id,
-      action: data?.custom_id ?? '',
-      hrefs: linksInDiscordMarkup(written ?? ''),
-    })
+    const hrefs = linksInDiscordMarkup(written ?? '')
+    if (action === COPY_LINKS) return { body: privately(copyLinksReply(hrefs)) }
+
+    // Asked before the form opens, not after it is filled in.
+    if (!(await findUserByChatAccount(db, 'discord', from.id))) return { body: privately(notLinkedReply()) }
+    const form = action === LOG_PICKS ? await logForm(db, hrefs) : await rateForm(db, action)
+    return { body: form ? { type: OPEN_FORM, data: form } : privately({ text: NO_PICKS }) }
+  }
+
+  if (type === FORM_SUBMIT) {
+    const user = await findUserByChatAccount(db, 'discord', from.id)
+    if (!user) return { body: privately(notLinkedReply()) }
+    const chosen = new Map(
+      (data?.components ?? []).flatMap(({ component }) =>
+        component ? [[component.custom_id, component.values ?? []] as const] : [],
+      ),
+    )
+    const answer = await saveForm(db, user, data?.custom_id ?? '', chosen)
     if (!answer) return null
-    const { reply, replaces, after } = answer
     return {
-      body: replaces ? { type: UPDATE_MESSAGE, data: discordMessage(reply) } : privately(reply),
-      after,
+      body: answer.replaces
+        ? { type: UPDATE_MESSAGE, data: discordMessage(answer.reply) }
+        : privately(answer.reply),
+      after: async () => {
+        await checkTitleUnlocksQuietly(db, user.id)
+      },
     }
   }
 

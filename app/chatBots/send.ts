@@ -138,7 +138,10 @@ export const sendReply: SendReply = async (target, reply) => {
   return callTelegram('sendMessage', {
     chat_id: target.chatId,
     ...telegramMessage(reply),
-    reply_parameters: { message_id: target.messageId, allow_sending_without_reply: true },
+    reply_parameters: target.messageId && {
+      message_id: target.messageId,
+      allow_sending_without_reply: true,
+    },
   })
 }
 
