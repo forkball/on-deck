@@ -33,15 +33,22 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
             '& summary': {
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '6px',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-pill)',
+              border: '1px solid var(--rule)',
+              backgroundColor: 'var(--paper)',
+              color: 'var(--ink)',
+              fontWeight: 500,
               cursor: 'pointer',
               listStyle: 'none',
             },
+            '& summary:hover': {
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+            },
             '& summary::-webkit-details-marker': {
               display: 'none',
-            },
-            '& .trigger-label': {
-              textDecoration: 'underline',
             },
             '& .chevron': {
               display: 'inline-block',
