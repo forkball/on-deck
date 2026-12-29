@@ -33,8 +33,8 @@ const labels = (reply: ChatReply) => (reply.buttons ?? []).map(({ label }) => la
 
 describe('the buttons under picks', () => {
   it('offers to log them and to copy their links, named after their catalog', () => {
-    assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2)])), ['Log a pick', 'Copy TMDB links'])
-    assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2, 'IGDB')])), ['Log a pick', 'Copy all links'])
+    assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2)])), ['Log picks', 'Copy TMDB links'])
+    assert.deepEqual(labels(replyWith([pickOf(1), pickOf(2, 'IGDB')])), ['Log picks', 'Copy all links'])
   })
 
   it('has none for picks with no page', () => {
@@ -99,107 +99,143 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
     (
       await pool.query(
         `select media_item_id, status, rating::float, disliked, source, consumed_at
-           from user_media_interactions where user_id = $1`,
+           from user_media_interactions where user_id = $1 order by media_item_id`,
         [member.id],
       )
     ).rows
 
-  interface DiscordBody {
-    type: number
-    data: {
-      flags?: number
-      embeds: { description: string }[]
-      components: { components: { label: string; custom_id: string }[] }[]
-    }
+  interface FormField {
+    label: string
+    component: { custom_id: string; max_values: number; options: { label: string; value: string }[] }
   }
+  interface DiscordBody<Component> {
+    type: number
+    data: { flags?: number; custom_id: string; embeds: { description: string }[]; components: Component[] }
+  }
+  type Message = DiscordBody<{ components: { label: string; custom_id: string }[] }>
+  type Form = DiscordBody<FormField>
 
-  async function pressDiscord(action: string, from = discordId): Promise<DiscordBody> {
+  async function interact<Body>(type: number, data: object, from: string): Promise<Body> {
     const answer = await answerDiscord(
       db,
       {
-        type: 3,
+        type,
         application_id: '1234',
         token: 'token',
         member: { user: { id: from, username: 'eros' } },
-        data: { custom_id: action, component_type: 2 },
+        data,
         message: { embeds: discordMessage(picks).embeds },
       },
       () => assert.fail('nothing more to send'),
     )
     await answer?.after?.()
-    return answer!.body as DiscordBody
+    return answer!.body as Body
   }
-  const buttonsOf = ({ data }: DiscordBody) => data.components.flatMap(({ components }) => components)
+
+  const press = <Body>(action: string, from = discordId) =>
+    interact<Body>(3, { custom_id: action, component_type: 2 }, from)
+
+  // Every field is sent back, chosen from or not.
+  const submit = ({ data }: Form, chosen: Record<string, number[] | string[]>, from = discordId) =>
+    interact<Message>(
+      5,
+      {
+        custom_id: data.custom_id,
+        components: data.components.map(({ component }, id) => ({
+          type: 18,
+          id,
+          component: {
+            type: 3,
+            custom_id: component.custom_id,
+            values: (chosen[component.custom_id] ?? []).map(String),
+          },
+        })),
+      },
+      from,
+    )
+
+  const buttonsOf = ({ data }: Message) => data.components.flatMap(({ components }) => components)
 
   it('copies the source links alone, for whoever pressed it', async () => {
-    const { type, data } = await pressDiscord('copy_links', 'stranger')
+    const { type, data } = await press<Message>('copy_links', 'stranger')
     assert.equal(type, 4)
     assert.equal(data.flags, 64)
     assert.ok(data.embeds[0].description.endsWith(`\`\`\`\n${TMDB}/${ronin.id}\n${TMDB}/${heat.id}\n\`\`\``))
   })
 
-  it('logs and rates a pick on Discord, by following its own buttons', async () => {
-    const which = await pressDiscord('log')
-    assert.equal(which.data.flags, 64, 'only whoever pressed it sees it')
+  it('logs every pick from one Discord form, then rates what was finished', async () => {
+    const form = await press<Form>('log')
+    assert.equal(form.type, 9)
     assert.deepEqual(
-      buttonsOf(which).map(({ label }) => label),
+      form.data.components.map(({ component }) => component.custom_id),
+      ['want_to_consume', 'in_progress', 'consumed', 'not_interested'],
+    )
+    const [{ component }] = form.data.components
+    assert.deepEqual(
+      component.options.map(({ label }) => label),
       ['Ronin (1995)', 'Heat (1995)'],
     )
+    assert.equal(component.max_values, 2)
 
-    const how = await pressDiscord(buttonsOf(which)[1].custom_id)
-    assert.equal(how.type, 7)
-    const watched = buttonsOf(how).find(({ custom_id: id }) => id.endsWith(':consumed'))!
-    assert.deepEqual(await logged(), [], 'nothing is logged until it says how')
+    const saved = await submit(form, { want_to_consume: [ronin.id], consumed: [heat.id] })
+    assert.equal(saved.type, 4)
+    assert.equal(saved.data.flags, 64, 'only whoever filled it in sees it')
+    const entries = await logged()
+    assert.partialDeepStrictEqual(entries, [
+      { media_item_id: heat.id, status: 'consumed', rating: null, source: 'manual' },
+      { media_item_id: ronin.id, status: 'want_to_consume', rating: null, source: 'manual' },
+    ])
 
-    const rate = await pressDiscord(watched.custom_id)
-    const [entry] = await logged()
-    assert.partialDeepStrictEqual(entry, {
-      media_item_id: heat.id,
-      status: 'consumed',
-      rating: null,
-      source: 'manual',
+    const rate = await press<Form>(buttonsOf(saved)[0].custom_id)
+    assert.deepEqual(
+      rate.data.components.map(({ label }) => label),
+      ['Heat (1995)'],
+    )
+    const done = await submit(rate, { [heat.id]: ['4.5'] })
+    assert.equal(done.type, 7, 'takes the place of the reply before it')
+    assert.match(done.data.embeds[0].description, /4\.5★/)
+    assert.deepEqual(buttonsOf(done), [])
+    assert.deepEqual((await logged())[0], { ...entries[0], rating: 4.5 }, 'the day it was finished is kept')
+  })
+
+  it('leaves out a title given two statuses, and says so', async () => {
+    const both = await submit(await press<Form>('log'), {
+      want_to_consume: [heat.id, ronin.id],
+      consumed: [heat.id],
     })
-
-    const done = await pressDiscord(buttonsOf(rate).find(({ label }) => label === '4.5★')!.custom_id)
-    assert.match(done.data.embeds[0].description, /Rated Heat .*4\.5★/)
-    assert.deepEqual(await logged(), [{ ...entry, rating: 4.5 }], 'the day it was finished is kept')
+    assert.match(both.data.embeds[0].description, /Not logged.*Heat/)
+    assert.deepEqual(
+      (await logged()).map(({ media_item_id: id }) => id),
+      [ronin.id],
+    )
   })
 
-  it('does not ask for a rating of something not finished, and says when it is already logged', async () => {
-    const saved = await pressDiscord(`log:${heat.id}:want_to_consume`)
-    assert.deepEqual(buttonsOf(saved), [])
-    assert.match((await pressDiscord(`log:${heat.id}`)).data.embeds[0].description, /in your log/)
-
-    await pressDiscord(`rate:${heat.id}:disliked`)
-    assert.partialDeepStrictEqual((await logged())[0], { status: 'consumed', rating: null, disliked: true })
-  })
-
-  it('asks a stranger to connect, and refuses what it does not know', async () => {
-    const { data } = await pressDiscord(`log:${heat.id}:consumed`, 'stranger')
-    assert.match(data.embeds[0].description, /[Cc]onnect/)
-    assert.match((await pressDiscord('log:999999999:consumed')).data.embeds[0].description, /any more/)
-    for (const action of [`log:${heat.id}:finished`, `rate:${heat.id}:9`, 'other']) {
-      await assert.rejects(pressDiscord(action), TypeError, action)
-    }
+  it('logs nothing from an empty form, a stranger or a value it did not offer', async () => {
+    const form = await press<Form>('log')
+    assert.match((await submit(form, {})).data.embeds[0].description, /Nothing was chosen/)
+    assert.match((await submit(form, { consumed: ['x'] })).data.embeds[0].description, /Nothing was chosen/)
+    assert.match((await press<Message>('log', 'stranger')).data.embeds[0].description, /connect/i)
+    await submit(form, { consumed: [heat.id] }, 'stranger')
+    await submit(await press<Form>(`rate:${heat.id}`), { [heat.id]: ['9'] })
     assert.deepEqual(await logged(), [])
   })
 
-  it('keeps a Telegram reply’s buttons for whoever it answers', async () => {
-    const sent: ChatReply[] = []
+  it('logs on Telegram from one direct message that changes in place', async () => {
+    const sent: { chatId: number; reply: ChatReply }[] = []
     const edits: ChatReply[] = []
     const ended: (string | undefined)[] = []
-    const press = (data: string, from = telegramId) =>
+    const pressIn = (chatId: number, data: string, { from = Number(telegramId), blocked = false } = {}) =>
       handleTelegramUpdate(
         db,
         {
           update_id: 1,
           callback_query: {
             id: 'press',
-            from: { id: Number(from) },
+            from: { id: from },
             data,
             message: {
               message_id: 7,
-              chat: { id: 99 },
+              chat: { id: chatId },
               entities: [
                 { type: 'bold' },
                 ...[ronin, heat].map(({ id }) => ({ type: 'text_link', url: appLink(`/movies/${id}`) })),
@@ -208,27 +244,49 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
           },
         },
         async () => 'OnDeckBot',
-        async (_target, reply) => void sent.push(reply),
+        async (target, reply) => {
+          if (blocked) throw new Error('403')
+          assert.ok(target.platform === 'telegram')
+          sent.push({ chatId: target.chatId, reply })
+        },
         {
           end: async (_id, notice) => void ended.push(notice),
           edit: async (_chat, _message, reply) => void edits.push(reply),
         },
       )
+    const group = -99
+    const direct = Number(telegramId)
 
-    await press('log')
-    const heatButton = sent[0].buttons![1]
-    assert.equal(heatButton.action, `log:${heat.id}@${telegramId}`)
+    await pressIn(group, 'log', { from: 5 })
+    assert.match(ended.at(-1)!, /connected/)
+    await pressIn(group, 'log', { blocked: true })
+    assert.match(ended.at(-1)!, /could not message/)
+    assert.equal(sent.length, 0)
 
-    await press(heatButton.action, '5')
-    assert.match(ended.at(-1)!, /someone else/)
-    assert.equal(edits.length, 0)
+    await pressIn(group, 'log')
+    assert.match(ended.at(-1)!, /direct message/)
+    assert.equal(sent[0].chatId, direct, 'the group sees nothing')
+    assert.deepEqual(labels(sent[0].reply), ['Ronin (1995)', 'Heat (1995)', 'Done'])
 
-    await press(heatButton.action)
-    const watched = edits[0].buttons!.find(({ action }) => action.includes(':consumed'))!
-    await press(watched.action)
-    assert.equal((await logged())[0].status, 'consumed')
-    const actions = edits.flatMap(({ buttons }) => buttons ?? []).map(({ action }) => action)
-    assert.ok(actions.every((action) => Buffer.byteLength(action) <= 64))
-    assert.equal(ended.length, 4)
+    const follow = async (reply: ChatReply, label: string): Promise<ChatReply> => {
+      await pressIn(direct, reply.buttons!.find((button) => button.label === label)!.action)
+      return edits.at(-1)!
+    }
+    const how = await follow(sent[0].reply, 'Heat (1995)')
+    const rate = await follow(how, how.buttons![2].label)
+    const list = await follow(rate, '4.5★')
+    assert.deepEqual(labels(list), ['Ronin (1995)', 'Heat (1995)', 'Done'])
+    assert.match(list.picks![1].reason, /, 4\.5★$/)
+    assert.equal((await follow(list, 'Done')).buttons, undefined)
+    assert.partialDeepStrictEqual(await logged(), [
+      { media_item_id: heat.id, status: 'consumed', rating: 4.5, source: 'manual' },
+    ])
+
+    const actions = [sent[0].reply, ...edits].flatMap(({ buttons }) => buttons ?? [])
+    assert.ok(actions.every(({ action }) => Buffer.byteLength(action) <= 64))
+    const before = edits.length
+    await pressIn(group, `log:${ronin.id}:consumed`)
+    assert.equal(edits.length, before, 'a form button works only in a direct message')
+    assert.equal((await logged()).length, 1)
   })
 })

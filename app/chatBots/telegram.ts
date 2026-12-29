@@ -5,13 +5,16 @@ import * as s from 'remix/data-schema'
 import { findUserByChatAccount } from '../data/chat/accounts.ts'
 import type { ReplyTarget } from '../data/chat/replies.ts'
 import type { Db } from '../data/db.ts'
+import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, parseMediaType } from '../mediaTypes.ts'
 import { describeFilterWords, parseRecommendWords } from './filter-words.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
-import { answerPress } from './presses.ts'
+import { NO_PICKS } from './log-picks.ts'
+import { COPY_LINKS, copyLinksReply, LOG_PICKS } from './presses.ts'
 import { describeRequest, picksHeading, recommendInChat } from './recommend.ts'
 import type { ChatReply } from './reply.ts'
+import { telegramLogForm } from './telegram-log-form.ts'
 import { callTelegram, editTelegramMessage, type SendReply } from './send.ts'
 
 // Telegram posts each message meant for the bot here:
@@ -51,54 +54,53 @@ const pressSchema = s.object({
 
 // What a press needs besides a message sent.
 export interface TelegramPressCalls {
-  // The button shows as loading until this is called. A notice pops up for
-  // whoever pressed it alone.
+  // The button shows as loading until this is called. A notice is
+  // shown briefly, and only to whoever pressed it.
   end: (pressId: string, notice?: string) => Promise<void>
   edit: (chatId: number, messageId: number, reply: ChatReply) => Promise<void>
 }
 
 const PRESS_CALLS: TelegramPressCalls = {
-  end: (pressId, notice) =>
-    callTelegram('answerCallbackQuery', { callback_query_id: pressId, text: notice, show_alert: !!notice }),
+  end: (pressId, notice) => callTelegram('answerCallbackQuery', { callback_query_id: pressId, text: notice }),
   edit: editTelegramMessage,
-}
-
-// Everyone in a group can press the buttons in a reply to one of them, so its
-// buttons name who they are for: "log:12:consumed@4567".
-function keptFor(reply: ChatReply, telegramId: number): ChatReply {
-  const buttons = reply.buttons?.map(({ label, action }) => ({ label, action: `${action}@${telegramId}` }))
-  return { ...reply, buttons }
 }
 
 async function handlePress(
   db: Db,
-  { id, from, data, message }: s.InferOutput<typeof pressSchema>['callback_query'],
+  { id, from, data: action, message }: s.InferOutput<typeof pressSchema>['callback_query'],
   send: SendReply,
   calls: TelegramPressCalls,
 ): Promise<void> {
-  const [action, keptForId] = data.split('@')
-  if (keptForId && keptForId !== String(from.id)) {
-    return calls.end(
-      id,
-      'These buttons are for someone else. Press "Log a pick" under the picks for your own.',
-    )
+  const { chat, message_id: messageId } = message
+  const hrefs = (message.entities ?? []).flatMap(({ url }) => url ?? [])
+  if (action === COPY_LINKS) {
+    const reply = send({ platform: 'telegram', chatId: chat.id, messageId }, copyLinksReply(hrefs))
+    await Promise.all([calls.end(id), reply])
+    return
   }
 
-  const { chat, message_id: messageId } = message
-  const press = async () => {
-    const answer = await answerPress(db, {
-      platform: 'telegram',
-      externalId: String(from.id),
-      action,
-      hrefs: (message.entities ?? []).flatMap(({ url }) => url ?? []),
-    })
-    if (!answer) return
-    const reply = keptFor(answer.reply, from.id)
-    if (answer.replaces) await calls.edit(chat.id, messageId, reply)
-    else await send({ platform: 'telegram', chatId: chat.id, messageId }, reply)
-    await answer.after?.()
+  const user = await findUserByChatAccount(db, 'telegram', String(from.id))
+  if (!user) return calls.end(id, notLinkedReply().text)
+
+  // A direct message's chat has the id of the person it is with.
+  const isPrivate = chat.id === from.id
+  if (action === LOG_PICKS) {
+    const form = await telegramLogForm(db, user, hrefs)
+    if (!form) return calls.end(id, NO_PICKS)
+    try {
+      await send({ platform: 'telegram', chatId: from.id }, form)
+    } catch (error) {
+      // They have blocked the bot or deleted their chat with it.
+      log.warn('could not send a log form', error)
+      return calls.end(id, 'I could not message you. Send me /start in a direct message, then try again.')
+    }
+    return calls.end(id, isPrivate ? undefined : 'I sent you a direct message to log them in.')
   }
-  await Promise.all([calls.end(id), press()])
+
+  // The form is only ever in a direct message.
+  const form = isPrivate ? await telegramLogForm(db, user, hrefs, action) : null
+  await Promise.all([calls.end(id), form && calls.edit(chat.id, messageId, form)])
+  if (form) await checkTitleUnlocksQuietly(db, user.id)
 }
 
 export interface TelegramCommand {
