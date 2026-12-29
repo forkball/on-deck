@@ -143,8 +143,8 @@ function LetterboxdRow(handle: Handle<{ connection: LetterboxdConnection }>) {
         <ConnectionRow name="Letterboxd">
           {error && <p mix={ERROR}>{error}</p>}
           <p mix={LINE}>
-            Adds new diary entries as you log them, with ratings and reviews. Lists and your watchlist aren't
-            included. For earlier films, use the <Link href={importHref}>Letterboxd import</Link>.
+            Adds new diary entries, with ratings and reviews. For earlier films, use the{' '}
+            <Link href={importHref}>Letterboxd import</Link>.
           </p>
           <form
             method="post"
@@ -180,8 +180,8 @@ function LetterboxdRow(handle: Handle<{ connection: LetterboxdConnection }>) {
           {connectedAt != null && <> since {formatDay(connectedAt)}</>}
         </p>
         <p mix={NOTE}>
-          New diary entries sync when you open your profile. Edits and deletions on Letterboxd carry over;
-          films you logged here are never touched.
+          Syncs when you open your profile, including edits and deletions. Films you logged here aren't
+          changed.
         </p>
         {/* The feed carries no back catalogue, and a member whose log lacks it is
             recommended films they have already seen. Shown on provenance, not a
@@ -217,10 +217,9 @@ function SteamRow(handle: Handle<{ connection: SteamConnection }>) {
           }
         >
           {error && <p mix={ERROR}>{error}</p>}
-          <p mix={LINE}>Sign in to import the games you own and how long you've played them.</p>
+          <p mix={LINE}>Lets you import the games you own and your playtime.</p>
           <p mix={NOTE}>
-            On Deck can't change anything on your account. Set <strong>Game details</strong> to Public in your
-            Steam privacy settings, or Steam won't share the list.
+            Set <strong>Game details</strong> to Public in your Steam privacy settings first.
           </p>
         </ConnectionRow>
       )
@@ -290,7 +289,7 @@ export function Connections(handle: Handle<ConnectionsProps>) {
     return (
       <section>
         <h2 mix={css({ marginTop: 0 })}>Connected accounts</h2>
-        <p mix={INTRO}>Disconnecting one keeps everything already in your log.</p>
+        <p mix={INTRO}>Disconnecting an account keeps your log.</p>
         <div mix={GROUP}>
           <LetterboxdRow connection={letterboxd} />
           <SteamRow connection={steam} />
