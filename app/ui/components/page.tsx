@@ -5,6 +5,7 @@ import type { BackLink } from '../back-link.ts'
 import { routes } from '../../routes.ts'
 import { Document } from './document.tsx'
 import { BrandMark, Nav, NAV_WIDTH } from './nav.tsx'
+import { PHONE } from '../shared/breakpoints.ts'
 import { Link } from '../shared/form-controls.tsx'
 
 // The nav sets the width of an app page, so content lines up with the bar
@@ -25,7 +26,13 @@ const headingRowStyle = css({
   gap: '16px',
   margin: '0 0 20px',
 })
-const headingInRowStyle = css({ flex: '1 1 auto', margin: 0, minWidth: 0, overflowWrap: 'break-word' })
+const headingInRowStyle = css({
+  flex: '1 1 auto',
+  margin: 0,
+  minWidth: 0,
+  overflowWrap: 'break-word',
+  [PHONE]: { fontSize: '1.45rem' },
+})
 const actionInRowStyle = css({ flex: 'none' })
 
 export type PageWidth = keyof typeof MAIN_STYLES
