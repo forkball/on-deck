@@ -5,6 +5,7 @@ import { redirect } from 'remix/response/redirect'
 
 import { isBotConfigured } from '../../../chatBots/config.ts'
 import { connectionsPath } from '../../../chatBots/linking.ts'
+import { telegramUsername } from '../../../chatBots/send.ts'
 import { createLinkCode, unlinkChatAccount } from '../../../data/chat/accounts.ts'
 import { CHAT_PLATFORMS, type ChatPlatform, type User } from '../../../data/schema.ts'
 import { displayLabel } from '../../../data/users.ts'
@@ -28,8 +29,14 @@ export default createController(routes.profile.chat, {
 
       const { identity } = context.get(Auth)
       const code = await createLinkCode(context.get(Database), identity.id, platform)
+      const telegramBot = platform === 'telegram' ? await telegramUsername() : null
       return context.render(
-        <ConnectChatPage platform={platform} code={code} displayName={displayLabel(identity)} />,
+        <ConnectChatPage
+          platform={platform}
+          code={code}
+          telegramBot={telegramBot}
+          displayName={displayLabel(identity)}
+        />,
         { headers: { 'cache-control': 'no-store' } },
       )
     },

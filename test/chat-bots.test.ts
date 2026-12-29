@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it, mock } from 'node:test'
 
 import { telegramConfig } from '../app/chatBots/config.ts'
 import { answerDiscord, type DiscordAnswer } from '../app/chatBots/discord.ts'
@@ -33,7 +33,6 @@ const ENV = {
   DISCORD_PUBLIC_KEY: publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('hex'),
   DISCORD_BOT_TOKEN: 'discord-token',
   TELEGRAM_BOT_TOKEN: 'telegram-token',
-  TELEGRAM_BOT_USERNAME: BOT,
 }
 
 function postRaw(path: string, body: string, headers: Record<string, string>): Promise<Response> {
@@ -72,6 +71,10 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
 
   before(async () => {
     Object.assign(process.env, ENV)
+    mock.method(globalThis, 'fetch', async (url: string) => {
+      assert.ok(url.endsWith('/getMe'), 'nothing else is asked of Telegram')
+      return Response.json({ ok: true, result: { id: 1, is_bot: true, username: BOT } })
+    })
     const login = await loginAs('chat')
     member = login.user
     cookie = login.cookie
@@ -98,6 +101,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
       if (value === undefined) delete process.env[name]
       else process.env[name] = value
     }
+    mock.restoreAll()
     await deleteUsers(userIds)
     await pool.query('delete from media_items where id = any($1)', [mediaItemIds])
     await pool.end()
@@ -137,7 +141,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
           text,
         },
       },
-      BOT,
+      async () => BOT,
       send,
     )
 
@@ -197,6 +201,7 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
     it('connects from Settings and disconnects again', async () => {
       const page = await post('/profile/chat/telegram/connect', '', cookie)
       assert.equal(page.status, 200)
+      assert.ok(page.body.includes(`https://t.me/${BOT}?start=`), 'links to the name Telegram gives')
       const code = /start=([A-Z2-9]+)/.exec(page.body)?.[1]
       assert.ok(code)
 
@@ -288,6 +293,28 @@ describe('chat bots', { skip: skipWithoutDatabase }, () => {
       const answer = await discord(await link('discord'), 'recommend', [{ type: 1, name: 'movies', options }])
       await answer?.after?.()
       assert.deepEqual((await paramsOf()).filters, filters)
+    })
+
+    it('answers a command that names it, and one it cannot check, but not another bot’s', async () => {
+      const ask = (findUsername: () => Promise<string | null>) =>
+        handleTelegramUpdate(
+          db,
+          {
+            message: {
+              message_id: 7,
+              from: { id: 1, first_name: 'Eros' },
+              chat: { id: 99, type: 'group' },
+              text: '/recommend@ondeckbot  movies comedy',
+            },
+          },
+          findUsername,
+          send,
+        )
+      await ask(async () => 'OtherBot')
+      assert.equal(sent.length, 0)
+      await ask(async () => BOT)
+      await ask(async () => null)
+      assert.equal(sent.length, 2)
     })
 
     it('lists the filters when it is sent one it does not know', async () => {

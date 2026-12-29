@@ -1,7 +1,7 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
-import { discordConfig, telegramConfig } from '../../../chatBots/config.ts'
+import { discordConfig } from '../../../chatBots/config.ts'
 import { connectionsPath } from '../../../chatBots/linking.ts'
 import type { ChatPlatform } from '../../../data/schema.ts'
 import { Page } from '../../../ui/components/page.tsx'
@@ -10,6 +10,8 @@ import { ButtonLink, Link } from '../../../ui/shared/form-controls.tsx'
 export interface ConnectChatPageProps {
   platform: ChatPlatform
   code: string
+  // Null when Telegram couldn't be asked for the bot's name.
+  telegramBot: string | null
   displayName: string
 }
 
@@ -42,19 +44,22 @@ function DiscordSteps(handle: Handle<{ code: string }>) {
   }
 }
 
-function TelegramSteps(handle: Handle<{ code: string }>) {
+function TelegramSteps(handle: Handle<{ code: string; bot: string | null }>) {
   return () => {
-    const { code } = handle.props
-    const bot = telegramConfig()?.botUsername ?? ''
+    const { code, bot } = handle.props
     return (
       <>
-        <p>Open the bot and press Start.</p>
-        <p>
-          <ButtonLink href={`https://t.me/${bot}?start=${code}`} variant="primary" data-rmx-document="">
-            Open Telegram
-          </ButtonLink>
-        </p>
-        <p>Or send @{bot} this message:</p>
+        {bot && (
+          <>
+            <p>Open the bot and press Start.</p>
+            <p>
+              <ButtonLink href={`https://t.me/${bot}?start=${code}`} variant="primary" data-rmx-document="">
+                Open Telegram
+              </ButtonLink>
+            </p>
+          </>
+        )}
+        <p>{bot ? `Or send @${bot} this message:` : 'Send the On Deck bot this message on Telegram:'}</p>
         <p mix={CODE}>
           <code>/link {code}</code>
         </p>
@@ -65,7 +70,7 @@ function TelegramSteps(handle: Handle<{ code: string }>) {
 
 export function ConnectChatPage(handle: Handle<ConnectChatPageProps>) {
   return () => {
-    const { platform, code, displayName } = handle.props
+    const { platform, code, telegramBot, displayName } = handle.props
     return (
       <Page
         heading={platform === 'discord' ? 'Connect Discord' : 'Connect Telegram'}
@@ -73,7 +78,11 @@ export function ConnectChatPage(handle: Handle<ConnectChatPageProps>) {
         displayName={displayName}
         back={{ href: connectionsPath(), label: 'Settings' }}
       >
-        {platform === 'discord' ? <DiscordSteps code={code} /> : <TelegramSteps code={code} />}
+        {platform === 'discord' ? (
+          <DiscordSteps code={code} />
+        ) : (
+          <TelegramSteps code={code} bot={telegramBot} />
+        )}
         <p mix={NOTE}>
           The code works once and lasts ten minutes. Don't share it: whoever sends it can ask for picks as
           you.

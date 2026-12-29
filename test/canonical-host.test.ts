@@ -28,6 +28,10 @@ describe('canonicalHost', () => {
     assert.equal(response.status, 308)
   })
 
+  it('leaves the bots’ webhooks alone, whose senders do not follow a redirect', async () => {
+    assert.equal(await run('https://on-deck.fly.dev/bots/telegram', 'whatsondeck.net', 'POST'), passed)
+  })
+
   it('leaves the real domain alone', async () => {
     assert.equal(await run('https://whatsondeck.net/', 'whatsondeck.net'), passed)
   })
