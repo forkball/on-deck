@@ -2,7 +2,7 @@ import type { Db } from '../data/db.ts'
 import type { MediaItem, User } from '../data/schema.ts'
 import { parseInteractionStatus, statusOptionsFor } from '../interactionStatus.ts'
 import { parseMediaType } from '../mediaTypes.ts'
-import { copyableItems, NO_LINKS, sourceLinks } from './copy-links.ts'
+import { copyableItems, sourceLinks } from './copy-links.ts'
 import {
   linkedItemIds,
   loadItems,
@@ -107,16 +107,16 @@ export async function copyForm(db: Db, hrefs: string[]): Promise<DiscordForm | n
   }
 }
 
-// Null for any other form.
-export async function copyFormReply(
+// The links of the titles chosen, empty when they have none. Null for any other
+// form.
+export async function copyFormLinks(
   db: Db,
   formId: string,
   chosen: Map<string, string[]>,
-): Promise<ChatReply | null> {
+): Promise<string | null> {
   const [form, all] = formId.split(':')
   if (form !== COPY_FORM) return null
-  const code = sourceLinks(await loadItems(db, parseIds(chosen.get(COPY_FORM)?.join(',') || all)))
-  return code ? { text: 'Ready to copy:', code } : { text: NO_LINKS }
+  return sourceLinks(await loadItems(db, parseIds(chosen.get(COPY_FORM)?.join(',') || all)))
 }
 
 function parseIds(ids: string | undefined): number[] {

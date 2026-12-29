@@ -9,7 +9,7 @@ import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import { logger } from '../log.ts'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI } from '../mediaTypes.ts'
 import { NO_LINKS } from './copy-links.ts'
-import { copyForm, copyFormReply, logForm, rateForm, saveForm } from './discord-forms.ts'
+import { copyForm, copyFormLinks, logForm, rateForm, saveForm } from './discord-forms.ts'
 import { chatRunRequest } from './filters.ts'
 import { linkReply, notLinkedReply } from './linking.ts'
 import { NO_PICKS } from './log-picks.ts'
@@ -91,11 +91,18 @@ const MESSAGE = 4
 const THINKING = { type: 5 }
 const UPDATE_MESSAGE = 7
 const OPEN_FORM = 9
+const SUPPRESS_EMBEDS = 1 << 2
 const EPHEMERAL = 1 << 6
 
 // Seen only by whoever ran the command.
 function privately(reply: ChatReply) {
   return { type: MESSAGE, data: { ...discordMessage(reply), flags: EPHEMERAL } }
+}
+
+// Nothing but the text, and not in an embed: Discord on a phone can't always
+// copy from an embed, and copies any other message whole.
+function toCopy(content: string) {
+  return { type: MESSAGE, data: { content, flags: EPHEMERAL | SUPPRESS_EMBEDS } }
 }
 
 export interface DiscordAnswer {
@@ -140,8 +147,8 @@ export async function answerDiscord(
         component ? [[component.custom_id, component.values ?? []] as const] : [],
       ),
     )
-    const links = await copyFormReply(db, formId, chosen)
-    if (links) return { body: privately(links) }
+    const links = await copyFormLinks(db, formId, chosen)
+    if (links !== null) return { body: links ? toCopy(links) : privately({ text: NO_LINKS }) }
 
     const user = await findUserByChatAccount(db, 'discord', from.id)
     if (!user) return { body: privately(notLinkedReply()) }

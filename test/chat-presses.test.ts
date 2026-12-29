@@ -110,7 +110,13 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
   }
   interface DiscordBody<Component> {
     type: number
-    data: { flags?: number; custom_id: string; embeds: { description: string }[]; components: Component[] }
+    data: {
+      flags?: number
+      content?: string
+      custom_id: string
+      embeds: { description: string }[]
+      components: Component[]
+    }
   }
   type Message = DiscordBody<{ components: { label: string; custom_id: string }[] }>
   type Form = DiscordBody<FormField>
@@ -168,8 +174,9 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
     const copied = async (chosen: number[]) => {
       const { type, data } = await submit(form, { copy_form: chosen }, 'stranger')
       assert.equal(type, 4)
-      assert.equal(data.flags, 64, 'only whoever filled it in sees it')
-      return /```\n([^`]*)\n```$/.exec(data.embeds[0].description)?.[1]
+      assert.equal(data.flags, 64 | 4, 'only whoever filled it in sees it, without previews')
+      assert.equal(data.embeds, undefined, 'the phone app cannot copy from an embed')
+      return data.content
     }
     assert.equal(await copied([heat.id]), linkTo(heat))
     assert.equal(await copied([]), `${linkTo(ronin)}\n${linkTo(heat)}`)
