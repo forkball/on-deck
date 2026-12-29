@@ -19,7 +19,10 @@ export function SignupPage(handle: Handle<SignupPageProps>) {
     const { errors, values } = handle.props
 
     return (
-      <Page heading="Sign up" width="narrow">
+      <Page heading="Create an account" width="narrow" chrome="auth">
+        <p mix={css({ margin: '0 0 20px', color: 'var(--soft)', fontSize: '15px' })}>
+          Start your shelf across movies, TV, books and games.
+        </p>
         <form
           method="post"
           action={routes.auth.signup.action.href()}
