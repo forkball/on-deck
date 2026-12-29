@@ -241,8 +241,9 @@ importing anything from `app/browser/` that is not a client entry.
   `public/app.css`.
 - UIkit (`public/vendor/uikit`, CSS only) is in the `uikit` cascade layer,
   below `rmx`, the layer `css()` writes into: weakest to strongest, UIkit, then
-  `css()`, then `app.css` (unlayered). Avoid UIkit classes that use
-  `!important` (`uk-link-reset`, `uk-margin-*`, `uk-text-*`): an important
+  `css()`, then `app.css` (unlayered, but for its heading and link defaults,
+  which sit in the `defaults` layer between UIkit and `css()`). Avoid UIkit
+  classes that use `!important` (`uk-link-reset`, `uk-margin-*`, `uk-text-*`): an important
   declaration in a lower layer beats every later one. To upgrade UIkit, replace
   `uikit.min.css` from the npm package's `dist/css`.
 - Every boxed surface — a panel, a row in a list, a notice — takes its frame

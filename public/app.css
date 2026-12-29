@@ -1,6 +1,7 @@
 /* The app's look, on top of UIkit (public/vendor/uikit).
 
-   This file is unlayered, so it outranks both UIkit and a call site's css();
+   This file is unlayered, so it outranks both UIkit and a call site's css(),
+   except for the element defaults in the `defaults` layer, which css() outranks.
    document.tsx sets the layer order and says why. A call site's `mix` is for
    layout; a look that differs from a component's is a variant, stated here.
 
@@ -103,26 +104,30 @@ body {
   min-height: 100vh;
 }
 
-h1,
-h2 {
-  font-family: var(--font-display);
-  color: var(--ink);
-  font-weight: 500;
-  letter-spacing: -0.024em;
-}
+/* How a bare heading or link looks. In a layer below css(), unlike the rest of
+   this file, so a call site can state its own font or colour. */
+@layer defaults {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    color: var(--ink);
+    font-weight: 500;
+    letter-spacing: -0.024em;
+  }
 
-h3,
-h4 {
-  font-family: var(--font-sans);
-  color: var(--ink);
-}
+  h3,
+  h4 {
+    font-family: var(--font-sans);
+    color: var(--ink);
+  }
 
-a {
-  color: var(--accent);
-}
+  a {
+    color: var(--accent);
+  }
 
-a:hover {
-  color: var(--accent-strong);
+  a:hover {
+    color: var(--accent-strong);
+  }
 }
 
 /* UIkit sets inline code in pink, outside the palette. */

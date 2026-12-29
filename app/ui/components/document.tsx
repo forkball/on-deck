@@ -17,7 +17,7 @@ const APP_NAME = readAppDisplayName('On%20Deck')
 const ENTRY = 'app/browser/entry.ts'
 
 const UIKIT_HREF = '/vendor/uikit/uikit.min.css'
-const UIKIT_LAYER = `@layer uikit, rmx; @import url(${UIKIT_HREF}) layer(uikit);`
+const UIKIT_LAYER = `@layer uikit, defaults, rmx; @import url(${UIKIT_HREF}) layer(uikit);`
 
 // The entry's URL, every module it imports (so the browser fetches the whole
 // graph at once rather than discovering it an import at a time) and the import
@@ -50,9 +50,11 @@ export function Document(handle: Handle<DocumentProps>) {
           {/* UIkit goes in a cascade layer ranked below `rmx`, the layer every
               css() rule is written into, so a call site's layout beats UIkit's
               element defaults (its heading and paragraph margins, list padding)
-              rather than losing to them at any specificity. app.css stays
-              unlayered, above both. A layer ranks by where it is first named,
-              which is why this comes before any stylesheet or streamed rule. */}
+              rather than losing to them at any specificity. `defaults`, app.css's
+              own headings and links, sits between the two for the same reason.
+              The rest of app.css stays unlayered, above them all. A layer
+              ranks by where it is first named, which is why this comes before
+              any stylesheet or streamed rule. */}
           {/* The preload starts the fetch at once: the preload scanner doesn't
               see an @import inside a <style>, so without it the request waits
               for the parser to reach this block. */}

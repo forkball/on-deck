@@ -69,12 +69,14 @@ export function popover() {
 }
 
 // The heading at the top of a card ("Where to watch", "Cast", "Steam"):
-// smaller than a page's section <h2>, which stays Fraunces, and semibold so it
-// names the panel rather than reading as another section of the page.
+// smaller than a page's section <h2>, in the same display face. It names
+// its own font because it also goes on an <h3>, which defaults to the sans.
 export const CARD_HEADING = {
   margin: '0 0 8px',
+  fontFamily: 'var(--font-display)',
   fontSize: '16px',
-  fontWeight: 600,
+  fontWeight: 500,
+  letterSpacing: '-0.024em',
   lineHeight: 1.4,
   color: 'var(--ink)',
 } as const

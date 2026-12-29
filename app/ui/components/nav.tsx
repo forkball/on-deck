@@ -110,6 +110,7 @@ export function Nav(
                   padding: '6px 12px',
                   borderRadius: 'var(--radius-pill)',
                   whiteSpace: 'nowrap',
+                  '&:hover': { color: 'var(--accent)' },
                 })}
               >
                 Log in
