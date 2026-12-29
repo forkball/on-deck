@@ -7,6 +7,7 @@ import { routes } from '../../routes.ts'
 import { withReturnTo } from '../back-link.ts'
 import { Link } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
+import { stackList } from '../shared/stack.ts'
 import { formatDay } from './dates.ts'
 
 // 'list' is a full-width row, everything on one line, the way the
@@ -37,12 +38,14 @@ export function RunListItem(handle: Handle<RunListItemProps>) {
     const feed = variant === 'feed'
     const date = formatDay(run.createdAt)
 
+    const ui = mediaTypeUiFor(run.mediaType)
+
     return (
       <li
         mix={css({
           // Flex either way, which also drops the list item's marker.
           display: 'flex',
-          ...card({ padding: feed ? 'tight' : 'row' }),
+          ...card({ padding: feed ? 'tight' : 'row', edge: ui.hue }),
           ...(feed
             ? { flexDirection: 'column' }
             : {
@@ -53,7 +56,6 @@ export function RunListItem(handle: Handle<RunListItemProps>) {
         })}
       >
         <Link href={runHref(run.id, returnTo)}>
-          {run.isLucky && '🎲 '}
           <strong>{run.name || date}</strong>
           {!feed && (run.name ? <> — {date}</> : <> — {run.groupLabel}</>)}
         </Link>
@@ -98,16 +100,7 @@ export function RunList(handle: Handle<RunListProps>) {
     const { runs, variant = 'list', returnTo } = handle.props
 
     return (
-      <ul
-        mix={css({
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: variant === 'feed' ? '8px' : '12px',
-        })}
-      >
+      <ul mix={css(stackList(variant === 'feed' ? 2 : 3))}>
         {runs.map((run) => (
           <RunListItem key={run.id} run={run} variant={variant} returnTo={returnTo} />
         ))}

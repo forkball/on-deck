@@ -10,6 +10,7 @@ import { WatchedListItem } from '../ui/components/watched-list-item.tsx'
 import { formatDayRange } from '../ui/components/dates.ts'
 import { DisclosureChevron } from '../ui/shared/collapsible.tsx'
 import { PHONE } from '../ui/shared/breakpoints.ts'
+import { stackList } from '../ui/shared/stack.ts'
 
 // The id the list is reached by. The auto-loader appends to it from the browser
 // and the fragment route renders rows for it, so the two have to agree on a
@@ -119,13 +120,10 @@ const GROUP_STYLE = css({
 })
 
 const GROUP_BODY_STYLE = css({
-  listStyle: 'none',
+  ...stackList(3),
   margin: '12px 0 0',
-  padding: '0 0 0 12px',
+  paddingLeft: '12px',
   borderLeft: '2px solid var(--rule-soft)',
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '12px',
 })
 
 // A run of one person's rows folded behind a divider — see feedGroups.ts for
@@ -195,17 +193,7 @@ export function FeedRows(handle: Handle<{ items: FeedItem[] }>) {
 
 export function FeedList(handle: Handle<{ items: FeedItem[] }>) {
   return () => (
-    <ul
-      id={FEED_LIST_ID}
-      mix={css({
-        listStyle: 'none',
-        margin: 0,
-        padding: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-      })}
-    >
+    <ul id={FEED_LIST_ID} mix={css(stackList(3))}>
       <FeedRows items={handle.props.items} />
     </ul>
   )

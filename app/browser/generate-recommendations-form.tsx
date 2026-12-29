@@ -25,6 +25,7 @@ import {
   Select,
   TextInput,
 } from '../ui/shared/form-controls.tsx'
+import { Badge } from '../ui/shared/badge.tsx'
 import { card } from '../ui/shared/card.ts'
 import { capitalize } from '../ui/shared/capitalize.ts'
 
@@ -173,17 +174,6 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         noFriendsPicked ||
         (isLucky ? luckyBlockedBy.length > 0 : !hasSource || blockedBy.length > 0)
 
-      const runsPill = css({
-        display: 'inline-block',
-        // Inside the option's label, so this is its distance from the words.
-        marginLeft: '10px',
-        padding: '2px 8px',
-        borderRadius: '999px',
-        border: '1px solid var(--rule)',
-        fontSize: '11px',
-        color: 'var(--soft)',
-      })
-
       // Settings falls into sections — what taste picks are drawn from, what
       // narrows them, and what only a group has — each under a heading that
       // reads as part of the panel rather than a second caps section label.
@@ -243,9 +233,9 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
             >
               A shortlist
               {runsRemaining != null && runsLimit != null && (
-                <span mix={runsPill}>
+                <Badge tone="accent" mix={css({ marginLeft: '10px' })}>
                   {runsRemaining}/{runsLimit} runs left today
-                </span>
+                </Badge>
               )}
             </RadioOption>
             <RadioOption
@@ -497,7 +487,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                 ? 'Drawing…'
                 : 'Starting…'
               : isLucky
-                ? `🎲 Draw today's pick`
+                ? "Draw today's pick"
                 : 'Get recommendations'}
           </Button>
         </form>

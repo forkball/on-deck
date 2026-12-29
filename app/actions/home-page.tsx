@@ -79,7 +79,7 @@ function LuckyPickCta() {
         data-rmx-document=""
         mix={css({ display: 'inline-block', marginTop: '12px' })}
       >
-        🎲 Draw today's pick
+        Draw today's pick
       </ButtonLink>
     </div>
   )
@@ -159,7 +159,7 @@ export function HomePage(handle: Handle<HomePageProps>) {
           <ButtonLink href={routes.media.href()} mix={CTA_BUTTON}>
             Search for media
           </ButtonLink>
-          <ButtonLink href={routes.recommendations.index.href()} mix={CTA_BUTTON}>
+          <ButtonLink href={routes.recommendations.index.href()} variant="primary" mix={CTA_BUTTON}>
             Get recommendations
           </ButtonLink>
         </div>

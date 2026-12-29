@@ -2,6 +2,7 @@ import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 
 import { FloatingDropdownCloser } from '../../browser/floating-dropdown-closer.tsx'
+import { popover } from '../shared/card.ts'
 import { buttonFrameClass } from '../shared/form-controls.tsx'
 
 // Native <details>/<summary>, so many can exist independently on one page —
@@ -54,12 +55,9 @@ export function FloatingDropdown(
             top: 'calc(100% + 4px)',
             ...(align === 'right' ? { right: 0 } : { left: 0 }),
             zIndex: 10,
-            backgroundColor: 'var(--paper)',
-            border: '1px solid var(--text)',
-            borderRadius: '8px',
             padding: '12px',
             minWidth: '240px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+            ...popover(),
           })}
         >
           {children}

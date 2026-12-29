@@ -18,7 +18,7 @@ function modalStyle(id: string): CSSStyle {
       display: 'none',
       position: 'fixed',
       inset: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      backgroundColor: 'var(--scrim)',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '16px',

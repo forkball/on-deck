@@ -47,22 +47,34 @@ export interface CardOptions {
 
 export function card({ padding = 'panel', tone = 'plain', edge }: CardOptions = {}) {
   return {
+    background: 'var(--paper)',
     border: '1px solid var(--rule)',
     ...(edge ? { borderLeft: `4px solid ${edge}` } : {}),
-    borderRadius: '8px',
+    borderRadius: 'var(--radius-md)',
     padding: PADDING[padding],
+    boxShadow: 'var(--shadow-card)',
     ...TONE[tone],
   }
 }
 
+// A floating menu or suggestion panel: elevated above the page with a crisp
+// border and warm shadow. Spread beside positioning rules at the call site.
+export function popover() {
+  return {
+    backgroundColor: 'var(--paper)',
+    border: '1px solid var(--rule)',
+    borderRadius: 'var(--radius-md)',
+    boxShadow: 'var(--shadow-popover)',
+  }
+}
+
 // The heading at the top of a card ("Where to watch", "Cast", "Steam"):
-// smaller than a page's section <h2>, which stays UIkit's, and bolder, so it
-// names the panel rather than reading as another section of the page. The
-// level (<h2> or <h3>) is the call site's, by where the card sits.
+// smaller than a page's section <h2>, which stays Fraunces, and semibold so it
+// names the panel rather than reading as another section of the page.
 export const CARD_HEADING = {
   margin: '0 0 8px',
   fontSize: '16px',
   fontWeight: 600,
   lineHeight: 1.4,
-  color: 'var(--text)',
+  color: 'var(--ink)',
 } as const

@@ -24,7 +24,7 @@ export interface LuckyPickPageProps {
   errorLink?: ErrorLink
 }
 
-// The dedicated home for the "🎲 Draw today's pick" call to action, so it
+// The dedicated home for the "Draw today's pick" call to action, so it
 // skips the general recommendations page's shortlist-only questions.
 export function LuckyPickPage(handle: Handle<LuckyPickPageProps>) {
   return () => {
@@ -42,7 +42,7 @@ export function LuckyPickPage(handle: Handle<LuckyPickPageProps>) {
     const ui = MEDIA_TYPE_UI[mediaType]
 
     return (
-      <Page title="Today's lucky pick" heading="🎲 Today's lucky pick" displayName={displayName}>
+      <Page title="Today's lucky pick" heading="Today's lucky pick" displayName={displayName}>
         <p mix={css({ margin: 0, color: 'var(--soft)' })}>
           One thing to watch, read or play — no filters, nothing to decide.
         </p>
