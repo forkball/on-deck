@@ -445,7 +445,12 @@ export function LandingPage() {
                   transform: 'rotate(-3deg)',
                 })}
               >
-                <img src="https://covers.openlibrary.org/b/id/11481354-L.jpg" alt="" mix={coverImgStyle} />
+                <img
+                  loading="lazy"
+                  src="https://covers.openlibrary.org/b/id/11481354-L.jpg"
+                  alt=""
+                  mix={coverImgStyle}
+                />
               </figure>
               <figure
                 mix={css({
@@ -457,6 +462,7 @@ export function LandingPage() {
                 })}
               >
                 <img
+                  loading="lazy"
                   src="https://image.tmdb.org/t/p/w500/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg"
                   alt=""
                   mix={coverImgStyle}
@@ -592,6 +598,7 @@ export function LandingPage() {
                 })}
               >
                 <img
+                  loading="lazy"
                   src={item.src}
                   alt={`${item.title} cover`}
                   mix={css({
