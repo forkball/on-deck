@@ -4,6 +4,7 @@ import { css } from 'remix/component'
 import type { getUserInteractionForItem } from '../../data/mediaItems.ts'
 import type { MediaItem } from '../../data/schema.ts'
 import { Collapsible } from '../shared/collapsible.tsx'
+import { stackList } from '../shared/stack.ts'
 import { MediaTabLinks } from '../components/media-tab-links.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
@@ -56,11 +57,6 @@ function summarize(overview: string): string {
   const cut = text.slice(0, SUMMARY_MAX)
   const lastSpace = cut.lastIndexOf(' ')
   return `${(lastSpace > SUMMARY_MAX * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
-}
-
-// A plain list of cards, one under another.
-function stack(gap: string) {
-  return css({ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap })
 }
 
 // What every card on the page needs to know besides its own item.
@@ -118,7 +114,7 @@ export function MediaSearchPage(handle: Handle<MediaSearchPageProps>) {
             <h2>
               Results <HeadingCount count={results.length} />
             </h2>
-            <ul id="search-results" mix={stack('16px')}>
+            <ul id="search-results" mix={css(stackList(4))}>
               {results.map(({ result, issues }) => (
                 <ResultCard key={result.id} item={result} issues={issues} ctx={ctx} />
               ))}
@@ -173,7 +169,7 @@ function IssueList(handle: Handle<{ issues: MediaItem[]; ctx: ResultContext }>) 
     return (
       <div class="issue-list">
         <Collapsible summary={issuesLabel(issues, ctx)}>
-          <ul mix={[stack('12px'), css({ marginTop: '12px' })]}>
+          <ul mix={css({ ...stackList(3), marginTop: '12px' })}>
             {issues.map((issue) => (
               <ResultCard key={issue.id} item={issue} ctx={ctx} />
             ))}

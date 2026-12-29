@@ -4,6 +4,7 @@ import { css } from 'remix/component'
 import { routes } from '../routes.ts'
 import { Page } from '../ui/components/page.tsx'
 import { ButtonLink } from '../ui/shared/form-controls.tsx'
+import { stackList } from '../ui/shared/stack.ts'
 
 interface CuratedCover {
   title: string
@@ -499,16 +500,7 @@ export function LandingPage() {
             </div>
           </div>
 
-          <ul
-            mix={css({
-              listStyle: 'none',
-              margin: 0,
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            })}
-          >
+          <ul mix={css({ ...stackList(1), gap: 0, justifyContent: 'space-between' })}>
             <FeatureChapter
               first
               title="Log it all together"

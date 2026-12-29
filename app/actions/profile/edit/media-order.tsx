@@ -4,6 +4,7 @@ import { css } from 'remix/component'
 import { ACTIVE_MEDIA_TYPES, MEDIA_TYPE_UI, type ActiveMediaType } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
 import { Button } from '../../../ui/shared/form-controls.tsx'
+import { stackList } from '../../../ui/shared/stack.ts'
 
 export interface MediaOrderProps {
   // Already through parseMediaOrder: every type, once.
@@ -33,16 +34,7 @@ export function MediaOrder(handle: Handle<MediaOrderProps>) {
           Tab order on search, recommendations and profiles. The first opens by default.
         </p>
         <form method="post" action={routes.profile.mediaOrder.href()}>
-          <ol
-            mix={css({
-              listStyle: 'none',
-              margin: '0 0 16px',
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-            })}
-          >
+          <ol mix={css({ ...stackList(2), marginBottom: '16px' })}>
             {order.map((type, index) => {
               const label = MEDIA_TYPE_UI[type].tabLabel
               return (

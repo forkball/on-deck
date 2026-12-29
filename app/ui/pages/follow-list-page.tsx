@@ -7,6 +7,7 @@ import type { User } from '../../data/schema.ts'
 import { displayLabel } from '../../data/users.ts'
 import { Page } from '../components/page.tsx'
 import { UserCard } from '../components/user-card.tsx'
+import { stackList } from '../shared/stack.ts'
 
 export interface FollowListPageProps {
   title: string
@@ -38,16 +39,7 @@ export function FollowListPage(handle: Handle<FollowListPageProps>) {
         {users.length === 0 ? (
           <p>{emptyMessage}</p>
         ) : (
-          <ul
-            mix={css({
-              listStyle: 'none',
-              margin: 0,
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-            })}
-          >
+          <ul mix={css(stackList(4))}>
             {users.map((user) => {
               const following = followingByUserId.get(user.id) ?? false
               const isViewer = user.id === viewerId
