@@ -18,8 +18,8 @@ export async function copyableItems(db: Db, hrefs: string[]): Promise<MediaItem[
   return items.filter((item) => catalogPageFor(item))
 }
 
-export function sourceLinks(items: MediaItem[]): string | undefined {
-  return items.flatMap((item) => catalogPageFor(item)?.url ?? []).join('\n') || undefined
+export function sourceLinks(items: MediaItem[]): string {
+  return items.flatMap((item) => catalogPageFor(item)?.url ?? []).join('\n')
 }
 
 const COPY = 'copy'
@@ -45,7 +45,7 @@ export async function telegramCopyForm(db: Db, hrefs: string[], action?: string)
       reason: '',
       href: appLink(mediaTypeUiFor(item.type).hrefs.show(item.id)),
     })),
-    code: sourceLinks(items.filter((_, index) => isChosen(index))),
+    code: sourceLinks(items.filter((_, index) => isChosen(index))) || undefined,
     buttons: [
       ...items.map((item, index) => ({
         label: `${isChosen(index) ? '✅' : '⬜'} ${titleOf(item)}`,
