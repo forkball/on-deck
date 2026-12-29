@@ -3,7 +3,7 @@ import { createController } from 'remix/router'
 
 import { discordConfig, telegramConfig } from '../../chatBots/config.ts'
 import { answerDiscord, isFromDiscord } from '../../chatBots/discord.ts'
-import { sendReplyNow } from '../../chatBots/send.ts'
+import { sendReplyNow, telegramUsername } from '../../chatBots/send.ts'
 import { handleTelegramUpdate, isFromTelegram } from '../../chatBots/telegram.ts'
 import { logger } from '../../log.ts'
 import { routes } from '../../routes.ts'
@@ -53,7 +53,7 @@ export default createController(routes.bots, {
       }
 
       const update = parseJson(await context.request.text())
-      inBackground(handleTelegramUpdate(context.get(Database), update, config.botUsername, sendReplyNow))
+      inBackground(handleTelegramUpdate(context.get(Database), update, telegramUsername, sendReplyNow))
       // Anything but a 2xx is sent again.
       return new Response(null, { status: 204 })
     },

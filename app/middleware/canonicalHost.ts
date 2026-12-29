@@ -13,6 +13,8 @@ export function canonicalHost(canonical = process.env.CANONICAL_HOST): Middlewar
     const url = new URL(context.request.url)
     const isAlias = url.hostname === `www.${canonical}` || url.hostname.endsWith('.fly.dev')
     if (!isAlias) return next()
+    // Telegram counts a redirect as a failed delivery, and the bot goes silent.
+    if (url.pathname.startsWith('/bots/')) return next()
 
     // 308 keeps the method and body, so a form posted mid-switch still lands.
     url.protocol = 'https:'

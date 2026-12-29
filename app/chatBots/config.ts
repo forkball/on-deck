@@ -20,7 +20,6 @@ export interface DiscordConfig {
 
 export interface TelegramConfig {
   botToken: string
-  botUsername: string
   // What Telegram sends with every update to prove it is Telegram. Derived from
   // the token, which only the two of us hold, so there is one less to set.
   webhookSecret: string
@@ -42,10 +41,9 @@ export function discordConfig(): DiscordConfig | null {
 
 export function telegramConfig(): TelegramConfig | null {
   const botToken = read('TELEGRAM_BOT_TOKEN')
-  const botUsername = read('TELEGRAM_BOT_USERNAME')?.replace(/^@/, '')
-  if (!botToken || !botUsername || !linksWork()) return null
+  if (!botToken || !linksWork()) return null
   const webhookSecret = createHmac('sha256', botToken).update('on-deck-webhook').digest('hex')
-  return { botToken, botUsername, webhookSecret }
+  return { botToken, webhookSecret }
 }
 
 export function isBotConfigured(platform: ChatPlatform): boolean {
@@ -56,7 +54,7 @@ export function isBotConfigured(platform: ChatPlatform): boolean {
 export function warnAboutPartialConfig(): void {
   const wanted: [ChatPlatform, string[]][] = [
     ['discord', ['DISCORD_APPLICATION_ID', 'DISCORD_PUBLIC_KEY', 'DISCORD_BOT_TOKEN', 'APP_URL']],
-    ['telegram', ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_BOT_USERNAME', 'APP_URL']],
+    ['telegram', ['TELEGRAM_BOT_TOKEN', 'APP_URL']],
   ]
   for (const [platform, names] of wanted) {
     const started = names.some((name) => name !== 'APP_URL' && read(name))

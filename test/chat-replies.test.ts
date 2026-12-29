@@ -50,13 +50,15 @@ describe('writing a chat reply', () => {
 
 describe('Telegram commands', () => {
   it('reads a command with or without the bot named', () => {
-    const expected = { name: 'recommend', argument: 'movies new' }
-    assert.deepEqual(parseTelegramCommand('/recommend movies new', 'OnDeckBot'), expected)
-    assert.deepEqual(parseTelegramCommand('/recommend@ondeckbot movies new', 'OnDeckBot'), expected)
+    const expected = { name: 'recommend', addressee: null, argument: 'movies new' }
+    assert.deepEqual(parseTelegramCommand('/recommend movies new'), expected)
+    assert.deepEqual(parseTelegramCommand('/recommend@OnDeckBot  movies new'), {
+      ...expected,
+      addressee: 'OnDeckBot',
+    })
   })
 
-  it('ignores another bot’s command and ordinary text', () => {
-    assert.equal(parseTelegramCommand('/recommend@OtherBot movies', 'OnDeckBot'), null)
-    assert.equal(parseTelegramCommand('recommend movies', 'OnDeckBot'), null)
+  it('ignores ordinary text', () => {
+    assert.equal(parseTelegramCommand('recommend movies'), null)
   })
 })

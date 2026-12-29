@@ -103,17 +103,17 @@ async function handlePress(
 
 export interface TelegramCommand {
   name: string
+  // The bot it names, if it names one.
+  addressee: string | null
   argument: string
 }
 
-// "/recommend@OnDeckBot movies new". Null for anything else, including a
-// command meant for another bot in the same group.
-export function parseTelegramCommand(text: string, botUsername: string): TelegramCommand | null {
+// "/recommend@OnDeckBot movies new". Null for anything else.
+export function parseTelegramCommand(text: string): TelegramCommand | null {
   const match = /^\/(\w+)(?:@(\w+))?(?:\s+([\s\S]*))?$/.exec(text.trim())
   if (!match) return null
-  const [, name, addressee, argument = ''] = match
-  if (addressee && addressee.toLowerCase() !== botUsername.toLowerCase()) return null
-  return { name: name.toLowerCase(), argument: argument.trim() }
+  const [, name, addressee = null, argument = ''] = match
+  return { name: name.toLowerCase(), addressee, argument: argument.trim() }
 }
 
 const EXAMPLES = ACTIVE_MEDIA_TYPES.map((type) => `/recommend ${MEDIA_TYPE_UI[type].slug}`).join('\n')
@@ -125,7 +125,7 @@ const HELP: ChatReply = {
 export async function handleTelegramUpdate(
   db: Db,
   payload: unknown,
-  botUsername: string,
+  findUsername: () => Promise<string | null>,
   send: SendReply,
   pressCalls: TelegramPressCalls = PRESS_CALLS,
 ): Promise<void> {
@@ -136,8 +136,14 @@ export async function handleTelegramUpdate(
   if (!parsed.success) return
   const { message_id: messageId, from, chat, text } = parsed.value.message
 
-  const command = parseTelegramCommand(text, botUsername)
+  const command = parseTelegramCommand(text)
   if (!command) return
+  if (command.addressee) {
+    // A group can hold other bots. Not knowing this one's name is no reason to
+    // stay silent.
+    const username = await findUsername()
+    if (username && username.toLowerCase() !== command.addressee.toLowerCase()) return
+  }
 
   const target: ReplyTarget = { platform: 'telegram', chatId: chat.id, messageId }
   const reply = await answer().catch((error: unknown): ChatReply => {

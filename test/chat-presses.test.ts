@@ -207,7 +207,7 @@ describe('pressing a button', { skip: skipWithoutDatabase }, () => {
             },
           },
         },
-        'OnDeckBot',
+        async () => 'OnDeckBot',
         async (_target, reply) => void sent.push(reply),
         {
           end: async (_id, notice) => void ended.push(notice),
