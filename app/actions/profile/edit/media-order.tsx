@@ -27,7 +27,7 @@ export function MediaOrder(handle: Handle<MediaOrderProps>) {
     const isDefault = order.every((type, index) => type === ACTIVE_MEDIA_TYPES[index])
 
     return (
-      <section mix={css({ maxWidth: '480px' })}>
+      <section>
         <h2>Media order</h2>
         <p mix={css({ margin: '0 0 16px', color: 'var(--soft)' })}>
           The order the Movies, TV, Books and Games tabs come in on search, recommendations and profiles. The

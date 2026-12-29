@@ -73,7 +73,7 @@ function TasteProfileSettingsForm(handle: Handle<{ settings: TasteProfileSetting
 
     // No top margin: the tab bar above supplies the separation.
     return (
-      <section mix={css({ maxWidth: '480px' })}>
+      <section>
         <h2>What my taste profiles are written from</h2>
         <p mix={css({ margin: '0 0 16px', color: 'var(--soft)' })}>
           Unlike the bio above, these do change your recommendations — they decide what gets read of your log
@@ -129,8 +129,6 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
     const { values, errors, confirming, settings, saved, displayName, connections, mediaOrder, activeTab } =
       handle.props
 
-    // The default width, like the profile page, so this heading lands on the same
-    // left edge as the name it edits. The form keeps its own narrower measure.
     return (
       <Page heading="Settings" displayName={displayName}>
         {saved && <Toast message="Taste settings saved." />}
@@ -149,12 +147,7 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
                 <form
                   method="post"
                   action={routes.profile.edit.update.href()}
-                  mix={css({
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '16px',
-                    maxWidth: '480px',
-                  })}
+                  mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
                 >
                   <input type="hidden" name="_method" value="PUT" />
                   <Field
