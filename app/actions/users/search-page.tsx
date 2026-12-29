@@ -39,7 +39,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
           suggestHref={routes.users.suggest.href()}
           pickHrefTemplate={routes.users.show.href({ userId: SUGGESTION_KEY_PLACEHOLDER })}
           label="Search users"
-          placeholder="Search for a person…"
+          placeholder="Search for a user…"
         />
 
         {query && results.length === 0 && <p>No one found for "{query}".</p>}
