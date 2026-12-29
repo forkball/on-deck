@@ -6,6 +6,7 @@ import { routes } from '../../../routes.ts'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, ButtonLink, Link, TextInput } from '../../../ui/shared/form-controls.tsx'
 import { card, CARD_HEADING } from '../../../ui/shared/card.ts'
+import { Modal } from '../../../ui/components/modal.tsx'
 import { FloatingDropdown } from '../../../ui/components/floating-dropdown.tsx'
 import { MoreIcon } from '../../../ui/components/trigger-icons.tsx'
 import { formatDay } from '../../../ui/components/dates.ts'
@@ -140,24 +141,38 @@ function LetterboxdRow(handle: Handle<{ connection: LetterboxdConnection }>) {
 
     if (!username) {
       return (
-        <ConnectionRow name="Letterboxd">
-          {error && <p mix={ERROR}>{error}</p>}
-          <p mix={LINE}>
-            Adds new diary entries, with ratings and reviews. For earlier films, use the{' '}
-            <Link href={importHref}>Letterboxd import</Link>.
-          </p>
-          <form
-            method="post"
-            action={letterboxd.connect.href()}
-            mix={css({ display: 'flex', alignItems: 'flex-end', gap: '12px', marginTop: '12px' })}
-          >
-            <Field label="Letterboxd username" mix={css({ maxWidth: '280px' })}>
-              <TextInput name="username" placeholder="yourname" autocomplete="off" spellcheck={false} />
-            </Field>
-            <Button type="submit" mix={css({ flex: 'none' })}>
-              Connect
-            </Button>
-          </form>
+        <ConnectionRow
+          name="Letterboxd"
+          action={
+            // Opens on a refused username, which comes back as a redirect here.
+            <Modal
+              id="connect-letterboxd"
+              triggerLabel="Connect"
+              title="Connect Letterboxd"
+              defaultOpen={!!error}
+            >
+              <form
+                method="post"
+                action={letterboxd.connect.href()}
+                mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
+              >
+                <Field label="Letterboxd username" error={error}>
+                  <TextInput name="username" required autocomplete="off" spellcheck={false} />
+                </Field>
+                <p mix={LINE}>
+                  This adds films from now on. For earlier ones,{' '}
+                  <Link href={importHref}>import your export</Link>.
+                </p>
+                <div>
+                  <Button type="submit" variant="primary">
+                    Connect
+                  </Button>
+                </div>
+              </form>
+            </Modal>
+          }
+        >
+          <p mix={LINE}>Adds films as you log them in your diary</p>
         </ConnectionRow>
       )
     }
@@ -217,10 +232,7 @@ function SteamRow(handle: Handle<{ connection: SteamConnection }>) {
           }
         >
           {error && <p mix={ERROR}>{error}</p>}
-          <p mix={LINE}>Lets you import the games you own and your playtime.</p>
-          <p mix={NOTE}>
-            Set <strong>Game details</strong> to Public in your Steam privacy settings first.
-          </p>
+          <p mix={LINE}>Imports your games and playtime when you ask</p>
         </ConnectionRow>
       )
     }
@@ -289,7 +301,9 @@ export function Connections(handle: Handle<ConnectionsProps>) {
     return (
       <section>
         <h2 mix={css({ marginTop: 0 })}>Connected accounts</h2>
-        <p mix={INTRO}>Disconnecting an account keeps your log.</p>
+        {(letterboxd.username || steam.steamId) && (
+          <p mix={INTRO}>Disconnecting an account keeps your log.</p>
+        )}
         <div mix={GROUP}>
           <LetterboxdRow connection={letterboxd} />
           <SteamRow connection={steam} />
