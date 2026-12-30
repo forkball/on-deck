@@ -26,7 +26,6 @@ import {
   Select,
   TextInput,
 } from '../ui/shared/form-controls.tsx'
-import { Badge } from '../ui/shared/badge.tsx'
 import { card } from '../ui/shared/card.ts'
 import { capitalize } from '../ui/shared/capitalize.ts'
 
@@ -46,12 +45,9 @@ export type GenerateRecommendationsFormProps = {
   multiplayerTypes: string[]
   platforms: string[]
   seriesTypes: string[]
-  // "1 of 3 runs left today", already phrased — the fallback once the cap is
-  // spent (or for an account with no cap, where it's empty). While runs
-  // remain, runsRemaining/runsLimit take over so the count renders as a pill.
-  runsLeftLabel: string
-  runsRemaining?: number
-  runsLimit?: number
+  // Why a shortlist can't be run, already phrased, once the daily cap is
+  // spent. Empty while runs remain, or for an account with no cap.
+  runsSpentLabel: string
   generateHref: string
   luckyHref: string
   // The page a list to rank is made on.
@@ -123,9 +119,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         multiplayerTypes,
         platforms,
         seriesTypes,
-        runsLeftLabel,
-        runsRemaining,
-        runsLimit,
+        runsSpentLabel,
         generateHref,
         luckyHref,
         rankHref,
@@ -213,14 +207,9 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                 runKind = 'shortlist'
                 void handle.update()
               })}
-              hint={runsRemaining == null && runsLeftLabel && `${runsLeftLabel}.`}
+              hint={runsSpentLabel && `${runsSpentLabel}.`}
             >
               A shortlist
-              {runsRemaining != null && runsLimit != null && (
-                <Badge tone="accent" mix={css({ marginLeft: '10px' })}>
-                  {runsRemaining}/{runsLimit} runs left today
-                </Badge>
-              )}
             </RadioOption>
             <RadioOption
               name="run_kind"

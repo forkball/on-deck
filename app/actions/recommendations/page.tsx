@@ -48,7 +48,7 @@ export interface RecommendationsPageProps {
   platforms: string[]
   seriesTypes: string[]
   displayName: string
-  // How much of the daily cap is left. Nothing is rendered for admins, who
+  // How much of the daily cap is left, mentioned only once it is spent. Admins
   // aren't capped — see data/recommendations/dailyLimit.ts.
   dailyRuns: DailyRunAllowance
   // Whether today's one-click draw is still available. The pick it produced is
@@ -198,9 +198,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
           mediaType={mediaType}
           mediaTypeLabel={ui.attributive}
           pluralNoun={ui.plural}
-          runsLeftLabel={runsLeftLabel(dailyRuns)}
-          runsRemaining={!dailyRuns.unlimited && dailyRuns.remaining > 0 ? dailyRuns.remaining : undefined}
-          runsLimit={!dailyRuns.unlimited && dailyRuns.remaining > 0 ? dailyRuns.limit : undefined}
+          runsSpentLabel={!dailyRuns.unlimited && dailyRuns.remaining === 0 ? runsLeftLabel(dailyRuns) : ''}
           sources={mediaOrder.map((type) => ({
             value: type,
             label: MEDIA_TYPE_UI[type].tabLabel,

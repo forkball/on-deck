@@ -252,7 +252,7 @@ export function Textarea(handle: Handle<Props<'textarea'>>) {
 // little differently — three ways, before these.
 //
 // `children` is the label: text, plus anything that belongs on its line (a
-// "runs left" pill, a "(soon)"). `hint` sits under the label, lined up with the
+// "(soon)"). `hint` sits under the label, lined up with the
 // label's text rather than the control, and outside the <label> so it stays
 // readable when the option is disabled and the label fades — it is often the
 // line saying why. Every other attribute reaches the <input>, `mix` included.
