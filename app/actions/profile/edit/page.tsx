@@ -1,8 +1,10 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
+import { getContext } from 'remix/middleware/async-context'
 
 import { BIO_MAX_LENGTH, USERNAME_HINT, USERNAME_MAX_LENGTH } from '../../../data/users.ts'
 import type { TasteProfileSettings } from '../../../data/recommendations/tasteProfile.ts'
+import { signedInUser } from '../../../middleware/auth.ts'
 import { Toast } from '../../../ui/components/toast.tsx'
 import type { ActiveMediaType } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
@@ -116,6 +118,12 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
   return () => {
     const { values, errors, confirming, settings, saved, displayName, connections, mediaOrder, activeTab } =
       handle.props
+    let isAdmin = false
+    try {
+      isAdmin = signedInUser(getContext())?.is_admin ?? false
+    } catch {
+      isAdmin = false
+    }
 
     return (
       <Page heading="Settings" displayName={displayName}>
@@ -132,61 +140,85 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
               id: PROFILE_TABS.profile,
               label: 'Profile',
               panel: (
-                <form
-                  method="post"
-                  action={routes.profile.edit.update.href()}
-                  mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
-                >
-                  <input type="hidden" name="_method" value="PUT" />
-                  <Field
-                    label="Email"
-                    error={errors?.email}
-                    hint="Others only see it if you have no username."
+                <>
+                  <form
+                    method="post"
+                    action={routes.profile.edit.update.href()}
+                    mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
                   >
-                    <TextInput type="email" name="email" required defaultValue={values.email} />
-                  </Field>
-                  <Field label="Username" error={errors?.display_name} hint={USERNAME_HINT}>
-                    <TextInput
-                      name="display_name"
-                      required
-                      maxLength={USERNAME_MAX_LENGTH}
-                      defaultValue={values.display_name}
-                    />
-                  </Field>
-                  <Field label="Bio" error={errors?.bio}>
-                    <Textarea
-                      name="bio"
-                      rows={4}
-                      maxLength={BIO_MAX_LENGTH}
-                      defaultValue={values.bio}
-                      placeholder="Tell people a bit about yourself…"
-                    />
-                  </Field>
-                  <CheckboxOption
-                    name="is_private"
-                    defaultChecked={values.is_private}
-                    hint="Only followers see your bio and log. Anyone can still find you and see your follow counts."
-                  >
-                    Private profile
-                  </CheckboxOption>
-                  {/* Both handles are unique and reachable — changing either is
+                    <input type="hidden" name="_method" value="PUT" />
+                    <Field
+                      label="Email"
+                      error={errors?.email}
+                      hint="Others only see it if you have no username."
+                    >
+                      <TextInput type="email" name="email" required defaultValue={values.email} />
+                    </Field>
+                    <Field label="Username" error={errors?.display_name} hint={USERNAME_HINT}>
+                      <TextInput
+                        name="display_name"
+                        required
+                        maxLength={USERNAME_MAX_LENGTH}
+                        defaultValue={values.display_name}
+                      />
+                    </Field>
+                    <Field label="Bio" error={errors?.bio}>
+                      <Textarea
+                        name="bio"
+                        rows={4}
+                        maxLength={BIO_MAX_LENGTH}
+                        defaultValue={values.bio}
+                        placeholder="Tell people a bit about yourself…"
+                      />
+                    </Field>
+                    <CheckboxOption
+                      name="is_private"
+                      defaultChecked={values.is_private}
+                      hint="Only followers see your bio and log. Anyone can still find you and see your follow counts."
+                    >
+                      Private profile
+                    </CheckboxOption>
+                    {/* Both handles are unique and reachable — changing either is
                 what the password confirms. The modal lives inside this form,
                 so its box is one of these fields. */}
-                  <PasswordConfirmModal
-                    action="change your email or username"
-                    guardedFields={['email', 'display_name']}
-                    error={errors?.current_password}
-                    defaultOpen={confirming}
-                  />
-                  <div mix={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
-                    <Button type="submit" variant="primary">
-                      Save changes
-                    </Button>
-                    <Link href={routes.profile.password.index.href()} mix={css({ marginLeft: 'auto' })}>
-                      Change password
-                    </Link>
+                    <PasswordConfirmModal
+                      action="change your email or username"
+                      guardedFields={['email', 'display_name']}
+                      error={errors?.current_password}
+                      defaultOpen={confirming}
+                    />
+                    <div mix={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
+                      <Button type="submit" variant="primary">
+                        Save changes
+                      </Button>
+                      <Link href={routes.profile.password.index.href()} mix={css({ marginLeft: 'auto' })}>
+                        Change password
+                      </Link>
+                    </div>
+                  </form>
+                  {/* The header dropdown is hidden on phones, so signing out and
+                    reaching Admin live here under Settings as well. */}
+                  <div
+                    mix={css({
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '16px',
+                      flexWrap: 'wrap',
+                      marginTop: '28px',
+                      paddingTop: '20px',
+                      borderTop: '1px solid var(--rule)',
+                    })}
+                  >
+                    <form method="post" action={routes.auth.logout.href()}>
+                      <Button type="submit">Log out</Button>
+                    </form>
+                    {isAdmin && (
+                      <Link href={routes.admin.index.href()} mix={css({ marginLeft: 'auto' })}>
+                        Admin
+                      </Link>
+                    )}
                   </div>
-                </form>
+                </>
               ),
             },
             {

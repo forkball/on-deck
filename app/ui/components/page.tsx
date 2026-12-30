@@ -11,10 +11,26 @@ import { Link } from '../shared/form-controls.tsx'
 // The nav sets the width of an app page, so content lines up with the bar
 // above it. `narrow` is for a lone form; `wide` lets the landing page breathe.
 const MAIN_STYLES = {
-  default: css({ maxWidth: NAV_WIDTH, margin: '0 auto', padding: '32px 24px 56px' }),
-  narrow: css({ maxWidth: 'var(--width-narrow)', margin: '0 auto', padding: '32px 24px 56px' }),
+  default: css({
+    maxWidth: NAV_WIDTH,
+    margin: '0 auto',
+    padding: '32px 24px 56px',
+    [PHONE]: { padding: '24px 20px 56px' },
+  }),
+  narrow: css({
+    maxWidth: 'var(--width-narrow)',
+    margin: '0 auto',
+    padding: '32px 24px 56px',
+    [PHONE]: { padding: '24px 20px 56px' },
+  }),
   wide: css({ width: '100%' }),
 }
+
+// Signed-in phones carry a fixed bottom navigation bar; holding its height in
+// the flow keeps the end of every page scrollable out from under it.
+const MOBILE_NAV_CLEARANCE = css({
+  [PHONE]: { paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' },
+})
 
 const backStyle = css({ margin: '0 0 16px' })
 
@@ -110,16 +126,23 @@ export function Page(handle: Handle<PageProps>) {
     }
 
     const isLanding = chrome === 'landing'
+    const authed = displayName !== undefined
 
     return (
       <Document title={title ?? undefined} head={head}>
         <Nav
-          authed={displayName !== undefined}
+          authed={authed}
           displayName={displayName}
           width={isLanding ? 'var(--width-wide)' : NAV_WIDTH}
           overlay={isLanding}
         />
-        <main mix={MAIN_STYLES[isLanding ? 'wide' : width]}>
+        <main
+          mix={
+            authed
+              ? [MAIN_STYLES[isLanding ? 'wide' : width], MOBILE_NAV_CLEARANCE]
+              : MAIN_STYLES[isLanding ? 'wide' : width]
+          }
+        >
           {back && (
             <p mix={backStyle}>
               <Link href={back.href} tapArea>
