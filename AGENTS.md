@@ -125,6 +125,8 @@ where things are and the rules that reach across modules.
   - `imports/`: the Letterboxd, Goodreads and Steam importers, staged as a batch
     the member reviews before it is saved
   - `recommendations/`: the generation pipeline and the daily lucky pick
+  - `rankings/`: putting a list someone already has in order for a group, run
+    through the recommendation queue
   - `tasteVerdicts/`: "Would I like this?" on a detail page, one title
     weighed against the member's taste profile
   - `chat/`: members' linked chat accounts, and the messages waiting on a run
@@ -180,7 +182,8 @@ importing anything from `app/browser/` that is not a client entry.
 
 - Anything that starts an ordinary recommendation run goes through `requestRun`
   (`recommendations/requestRun.ts`), which holds the daily limit and the other
-  checks. Calling `enqueueJob` directly skips them.
+  checks. Calling `enqueueJob` directly skips them. Ranking a list goes through
+  `requestRanking` (`rankings/request.ts`), which shares that limit.
 - **Duplication** becomes a component or a function, not a copy. The second
   time something would be written out — markup, a look, a lookup table, a
   helper — extract it and have both places use it: a component if it renders, a

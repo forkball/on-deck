@@ -69,6 +69,7 @@ export type GenerationProgressProps = {
   // Where a run that came back with nothing sends someone: the form they set the
   // filters on. Passed in because a client entry can't reach routes.ts.
   formHref: string
+  formLabel: string
   // Offered beside it, for someone done with recommendations for now.
   homeHref: string
   initialLabel: string
@@ -191,7 +192,7 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
 
     function giveUp() {
       stopped = {
-        message: 'Lost contact with the server. Your picks are probably still being put together.',
+        message: 'Lost contact with the server. It is probably still working on this.',
         failed: false,
         reload: true,
       }
@@ -224,7 +225,7 @@ export const GenerationProgress = clientEntry<GenerationProgressProps>(
             {stopped.reload ? (
               <Link href="">Reload to check</Link>
             ) : (
-              <Link href={handle.props.formHref}>Back to recommendations</Link>
+              <Link href={handle.props.formHref}>{handle.props.formLabel}</Link>
             )}
             <Link href={handle.props.homeHref}>Home</Link>
           </p>

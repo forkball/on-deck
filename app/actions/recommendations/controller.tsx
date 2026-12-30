@@ -7,8 +7,6 @@ import { redirect } from 'remix/response/redirect'
 
 import { getCatalogProvider } from '../../data/catalog/provider.ts'
 import type { Db } from '../../data/db.ts'
-import { listFollowedUsers, listFollowingIds } from '../../data/follows.ts'
-import { loadLoggedTypesByUser } from '../../data/mediaItems.ts'
 import { getDailyRunAllowance } from '../../data/recommendations/dailyLimit.ts'
 import { enqueueJob, getJob, phaseLabels, type GenerationJob } from '../../data/recommendations/jobs.ts'
 import { getLuckyState, LUCKY_RUN_NAME, luckySpentMessage } from '../../data/recommendations/lucky.ts'
@@ -40,6 +38,15 @@ import { GeneratingPage } from './generating-page.tsx'
 import { getUnconfirmedRun, listUnconfirmedRuns } from '../../data/recommendations/unconfirmed.ts'
 import { UnconfirmedRunPage } from './unconfirmed-page.tsx'
 import type { ErrorLink } from './error-notice.tsx'
+import {
+  friendIdsField,
+  loadFriendOptions,
+  loadFriendsWithLoggedTypes,
+  modeField,
+  NO_FRIENDS_PICKED_ERROR,
+  requestedFriendIds,
+  runInProgressLink,
+} from './group.ts'
 import { LuckyPickPage, type LuckyPickPageProps } from './lucky-page.tsx'
 import { RecommendationsPage, type RecommendationsPageProps } from './page.tsx'
 import { RecommendationRunPage } from './run-page.tsx'
@@ -58,19 +65,6 @@ const decadeField = f.field(
     .refine((value) => value === '' || /^\d{3}0$/.test(value), 'Expected a decade')
     .transform((value) => (value === '' ? undefined : Number(value))),
 )
-
-// Ticked friends. Ids that aren't integers are dropped rather than refused, and
-// the rest still have to be people this account follows — see requestedFriendIds.
-const friendIdsField = f.fields(
-  s
-    .array(s.string())
-    .transform((values) => [
-      ...new Set(values.map((value) => Number(value)).filter((id) => Number.isInteger(id))),
-    ]),
-  { name: 'friend_ids' },
-)
-
-const modeField = f.field(s.enum_(['self', 'group'] as const))
 
 const generateSchema = f.object({
   mode: modeField,
@@ -104,19 +98,6 @@ const luckySchema = f.object({
   friendIds: friendIdsField,
   origin: f.field(s.defaulted(s.string(), '')),
 })
-
-// Who the viewer can generate with, and which types each of them — and the
-// viewer — has logged: one query for everyone the picker can offer, so the form
-// can grey out a run before it's requested rather than after it's refused.
-// Both the index and the lucky page's pickers read it.
-async function loadFriendsWithLoggedTypes(db: Db, user: User) {
-  const friends = await listFollowedUsers(db, user.id)
-  const loggedByUser = await loadLoggedTypesByUser([user.id, ...friends.map((friend) => friend.id)])
-  return {
-    friends,
-    loggedTypesOf: (userId: number) => [...(loggedByUser.get(userId) ?? [])],
-  }
-}
 
 async function loadIndexData(db: Db, user: User, mediaType: ActiveMediaType) {
   const [allRuns, runsFromOthers, { friends, loggedTypesOf }, dailyRuns, lucky, unconfirmedRuns] =
@@ -168,39 +149,20 @@ function finishedHref(job: GenerationJob): string | null {
       { searchParams: { prunedOldest: job.prunedOldestRun ? 1 : null } },
     )
   }
+  if (job.rankingId != null) {
+    return routes.recommendations.rankings.show.href({ rankingId: String(job.rankingId) })
+  }
   if (job.unconfirmedRunId != null) {
     return routes.recommendations.unconfirmed.href({ unconfirmedId: String(job.unconfirmedRunId) })
   }
   return null
 }
 
-// The friend ids a run request names. `mode` decides whether the checkboxes
-// count at all: the shared form keeps every friend checkbox mounted and only
-// hides them, so a selection made and then switched away from is still in the
-// request.
-//
-// Narrowed to people this account actually follows. The picker only offers
-// those, so it costs nothing in the normal case — it stops a hand-posted id
-// pulling a stranger's taste, private or not, into a run. Both run actions read
-// friends through this, so neither can skip the check.
-async function requestedFriendIds(
-  db: Db,
-  userId: number,
-  mode: 'self' | 'group',
-  requested: number[],
-): Promise<number[]> {
-  if (mode !== 'group') return []
-  const followed = await listFollowingIds(db, userId, requested)
-  return requested.filter((id) => followed.has(id))
-}
-
-// "With friends" and nobody else is refused rather than run for one. The forms
-// keep their button disabled instead, so only a hand-built request reads this.
-const NO_FRIENDS_PICKED_ERROR = 'Tick at least one friend, or switch to "Just me".'
-
-function runInProgressLink(activeJobId: string | null): ErrorLink | undefined {
-  if (activeJobId == null) return undefined
-  return { href: routes.recommendations.generating.href({ jobId: activeJobId }), label: 'See its progress' }
+// Back to where the job was asked for: a lucky draw that came back with nothing
+// is retried from the draw, not from the shortlist form.
+function formHrefFor(job: GenerationJob): string {
+  if (job.ranking) return routes.recommendations.rankings.index.href()
+  return job.lucky ? routes.recommendations.luckyPage.href() : routes.recommendations.index.href()
 }
 
 // Every path through `generate` that doesn't redirect re-renders the index with
@@ -224,19 +186,11 @@ async function indexPage(
 }
 
 async function loadLuckyPageData(db: Db, user: User) {
-  const [{ friends, loggedTypesOf }, lucky] = await Promise.all([
-    loadFriendsWithLoggedTypes(db, user),
-    getLuckyState(user),
-  ])
+  const [options, lucky] = await Promise.all([loadFriendOptions(db, user), getLuckyState(user)])
 
   return {
     lucky,
-    friends: friends.map((friend) => ({
-      id: friend.id,
-      label: displayLabel(friend),
-      loggedTypes: loggedTypesOf(friend.id),
-    })),
-    viewerLoggedTypes: loggedTypesOf(user.id),
+    ...options,
     displayName: displayLabel(user),
   }
 }
@@ -500,9 +454,8 @@ export default createController(routes.recommendations, {
           elapsedMs={Date.now() - job.startedAt}
           error={job.error}
           statusHref={routes.recommendations.status.href({ jobId: context.params.jobId })}
-          // Back to where the run was asked for: a lucky draw that came back with
-          // nothing is retried from the draw, not from the shortlist form.
-          formHref={job.lucky ? routes.recommendations.luckyPage.href() : routes.recommendations.index.href()}
+          ranking={job.ranking}
+          formHref={formHrefFor(job)}
           displayName={displayLabel(auth.identity)}
         />,
       )

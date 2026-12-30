@@ -1,15 +1,9 @@
-import { clientEntry, css, on, ref } from 'remix/component'
+import { clientEntry, css, on } from 'remix/component'
 
-import { SuggestionDropdown } from './shared/suggestion-dropdown.tsx'
+import { SuggestInput } from './shared/suggest-input.tsx'
+import type { Suggestion } from './shared/suggestions.ts'
 import { Spinner } from '../ui/shared/spinner.tsx'
-import {
-  createSuggestionFetcher,
-  EMPTY_SUGGEST_STATE,
-  type SuggestState,
-  type Suggestion,
-} from './shared/suggestions.ts'
-import { Button, TextInput } from '../ui/shared/form-controls.tsx'
-import { Field } from '../ui/shared/field.tsx'
+import { Button } from '../ui/shared/form-controls.tsx'
 
 export type SearchFormProps = {
   query: string
@@ -33,26 +27,14 @@ export const SEARCH_FROM_PLACEHOLDER = '__SEARCH_FROM__'
 // The <form> works as a plain GET without JS; this adds a submit spinner over
 // it, since searching hits the catalog and imports results.
 //
-// Also drives the autosuggest dropdown (debounced request to suggestHref).
 // Because the suggest endpoint already resolved a pick to an exact id,
 // selecting one goes straight to pickHrefTemplate rather than resubmitting
 // the search — which would cost two catalog calls and could resolve to a different
 // item.
 export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function SearchForm(handle) {
   let submitting = false
-  let query = handle.props.query
-  let suggestState: SuggestState = EMPTY_SUGGEST_STATE
 
-  const fetcher = createSuggestionFetcher({
-    suggestHref: handle.props.suggestHref,
-    signal: handle.signal,
-    onChange: (state) => {
-      suggestState = state
-      void handle.update()
-    },
-  })
-
-  function selectSuggestion(suggestion: Suggestion) {
+  function selectSuggestion(suggestion: Suggestion, query: string) {
     const { pickHrefTemplate, searchHref, query: initialQuery } = handle.props
     const from = `${searchHref}?q=${encodeURIComponent(query || initialQuery)}`
     window.location.href = pickHrefTemplate
@@ -61,7 +43,7 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
   }
 
   return () => {
-    const { searchHref, label, placeholder } = handle.props
+    const { searchHref, suggestHref, label, placeholder } = handle.props
 
     return (
       <form
@@ -75,47 +57,17 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
           }),
         ]}
       >
-        <div
-          mix={[
-            css({ position: 'relative', flex: 1, minWidth: 0 }),
-            ref((node, signal) => {
-              document.addEventListener(
-                'click',
-                (event) => {
-                  if (!(event.target instanceof Node) || node.contains(event.target)) return
-                  suggestState = EMPTY_SUGGEST_STATE
-                  void handle.update()
-                },
-                { signal },
-              )
-            }),
-          ]}
-        >
-          <Field label={label} labelHidden>
-            <TextInput
-              name="q"
-              value={query}
-              autocomplete="off"
-              // Only on a fresh search: with results below, focus would pull a
-              // keyboard or screen reader back above them.
-              autofocus={!handle.props.query}
-              placeholder={placeholder}
-              mix={[
-                on('input', (event) => {
-                  query = (event.target as HTMLInputElement).value
-                  fetcher.query(query)
-                  void handle.update()
-                }),
-                on('keydown', (event) => {
-                  if (event.key !== 'Escape') return
-                  suggestState = EMPTY_SUGGEST_STATE
-                  void handle.update()
-                }),
-              ]}
-            />
-          </Field>
-          {suggestState.open && <SuggestionDropdown state={suggestState} onSelect={selectSuggestion} />}
-        </div>
+        <SuggestInput
+          suggestHref={suggestHref}
+          label={label}
+          placeholder={placeholder}
+          name="q"
+          initialQuery={handle.props.query}
+          // Only on a fresh search: with results below, focus would pull a
+          // keyboard or screen reader back above them.
+          autofocus={!handle.props.query}
+          onSelect={selectSuggestion}
+        />
 
         <Button
           type="submit"

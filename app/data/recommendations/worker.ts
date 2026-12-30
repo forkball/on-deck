@@ -13,11 +13,13 @@ import {
   setPhase,
   touchJobClaim,
   type ClaimedJob,
+  type GenerationPhase,
 } from './jobs.ts'
 import { CatalogUnavailableError, GenerationError } from './errors.ts'
 import { generateRecommendations, type GenerationCheckpoint } from './generate.ts'
 import { CIRCUIT_COOLDOWN_MS } from '../catalog/googleBooks.ts'
 import type { MediaType } from '../mediaItems.ts'
+import { rankList } from '../rankings/rank.ts'
 import type { RecommendationFilters } from './picks.ts'
 import { recordRunMetrics } from './metrics.ts'
 import type { RunOutcome } from './metricsSummary.ts'
@@ -83,7 +85,25 @@ export function startGenerationWorker(): GenerationWorker {
     }, HEARTBEAT_MS)
 
     try {
-      const { memberIds, mediaType, filters, sourceTypes, name, lucky } = job.params
+      const { memberIds, mediaType, filters, sourceTypes, name, lucky, rankItemIds } = job.params
+      const onPhase = (phase: GenerationPhase) => void setPhase(db, job.id, phase).catch(() => {})
+      const onCheckpoint = (checkpoint: GenerationCheckpoint) =>
+        void saveCheckpoint(db, job.id, checkpoint).catch(() => {})
+
+      if (rankItemIds) {
+        const rankingId = await timings.run(() =>
+          rankList(db, {
+            userId: job.userId,
+            memberIds,
+            itemIds: rankItemIds,
+            charged: (job.checkpoint as GenerationCheckpoint).charged === true,
+            onPhase,
+            onCharged: () => onCheckpoint({ charged: true }),
+          }),
+        )
+        await completeJob(db, job.id, { kind: 'ranking', rankingId })
+        return
+      }
 
       // Guessing at defaults would silently generate something nobody asked for.
       if (!Array.isArray(memberIds) || memberIds.length === 0 || !mediaType) {
@@ -100,9 +120,9 @@ export function startGenerationWorker(): GenerationWorker {
           mediaType as MediaType,
           sourceTypes as MediaType[],
           name,
-          (phase) => void setPhase(db, job.id, phase).catch(() => {}),
+          onPhase,
           job.checkpoint as GenerationCheckpoint,
-          (checkpoint) => void saveCheckpoint(db, job.id, checkpoint).catch(() => {}),
+          onCheckpoint,
           {
             lucky: lucky === true,
             jobId: job.id,
@@ -179,13 +199,16 @@ export function startGenerationWorker(): GenerationWorker {
       // turn a finished run into a failed one.
       const measured = timings.finish()
       await recordTimings(job, runId, measured).catch(() => {})
-      await recordRunMetrics(db, {
-        mediaType: job.params.mediaType as MediaType,
-        memberCount: job.params.memberIds?.length ?? 1,
-        outcome: ended,
-        timings: measured,
-        tally,
-      }).catch((error: unknown) => log.warn('run metrics could not be saved', error))
+      // The metrics are of recommendation runs, whose stages a ranking doesn't have.
+      if (!job.params.rankItemIds) {
+        await recordRunMetrics(db, {
+          mediaType: job.params.mediaType as MediaType,
+          memberCount: job.params.memberIds?.length ?? 1,
+          outcome: ended,
+          timings: measured,
+          tally,
+        }).catch((error: unknown) => log.warn('run metrics could not be saved', error))
+      }
       // A slot just freed: take the next queued job now, not at the next poll.
       void wake()
     }

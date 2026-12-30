@@ -16,6 +16,8 @@ export interface GeneratingPageProps {
   elapsedMs: number
   error?: string
   statusHref: string
+  // Ranking a list rather than making picks.
+  ranking: boolean
   formHref: string
   displayName: string
 }
@@ -36,6 +38,7 @@ export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
       elapsedMs,
       error,
       statusHref,
+      ranking,
       formHref,
       displayName,
     } = handle.props
@@ -43,8 +46,8 @@ export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
 
     return (
       <Page
-        title="Generating recommendations"
-        heading="Putting your picks together"
+        title={ranking ? 'Ranking your list' : 'Generating recommendations'}
+        heading={ranking ? 'Ranking your list' : 'Putting your picks together'}
         displayName={displayName}
         head={
           // With the client entry running, this would reload the page under it.
@@ -59,6 +62,7 @@ export function GeneratingPage(handle: Handle<GeneratingPageProps>) {
         <GenerationProgress
           statusHref={statusHref}
           formHref={formHref}
+          formLabel={ranking ? 'Back to your list' : 'Back to recommendations'}
           homeHref={routes.home.href()}
           initialLabel={labels[phase]}
           initialPhase={phase}

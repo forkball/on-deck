@@ -47,10 +47,12 @@ export function MediaItemCard(
     // too wide for the text column, such as the issues a collected edition
     // gathers.
     footer?: RemixNode
+    // Ahead of the cover: a place in a ranking.
+    lead?: RemixNode
   }>,
 ) {
   return () => {
-    const { item, mediaType, interaction, returnTo, children, lazyImage, footer } = handle.props
+    const { item, mediaType, interaction, returnTo, children, lazyImage, footer, lead } = handle.props
     const { releaseYear, posterUrl, creator } = parseMediaMetadata(item.metadata)
     const ui = MEDIA_TYPE_UI[mediaType]
     const detailHref = withReturnTo(ui.hrefs.show(item.id), returnTo)
@@ -100,6 +102,7 @@ export function MediaItemCard(
           css({ display: 'flex', flexWrap: 'wrap', gap: '12px' }),
         ]}
       >
+        {lead}
         <Poster
           src={posterUrl}
           size="card"

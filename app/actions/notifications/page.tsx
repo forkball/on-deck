@@ -52,12 +52,17 @@ function unlockedList(notification: NotificationSummary): string | null {
     .join('\n')
 }
 
+const ACTIONS: Record<Exclude<NotificationSummary['type'], 'title'>, string> = {
+  follow: 'started following you',
+  recommendation: 'ran recommendations you can view',
+  ranking: 'ranked a list for a group with you in it',
+}
+
 function describe(notification: NotificationSummary) {
   if (notification.type === 'title') return unlockedLine(notification)
   return (
     <>
-      <strong>{notification.actorLabel}</strong>{' '}
-      {notification.type === 'follow' ? 'started following you' : 'ran recommendations you can view'}
+      <strong>{notification.actorLabel}</strong> {ACTIONS[notification.type]}
     </>
   )
 }
@@ -71,7 +76,8 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
         {notifications.length === 0 ? (
           <p>
             Nothing yet — you'll hear about it here when you earn a new credit, when someone follows you, or
-            when someone you follow (and who follows you back) runs a group recommendation with you in it.
+            when someone you follow (and who follows you back) runs a group recommendation or ranks a list
+            with you in it.
           </p>
         ) : (
           <ul mix={css(stackList(3))}>

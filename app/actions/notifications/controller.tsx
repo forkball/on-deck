@@ -67,6 +67,13 @@ export default createController(routes.notifications, {
         )
       }
 
+      if (notification.ranking_id != null) {
+        return redirect(
+          routes.recommendations.rankings.show.href({ rankingId: String(notification.ranking_id) }),
+          303,
+        )
+      }
+
       // Shouldn't exist, but a dangling redirect would 404 confusingly.
       if (notification.run_id == null) {
         return redirect(routes.notifications.index.href(), 303)

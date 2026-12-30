@@ -1,7 +1,7 @@
 import { and, eq, inList } from 'remix/data-table'
 
 import type { Db } from './db.ts'
-import { createNotification } from './notifications.ts'
+import { createNotification, type NewNotification } from './notifications.ts'
 import { userFollows, users, type User } from './schema.ts'
 
 export async function followUser(db: Db, followerId: number, followedId: number): Promise<void> {
@@ -76,6 +76,27 @@ export async function listFollowerIds(
     where: and(eq('followed_id', followedId), inList('follower_id', candidateIds)),
   })
   return new Set(rows.map((row) => row.follower_id))
+}
+
+// Tells the others in a group what was made for them. Mutual follows only: the
+// friend picker requires one direction, this requires the follow back before
+// pinging anyone.
+export async function notifyMutualFollows(
+  db: Db,
+  actorUserId: number,
+  memberIds: number[],
+  about: Pick<NewNotification, 'type' | 'runId' | 'rankingId'>,
+): Promise<void> {
+  const others = memberIds.filter((id) => id !== actorUserId)
+  const [followed, followers] = await Promise.all([
+    listFollowingIds(db, actorUserId, others),
+    listFollowerIds(db, actorUserId, others),
+  ])
+  await Promise.all(
+    others
+      .filter((id) => followed.has(id) && followers.has(id))
+      .map((userId) => createNotification(db, { userId, actorUserId, ...about })),
+  )
 }
 
 export async function listFollowedUsers(db: Db, followerId: number): Promise<User[]> {

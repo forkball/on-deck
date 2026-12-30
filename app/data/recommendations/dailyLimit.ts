@@ -75,6 +75,20 @@ export function getDailyRunAllowance(db: Db, user: User): Promise<DailyRunAllowa
   return allowanceFrom(db, recommendationRunUsage, user, RUNS_PER_DAY)
 }
 
+// Why a run for this many people can't be had today, or null when it can.
+export async function refuseForDailyRuns(db: Db, user: User, memberCount: number): Promise<string | null> {
+  const allowance = await getDailyRunAllowance(db, user)
+  const cost = runCostFor(memberCount)
+  if (allowance.unlimited || allowance.remaining >= cost) return null
+
+  const wait =
+    allowance.resetsAt == null ? '' : ` The next one frees up in about ${timeUntil(allowance.resetsAt)}.`
+  return allowance.remaining === 0
+    ? `You've used all ${allowance.limit} of your recommendation runs for today.${wait}`
+    : `A run for ${memberCount} people costs ${cost} of your ${allowance.limit} daily runs, ` +
+        `and you have ${allowance.remaining} left. Try again with fewer people, or later.${wait}`
+}
+
 // Charged when the model is asked rather than on enqueue, so a run that never
 // got that far costs nothing. That is only safe because a user can have at most
 // one run in flight — see the partial unique index on recommendation_jobs — so

@@ -5,9 +5,8 @@ import { joinWithAnd } from '../../ui/shared/join-with-and.ts'
 import { platformFamilies } from '../catalog/igdb.ts'
 import { upsertCatalogItem, type CatalogSearchResult } from '../catalog/provider.ts'
 import type { Db } from '../db.ts'
-import { isFollowing } from '../follows.ts'
+import { notifyMutualFollows } from '../follows.ts'
 import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
-import { createNotification } from '../notifications.ts'
 import { checkTitleUnlocksQuietly } from '../profileTitles/unlocks.ts'
 import { mediaItems, users } from '../schema.ts'
 import { displayLabel } from '../users.ts'
@@ -488,7 +487,9 @@ export async function generateRecommendations(
   )
 
   const [, prunedOldestRun] = await Promise.all([
-    track('run.notify', () => notifyMutualFollowers(db, requestingUserId, memberUserIds, runId)),
+    track('run.notify', () =>
+      notifyMutualFollows(db, requestingUserId, memberUserIds, { type: 'recommendation', runId }),
+    ),
     track('run.prune', () => pruneOldRuns(db, requestingUserId, mediaType, { lucky })),
     track('run.titles', () => checkTitleUnlocksQuietly(db, requestingUserId)),
   ])
@@ -498,32 +499,4 @@ export async function generateRecommendations(
   if (transcriptId != null && tally) await finishTranscript(db, transcriptId, { runId, tally })
 
   return { kind: 'run', runId, prunedOldestRun }
-}
-
-// Mutual follows only — the picker requires one direction, this requires the
-// follow back before pinging anyone.
-async function notifyMutualFollowers(
-  db: Db,
-  requestingUserId: number,
-  memberUserIds: number[],
-  runId: number,
-): Promise<void> {
-  const otherMemberIds = memberUserIds.filter((id) => id !== requestingUserId)
-
-  await Promise.all(
-    otherMemberIds.map(async (memberId) => {
-      const [requesterFollowsMember, memberFollowsRequester] = await Promise.all([
-        isFollowing(db, requestingUserId, memberId),
-        isFollowing(db, memberId, requestingUserId),
-      ])
-      if (!requesterFollowsMember || !memberFollowsRequester) return
-
-      await createNotification(db, {
-        userId: memberId,
-        actorUserId: requestingUserId,
-        type: 'recommendation',
-        runId,
-      })
-    }),
-  )
 }

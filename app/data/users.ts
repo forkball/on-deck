@@ -1,13 +1,18 @@
 import * as s from 'remix/data-schema'
 import type { Issue } from 'remix/data-schema'
 import { email, maxLength, minLength } from 'remix/data-schema/checks'
-import { and, eq, ilike, ne, or } from 'remix/data-table'
+import { and, eq, ilike, inList, ne, or } from 'remix/data-table'
 
 import type { Db } from './db.ts'
 import { users, type User } from './schema.ts'
 
 export function displayLabel(user: Pick<User, 'display_name' | 'email'>): string {
   return user.display_name || user.email
+}
+
+export async function loadUserLabels(db: Db, userIds: number[]): Promise<Map<number, string>> {
+  const rows = await db.findMany(users, { where: inList('id', userIds) })
+  return new Map(rows.map((user) => [user.id, displayLabel(user)]))
 }
 
 // Username only, never email: matching on address lets a stranger confirm that

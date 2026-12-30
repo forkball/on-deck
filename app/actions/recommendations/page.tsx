@@ -15,6 +15,7 @@ import type { User } from '../../data/schema.ts'
 import { displayLabel } from '../../data/users.ts'
 import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
+import { runsLeftLabel } from './runs-left-label.ts'
 import { ErrorNotice, type ErrorLink } from './error-notice.tsx'
 import { RunList } from '../../ui/components/run-list.tsx'
 import type { UnconfirmedRunDetail } from '../../data/recommendations/unconfirmed.ts'
@@ -151,21 +152,6 @@ function DuplicateNotice(handle: Handle<{ duplicate: NonNullable<Recommendations
   }
 }
 
-// Counted per person rather than per media type: a run costs the same whatever
-// it is a run of. Said even when there is plenty left, so running out is never
-// the first time someone hears there's a cap — and said under the button that
-// spends one, which is the other half of what separates it from a lucky draw.
-// Empty for an account with no cap.
-function runsLeftLabel(dailyRuns: DailyRunAllowance): string {
-  if (dailyRuns.unlimited) return ''
-
-  const { remaining, limit, resetsAt } = dailyRuns
-  if (remaining > 0) return `${remaining} of ${limit} runs left today`
-  return resetsAt == null
-    ? 'No runs left today'
-    : `No runs left today — the next in about ${timeUntil(resetsAt)}`
-}
-
 export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
   return () => {
     const {
@@ -202,6 +188,10 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
         </p>
         <p mix={css({ margin: '4px 0 0', color: 'var(--muted)', fontSize: '13px' })}>
           Only your last {MAX_RUNS_PER_USER} runs are kept — generating a new one deletes the oldest.
+        </p>
+        <p mix={css({ margin: '12px 0 0' })}>
+          Already choosing between a few?{' '}
+          <Link href={routes.recommendations.rankings.index.href()}>Rank a list</Link>
         </p>
         <MediaTabLinks
           current={mediaType}
