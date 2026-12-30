@@ -4,7 +4,6 @@ import { css } from 'remix/component'
 import { GenerateRecommendationsForm } from '../../browser/generate-recommendations-form.tsx'
 import { MediaTabLinks } from '../../ui/components/media-tab-links.tsx'
 import { timeUntil, type DailyRunAllowance } from '../../data/recommendations/dailyLimit.ts'
-import { TARGET_COUNT } from '../../data/recommendations/tally.ts'
 import type { LuckyState } from '../../data/recommendations/lucky.ts'
 import {
   MAX_LUCKY_RUNS_PER_USER,
@@ -78,13 +77,13 @@ const sectionCaption = css({ margin: '0 0 16px', fontSize: '13px', color: 'var(-
 // A run list section that only appears once it has something to show —
 // "Recommendations from others" and "Lucky picks" both work this way. Past
 // recommendations doesn't reuse this: it always renders, with an empty state.
-function RunsSection(handle: Handle<{ title: string; caption: string; runs: RecommendationRunSummary[] }>) {
+function RunsSection(handle: Handle<{ title: string; caption?: string; runs: RecommendationRunSummary[] }>) {
   return () => {
     const { title, caption, runs } = handle.props
     return (
       <section mix={css({ marginTop: '40px' })}>
         <h2>{title}</h2>
-        <p mix={sectionCaption}>{caption}</p>
+        {caption && <p mix={sectionCaption}>{caption}</p>}
         <RunList runs={runs} returnTo={routes.recommendations.index.href()} />
       </section>
     )
@@ -97,10 +96,7 @@ function UnconfirmedSection(handle: Handle<{ runs: UnconfirmedRunDetail[] }>) {
   return () => (
     <section mix={css({ marginTop: '40px' })}>
       <h2>Unconfirmed</h2>
-      <p mix={sectionCaption}>
-        Runs the catalog couldn't be reached for. The model's picks were kept, but the catalog hasn't
-        confirmed them.
-      </p>
+      <p mix={sectionCaption}>The catalog was down, so these picks weren't checked.</p>
       <ul mix={css({ listStyle: 'none', margin: 0, padding: 0 })}>
         {handle.props.runs.map((run) => (
           <li key={run.id} mix={css({ padding: '8px 0', borderBottom: '1px solid var(--rule-soft)' })}>
@@ -182,17 +178,6 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
 
     return (
       <Page heading="Recommendations" displayName={displayName}>
-        <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-          Reads your {ui.attributive} taste profile, rewriting it if your log has changed enough, then finds
-          picks to try next.
-        </p>
-        <p mix={css({ margin: '4px 0 0', color: 'var(--muted)', fontSize: '13px' })}>
-          Only your last {MAX_RUNS_PER_USER} runs are kept — generating a new one deletes the oldest.
-        </p>
-        <p mix={css({ margin: '12px 0 0' })}>
-          Already choosing between a few?{' '}
-          <Link href={routes.recommendations.rankings.index.href()}>Rank a list</Link>
-        </p>
         <MediaTabLinks
           current={mediaType}
           order={mediaOrder}
@@ -212,9 +197,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
           viewerLoggedTypes={viewerLoggedTypes}
           mediaType={mediaType}
           mediaTypeLabel={ui.attributive}
-          itemNoun={ui.singular}
           pluralNoun={ui.plural}
-          shortlistCount={TARGET_COUNT}
           runsLeftLabel={runsLeftLabel(dailyRuns)}
           runsRemaining={!dailyRuns.unlimited && dailyRuns.remaining > 0 ? dailyRuns.remaining : undefined}
           runsLimit={!dailyRuns.unlimited && dailyRuns.remaining > 0 ? dailyRuns.limit : undefined}
@@ -230,6 +213,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
           seriesTypes={seriesTypes}
           generateHref={routes.recommendations.generate.href()}
           luckyHref={routes.recommendations.lucky.href()}
+          rankHref={routes.recommendations.rankings.index.href()}
           luckyAvailable={lucky.available}
           luckyWaitLabel={lucky.nextAt == null ? '' : `about ${timeUntil(lucky.nextAt)}`}
           startLucky={startLucky === true}
@@ -237,11 +221,7 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
         />
 
         {runsFromOthers.length > 0 && (
-          <RunsSection
-            title="Recommendations from others"
-            caption="Group runs that included you."
-            runs={runsFromOthers}
-          />
+          <RunsSection title="Recommendations from others" runs={runsFromOthers} />
         )}
 
         {unconfirmedRuns.length > 0 && <UnconfirmedSection runs={unconfirmedRuns} />}
@@ -249,23 +229,16 @@ export function RecommendationsPage(handle: Handle<RecommendationsPageProps>) {
         {luckyRuns.length > 0 && (
           <RunsSection
             title="Lucky picks"
-            caption={`Your last ${MAX_LUCKY_RUNS_PER_USER} draws.`}
+            caption={`The last ${MAX_LUCKY_RUNS_PER_USER} are kept.`}
             runs={luckyRuns}
           />
         )}
 
         <section mix={css({ marginTop: '40px' })}>
           <h2>Past recommendations</h2>
-          {runs.length > 0 && (
-            <p mix={sectionCaption}>
-              Your last {MAX_RUNS_PER_USER} {ui.attributive} runs.
-            </p>
-          )}
+          {runs.length > 0 && <p mix={sectionCaption}>The last {MAX_RUNS_PER_USER} are kept.</p>}
           {runs.length === 0 ? (
-            <p>
-              Nothing yet — log a few {ui.plural} on your{' '}
-              <Link href={routes.profile.index.href()}>profile page</Link>, then get recommendations above.
-            </p>
+            <p>Nothing yet.</p>
           ) : (
             <RunList runs={runs} returnTo={routes.recommendations.index.href()} />
           )}
