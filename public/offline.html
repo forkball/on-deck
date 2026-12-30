@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f9f8f4" />
+    <title>Offline | On Deck</title>
+    <style>
+      /* Self-contained so this page renders with no network or cached stylesheet.
+         Tokens mirror public/app.css. */
+      :root {
+        --canvas: #f9f8f4;
+        --paper: #ffffff;
+        --rule: #dfddd3;
+        --ink: #1c221a;
+        --muted: #667062;
+        --accent: #355c3b;
+        --accent-strong: #28492d;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      main {
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .card {
+        width: 100%;
+        max-width: 400px;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        padding: 32px 28px;
+        text-align: center;
+        box-shadow: 0 1px 2px rgba(28, 34, 26, 0.04);
+      }
+
+      .mark {
+        display: inline-block;
+        margin-bottom: 18px;
+      }
+
+      h1 {
+        margin: 0 0 10px;
+        font-family: Georgia, 'Times New Roman', serif;
+        font-size: 1.625rem;
+        font-weight: 500;
+        letter-spacing: -0.024em;
+        color: var(--ink);
+      }
+
+      p {
+        margin: 0 0 24px;
+        font-size: 0.9375rem;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        padding: 0 22px;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--paper);
+        font: inherit;
+        font-size: 0.9375rem;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--accent-strong);
+        border-color: var(--accent-strong);
+      }
+
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="card">
+        <svg
+          class="mark"
+          width="36"
+          height="36"
+          viewBox="0 0 16 16"
+          fill="none"
+          aria-hidden="true"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <rect width="7" height="7" rx="1.75" fill="#c0583a" />
+          <rect x="9" width="7" height="7" rx="1.75" fill="#2a7f8f" />
+          <rect y="9" width="7" height="7" rx="1.75" fill="#7b5ea7" />
+          <rect x="9" y="9" width="7" height="7" rx="1.75" fill="#a07a14" />
+        </svg>
+        <h1>You’re offline</h1>
+        <p>
+          On Deck needs a connection to load your shelves and picks. We’ll reload once you’re back online.
+        </p>
+        <button type="button" id="retry">Try again</button>
+      </div>
+    </main>
+    <script>
+      document.getElementById('retry').addEventListener('click', () => {
+        window.location.reload()
+      })
+      window.addEventListener('online', () => {
+        window.location.reload()
+      })
+    </script>
+  </body>
+</html>
