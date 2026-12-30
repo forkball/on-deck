@@ -61,7 +61,7 @@ export interface FriendPickerProps {
 }
 
 // "Who's this for" — self, or a searchable, paged group of friends. Shared by
-// the shortlist and lucky-draw forms, the only two levers a lucky draw reads.
+// the shortlist, lucky-draw and ranking forms.
 //
 // Filters and pages client-side, but every checkbox stays mounted and only
 // its visibility toggles, so a selection made before paging away isn't lost.

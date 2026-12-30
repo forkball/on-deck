@@ -2,7 +2,7 @@ import type { Db } from '../db.ts'
 import { syncLetterboxdBeforeReading } from '../imports/letterboxdSync.ts'
 import type { MediaType } from '../mediaItems.ts'
 import type { User } from '../schema.ts'
-import { getDailyRunAllowance, runCostFor, timeUntil } from './dailyLimit.ts'
+import { refuseForDailyRuns } from './dailyLimit.ts'
 import { enqueueJob } from './jobs.ts'
 import { describeMissingLogs, findMembersMissingSourceLogs } from './missingLogs.ts'
 import type { RecommendationFilters } from './picks.ts'
@@ -54,20 +54,8 @@ export async function requestRun(db: Db, user: User, request: RunRequest): Promi
     }
   }
 
-  const allowance = await getDailyRunAllowance(db, user)
-  const runCost = runCostFor(memberIds.length)
-  if (!allowance.unlimited && allowance.remaining < runCost) {
-    const wait =
-      allowance.resetsAt == null ? '' : ` The next one frees up in about ${timeUntil(allowance.resetsAt)}.`
-    return {
-      kind: 'limit',
-      message:
-        allowance.remaining === 0
-          ? `You've used all ${allowance.limit} of your recommendation runs for today.${wait}`
-          : `A run for ${memberIds.length} people costs ${runCost} of your ${allowance.limit} daily runs, ` +
-            `and you have ${allowance.remaining} left. Try again with fewer people, or later.${wait}`,
-    }
-  }
+  const refusal = await refuseForDailyRuns(db, user, memberIds.length)
+  if (refusal) return { kind: 'limit', message: refusal }
 
   if (!force) {
     const run = await findUnusedDuplicateRun(db, user.id, memberIds, mediaType, filters, sourceTypes)

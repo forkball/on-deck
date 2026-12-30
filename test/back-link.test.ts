@@ -61,6 +61,7 @@ describe('backLinkFrom', () => {
     assert.equal(backLinkFrom('/profile/watched?page=2')?.label, '← Back to your log')
     assert.equal(backLinkFrom('/users/12/watched')?.label, '← Back to their log')
     assert.equal(backLinkFrom('/recommendations/41')?.label, '← Back to these recommendations')
+    assert.equal(backLinkFrom('/recommendations/shortlist?mediaType=tv')?.label, '← Back to your shortlists')
     assert.equal(backLinkFrom('/recommendations')?.label, '← Back to recommendations')
     assert.equal(backLinkFrom('/notifications')?.label, '← Back to notifications')
   })

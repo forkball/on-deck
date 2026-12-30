@@ -1,56 +1,28 @@
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { after, before, beforeEach, describe, it } from 'node:test'
 
 import type { GenerationCheckpoint } from '../app/data/recommendations/generate.ts'
 import { db, pool } from '../app/data/db.ts'
 import { saveRun } from '../app/data/recommendations/runs.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase } from './support/db.ts'
+import { startFakeModel, type ModelRequest } from './support/model.ts'
 
-// Stands in for the Claude API: a whole taste profile, then picks cut off
-// partway, which is a run that was paid for and failed.
-interface ModelRequest {
-  model: string
-  fallbacks: unknown
-  messages: { content: string }[]
-  output_config: { format: { schema: { properties: Record<string, unknown> } } }
-}
 const requests: ModelRequest[] = []
-const model = createServer((request, response) => {
-  let body = ''
-  request.on('data', (chunk) => (body += chunk))
-  request.on('end', () => {
-    const asked = JSON.parse(body) as ModelRequest
-    requests.push(asked)
-    const isPicks = 'picks' in asked.output_config.format.schema.properties
-    const text = isPicks
-      ? '{"picks": ['
-      : JSON.stringify({ summary: 'Likes it all', liked_tags: [], disliked_tags: [] })
-    response.writeHead(200, { 'content-type': 'application/json' })
-    response.end(
-      JSON.stringify({
-        id: 'msg',
-        type: 'message',
-        role: 'assistant',
-        model: asked.model,
-        stop_reason: isPicks ? 'max_tokens' : 'end_turn',
-        usage: { input_tokens: 1, output_tokens: 1 },
-        content: [{ type: 'text', text }],
-      }),
-    )
-  })
-})
 
 describe('what a run asks the model, and costs when it fails', { skip: skipWithoutDatabase }, () => {
   let generate: typeof import('../app/data/recommendations/generate.ts').generateRecommendations
   let userId: number
+  let model: Awaited<ReturnType<typeof startFakeModel>>
 
   before(async () => {
-    await new Promise<void>((resolve) => model.listen(0, '127.0.0.1', resolve))
-    // Read when the client is made, so ahead of the import that makes it.
-    process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${(model.address() as AddressInfo).port}`
-    process.env.ANTHROPIC_API_KEY = 'test'
+    // A whole taste profile, then picks cut off partway, which is a run that was
+    // paid for and failed.
+    model = await startFakeModel((asked) => {
+      requests.push(asked)
+      return 'picks' in asked.output_config.format.schema.properties
+        ? { text: '{"picks": [', stopReason: 'max_tokens' }
+        : { text: JSON.stringify({ summary: 'Likes it all', liked_tags: [], disliked_tags: [] }) }
+    })
     generate = (await import('../app/data/recommendations/generate.ts')).generateRecommendations
   })
   beforeEach(async () => {

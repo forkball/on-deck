@@ -16,6 +16,10 @@ export type GenerationPhase =
   | 'lengths'
   | 'verifying'
   | 'saving'
+  | 'ranking'
+
+// The stages of making recommendations, as opposed to ranking a list.
+export type RunPhase = Exclude<GenerationPhase, 'ranking'>
 
 function profilesLabel(memberCount: number): string {
   if (memberCount <= 1) return 'Reading what you’ve logged…'
@@ -33,6 +37,7 @@ export const phaseLabels = (memberCount: number): Record<GenerationPhase, string
   lengths: 'Checking lengths…',
   verifying: 'Making sure they match…',
   saving: 'Saving your picks…',
+  ranking: 'Putting your list in order…',
 })
 
 // What goes on inside each stage, for a page waiting on it to show in turn. Each
@@ -54,9 +59,14 @@ export const PHASE_DETAILS: Record<GenerationPhase, string[]> = {
   lengths: ['Keeping to the length you asked for'],
   verifying: ['Making sure each one is the title we meant, not a namesake'],
   saving: ['Keeping the best of them'],
+  ranking: [
+    'Weighing each title on your list',
+    'Looking for what each one does well, and what might put someone off',
+    'Putting the best matches first',
+  ],
 }
 
-export const PHASE_ORDER: GenerationPhase[] = [
+export const PHASE_ORDER: RunPhase[] = [
   'profiles',
   'picks',
   'matching',
@@ -65,6 +75,8 @@ export const PHASE_ORDER: GenerationPhase[] = [
   'verifying',
   'saving',
 ]
+
+const RANKING_PHASES: GenerationPhase[] = ['profiles', 'ranking']
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed'
 
@@ -80,10 +92,13 @@ export interface GenerationJob {
   // Set in run_id's place when the catalog wouldn't answer and the model's picks
   // were kept unconfirmed.
   unconfirmedRunId?: number
+  rankingId?: number
   prunedOldestRun?: boolean
   // A lucky draw, read off the params, so the pages around the job can send
-  // someone back to the draw rather than the general form.
+  // someone back to the draw rather than the shortlist form.
   lucky: boolean
+  // Ranking a list rather than making recommendations, read the same way.
+  ranking: boolean
   // Everyone in the run, the asker included, for the labels that name them.
   memberCount: number
   // Back in the queue to wait out a catalog that wasn't answering, as opposed to
@@ -101,7 +116,7 @@ async function sweep(db: Db): Promise<void> {
   await db.deleteMany(recommendationJobs, { where: lt('updated_at', Date.now() - JOB_TTL_MS) })
 }
 
-const isPhase = (phase: string): phase is GenerationPhase => PHASE_ORDER.includes(phase as GenerationPhase)
+const isPhase = (phase: string): phase is GenerationPhase => Object.hasOwn(PHASE_DETAILS, phase)
 
 function parsePhases(raw: string): GenerationPhase[] {
   const phases = raw.split(',').filter(isPhase)
@@ -126,8 +141,10 @@ function toJob(row: RecommendationJob): GenerationJob {
     phase: isPhase(row.phase) ? row.phase : 'profiles',
     runId: row.run_id ?? undefined,
     unconfirmedRunId: row.unconfirmed_run_id ?? undefined,
+    rankingId: row.ranking_id ?? undefined,
     prunedOldestRun: row.pruned_oldest_run === 1,
     lucky: params.lucky === true,
+    ranking: params.rankItemIds != null,
     memberCount: Array.isArray(params.memberIds) ? params.memberIds.length : 1,
     retrying: row.status === 'queued' && row.retry_at != null,
     error: row.error ?? undefined,
@@ -138,6 +155,7 @@ function toJob(row: RecommendationJob): GenerationJob {
 
 export interface JobParams {
   memberIds: number[]
+  // Empty when ranking a list, which can mix media.
   mediaType: string
   filters: Record<string, unknown>
   sourceTypes: string[]
@@ -146,6 +164,9 @@ export interface JobParams {
   // like any other — only what comes out the far end differs, so this rides
   // along in the params rather than splitting the queue.
   lucky?: boolean
+  // Set when the job is to put these titles in order rather than find new ones,
+  // riding along for the reason `lucky` does — see data/rankings/.
+  rankItemIds?: number[]
 }
 
 // The stages a run with these params will actually reach, in order.
@@ -162,7 +183,9 @@ export interface JobParams {
 export function phasesFor(params: {
   mediaType: string
   filters: { genre?: unknown; length?: unknown }
+  rankItemIds?: number[]
 }): GenerationPhase[] {
+  if (params.rankItemIds) return RANKING_PHASES
   const skipped = new Set<GenerationPhase>()
   if (params.filters.genre == null || !genreMissNeedsLookup(params.mediaType as MediaType))
     skipped.add('genres')
@@ -253,16 +276,23 @@ export async function saveCheckpoint(db: Db, jobId: string, checkpoint: unknown)
 export type JobTarget =
   | { kind: 'run'; runId: number; prunedOldestRun: boolean }
   | { kind: 'unconfirmed'; unconfirmedRunId: number }
+  | { kind: 'ranking'; rankingId: number }
+
+function targetColumns(target: JobTarget) {
+  switch (target.kind) {
+    case 'run':
+      return { run_id: target.runId, pruned_oldest_run: target.prunedOldestRun ? 1 : 0 }
+    case 'unconfirmed':
+      return { unconfirmed_run_id: target.unconfirmedRunId }
+    case 'ranking':
+      return { ranking_id: target.rankingId }
+  }
+}
 
 export async function completeJob(db: Db, jobId: string, target: JobTarget): Promise<void> {
-  const columns =
-    target.kind === 'run'
-      ? { run_id: target.runId, pruned_oldest_run: target.prunedOldestRun ? 1 : 0 }
-      : { unconfirmed_run_id: target.unconfirmedRunId }
-
   await db.updateMany(
     recommendationJobs,
-    { status: 'done', ...columns, updated_at: Date.now() },
+    { status: 'done', ...targetColumns(target), updated_at: Date.now() },
     { where: { id: jobId } },
   )
 }

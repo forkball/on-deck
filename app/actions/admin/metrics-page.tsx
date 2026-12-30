@@ -1,6 +1,6 @@
 import type { Handle } from 'remix/component'
 
-import { PHASE_ORDER, type GenerationPhase } from '../../data/recommendations/jobs.ts'
+import { PHASE_ORDER, type RunPhase } from '../../data/recommendations/jobs.ts'
 import { EARLIER_DAYS, RECENT_DAYS } from '../../data/recommendations/metrics.ts'
 import type { MetricsSummary } from '../../data/recommendations/metricsSummary.ts'
 import { TARGET_COUNT, type PickDrops } from '../../data/recommendations/tally.ts'
@@ -84,7 +84,7 @@ const TIMES: Row[] = [
   { label: 'Wait in the queue', value: (s) => time(s.queuedMs) },
 ]
 
-const STAGE_NAMES: Record<GenerationPhase, string> = {
+const STAGE_NAMES: Record<RunPhase, string> = {
   profiles: 'Taste profiles',
   picks: 'Choosing picks',
   matching: 'Looking picks up',

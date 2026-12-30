@@ -26,6 +26,7 @@ import profileImportGamesController from './actions/profile/imports/games/contro
 import profileSteamController from './actions/profile/imports/steam/controller.tsx'
 import profileLetterboxdController from './actions/profile/imports/letterboxd-feed/controller.tsx'
 import recommendationsController from './actions/recommendations/controller.tsx'
+import rankingsController from './actions/recommendations/rankings/controller.tsx'
 import tvController from './actions/tv/controller.tsx'
 import usersController from './actions/users/controller.tsx'
 import type { AppContext } from './middleware/context.ts'
@@ -68,5 +69,6 @@ router.map(routes.profile.importBooks, profileImportBooksController)
 router.map(routes.profile.importGames, profileImportGamesController)
 router.map(routes.profile.steam, profileSteamController)
 router.map(routes.profile.letterboxd, profileLetterboxdController)
+router.map(routes.recommendations.rankings, rankingsController)
 router.map(routes.recommendations, recommendationsController)
 router.map(routes.users, usersController)

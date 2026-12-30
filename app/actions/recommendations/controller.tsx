@@ -7,11 +7,9 @@ import { redirect } from 'remix/response/redirect'
 
 import { getCatalogProvider } from '../../data/catalog/provider.ts'
 import type { Db } from '../../data/db.ts'
-import { listFollowedUsers, listFollowingIds } from '../../data/follows.ts'
-import { loadLoggedTypesByUser } from '../../data/mediaItems.ts'
 import { getDailyRunAllowance } from '../../data/recommendations/dailyLimit.ts'
 import { enqueueJob, getJob, phaseLabels, type GenerationJob } from '../../data/recommendations/jobs.ts'
-import { getLuckyState, LUCKY_RUN_NAME, luckySpentMessage } from '../../data/recommendations/lucky.ts'
+import { getLuckyState, LUCKY_RUN_NAME } from '../../data/recommendations/lucky.ts'
 import type { User } from '../../data/schema.ts'
 import { requireAuth } from '../../middleware/auth.ts'
 import { describeMissingLogs, findMembersMissingSourceLogs } from '../../data/recommendations/missingLogs.ts'
@@ -35,13 +33,20 @@ import {
 import { RETURN_TO_PARAM } from '../../ui/back-link.ts'
 import { notFound, parseIdParam } from '../route-params.ts'
 import { SEEN_BY_OPTIONS } from '../../ui/shared/seen-by.ts'
-import { LUCKY_PAGE_ORIGIN } from '../../browser/draw-lucky-form.tsx'
 import { GeneratingPage } from './generating-page.tsx'
 import { getUnconfirmedRun, listUnconfirmedRuns } from '../../data/recommendations/unconfirmed.ts'
 import { UnconfirmedRunPage } from './unconfirmed-page.tsx'
-import type { ErrorLink } from './error-notice.tsx'
+import {
+  friendIdsField,
+  loadFriendOptions,
+  modeField,
+  NO_FRIENDS_PICKED_ERROR,
+  requestedFriendIds,
+  runInProgressLink,
+} from './group.ts'
 import { LuckyPickPage, type LuckyPickPageProps } from './lucky-page.tsx'
-import { RecommendationsPage, type RecommendationsPageProps } from './page.tsx'
+import { RecommendationsIndexPage } from './index-page.tsx'
+import { ShortlistPage, type ShortlistPageProps } from './shortlist-page.tsx'
 import { RecommendationRunPage } from './run-page.tsx'
 
 // A select whose "Any" option posts ''. Missing reads the same as "Any", so the
@@ -58,19 +63,6 @@ const decadeField = f.field(
     .refine((value) => value === '' || /^\d{3}0$/.test(value), 'Expected a decade')
     .transform((value) => (value === '' ? undefined : Number(value))),
 )
-
-// Ticked friends. Ids that aren't integers are dropped rather than refused, and
-// the rest still have to be people this account follows — see requestedFriendIds.
-const friendIdsField = f.fields(
-  s
-    .array(s.string())
-    .transform((values) => [
-      ...new Set(values.map((value) => Number(value)).filter((id) => Number.isInteger(id))),
-    ]),
-  { name: 'friend_ids' },
-)
-
-const modeField = f.field(s.enum_(['self', 'group'] as const))
 
 const generateSchema = f.object({
   mode: modeField,
@@ -95,68 +87,13 @@ const generateSchema = f.object({
   force: f.field(s.defaulted(s.string(), '')),
 })
 
-// The lucky draw has no levers: only the medium, who's in it, and which page
-// asked, so a failure goes back there.
+// The lucky draw has no levers: only the medium and who's in it.
 const luckySchema = f.object({
   // Missing means "Just me", as it always has for the draw page's form.
   mode: f.field(s.defaulted(s.enum_(['self', 'group'] as const), 'self')),
   mediaType: f.field(s.defaulted(s.string(), DEFAULT_MEDIA_TYPE)),
   friendIds: friendIdsField,
-  origin: f.field(s.defaulted(s.string(), '')),
 })
-
-// Who the viewer can generate with, and which types each of them — and the
-// viewer — has logged: one query for everyone the picker can offer, so the form
-// can grey out a run before it's requested rather than after it's refused.
-// Both the index and the lucky page's pickers read it.
-async function loadFriendsWithLoggedTypes(db: Db, user: User) {
-  const friends = await listFollowedUsers(db, user.id)
-  const loggedByUser = await loadLoggedTypesByUser([user.id, ...friends.map((friend) => friend.id)])
-  return {
-    friends,
-    loggedTypesOf: (userId: number) => [...(loggedByUser.get(userId) ?? [])],
-  }
-}
-
-async function loadIndexData(db: Db, user: User, mediaType: ActiveMediaType) {
-  const [allRuns, runsFromOthers, { friends, loggedTypesOf }, dailyRuns, lucky, unconfirmedRuns] =
-    await Promise.all([
-      listRecommendationRuns(db, user.id, mediaType),
-      listRecommendationRunsFromOthers(db, user.id, mediaType),
-      loadFriendsWithLoggedTypes(db, user),
-      getDailyRunAllowance(db, user),
-      getLuckyState(user),
-      // Not filtered by media type, unlike the runs above: there are at most three,
-      // and a list this small hiding two thirds of itself behind a tab is a way to
-      // lose them.
-      listUnconfirmedRuns(db, user.id),
-    ])
-
-  // The page shows these as separate sections rather than one list.
-  const runs = allRuns.filter((run) => !run.isLucky)
-  const luckyRuns = allRuns.filter((run) => run.isLucky)
-
-  const provider = getCatalogProvider(mediaType)
-
-  return {
-    dailyRuns,
-    lucky,
-    runs,
-    unconfirmedRuns,
-    luckyRuns,
-    runsFromOthers,
-    friends,
-    loggedTypes: Object.fromEntries(friends.map((friend) => [friend.id, loggedTypesOf(friend.id)])),
-    viewerLoggedTypes: loggedTypesOf(user.id),
-    genres: provider.genres,
-    lengthOptions: provider.lengthOptions.map(({ value, label }) => ({ value, label })),
-    playerTypes: provider.playerTypes ?? [],
-    multiplayerTypes: provider.multiplayerTypes ?? [],
-    platforms: provider.platforms ?? [],
-    seriesTypes: provider.seriesTypes ?? [],
-    displayName: displayLabel(user),
-  }
-}
 
 // Where a finished job sends someone: a real run, or the unconfirmed picks kept
 // when the catalog wouldn't answer. Spelled once, because the redirect and the poll
@@ -168,54 +105,80 @@ function finishedHref(job: GenerationJob): string | null {
       { searchParams: { prunedOldest: job.prunedOldestRun ? 1 : null } },
     )
   }
+  if (job.rankingId != null) {
+    return routes.recommendations.rankings.show.href({ rankingId: String(job.rankingId) })
+  }
   if (job.unconfirmedRunId != null) {
     return routes.recommendations.unconfirmed.href({ unconfirmedId: String(job.unconfirmedRunId) })
   }
   return null
 }
 
-// The friend ids a run request names. `mode` decides whether the checkboxes
-// count at all: the shared form keeps every friend checkbox mounted and only
-// hides them, so a selection made and then switched away from is still in the
-// request.
-//
-// Narrowed to people this account actually follows. The picker only offers
-// those, so it costs nothing in the normal case — it stops a hand-posted id
-// pulling a stranger's taste, private or not, into a run. Both run actions read
-// friends through this, so neither can skip the check.
-async function requestedFriendIds(
-  db: Db,
-  userId: number,
-  mode: 'self' | 'group',
-  requested: number[],
-): Promise<number[]> {
-  if (mode !== 'group') return []
-  const followed = await listFollowingIds(db, userId, requested)
-  return requested.filter((id) => followed.has(id))
+// Back to where the job was asked for: a lucky draw that came back with nothing
+// is retried from the draw, not from the shortlist form.
+function formHrefFor(job: GenerationJob): string {
+  if (job.ranking) return routes.recommendations.rankings.index.href()
+  return job.lucky ? routes.recommendations.luckyPage.href() : routes.recommendations.shortlist.href()
 }
 
-// "With friends" and nobody else is refused rather than run for one. The forms
-// keep their button disabled instead, so only a hand-built request reads this.
-const NO_FRIENDS_PICKED_ERROR = 'Tick at least one friend, or switch to "Just me".'
-
-function runInProgressLink(activeJobId: string | null): ErrorLink | undefined {
-  if (activeJobId == null) return undefined
-  return { href: routes.recommendations.generating.href({ jobId: activeJobId }), label: 'See its progress' }
+async function recommendationsPage(db: Db, user: User) {
+  const [lucky, dailyRuns, runsFromOthers] = await Promise.all([
+    getLuckyState(user),
+    getDailyRunAllowance(db, user),
+    listRecommendationRunsFromOthers(db, user.id),
+  ])
+  return (
+    <RecommendationsIndexPage
+      lucky={lucky}
+      dailyRuns={dailyRuns}
+      runsFromOthers={runsFromOthers}
+      displayName={displayLabel(user)}
+    />
+  )
 }
 
-// Every path through `generate` that doesn't redirect re-renders the index with
+// The viewer's own runs of one kind, for the page that makes them. Unconfirmed
+// ones aren't filtered by media type: there are at most three, and a list that
+// small hiding two thirds of itself behind a tab is a way to lose them.
+async function loadPastRuns(db: Db, user: User, mediaType: ActiveMediaType, lucky: boolean) {
+  const [runs, unconfirmedRuns] = await Promise.all([
+    listRecommendationRuns(db, user.id, mediaType),
+    listUnconfirmedRuns(db, user.id),
+  ])
+  return {
+    runs: runs.filter((run) => run.isLucky === lucky),
+    unconfirmedRuns: unconfirmedRuns.filter((run) => run.isLucky === lucky),
+  }
+}
+
+// Every path through `generate` that doesn't redirect re-renders the page with
 // something to say. Building the element in one place is what keeps a prop added
 // to the page from reaching every call site.
-async function indexPage(
+async function shortlistPage(
   db: Db,
   user: User,
   mediaType: ActiveMediaType,
-  extras: Pick<RecommendationsPageProps, 'error' | 'errorLink' | 'duplicate'> = {},
+  extras: Pick<ShortlistPageProps, 'error' | 'errorLink' | 'duplicate'> = {},
 ) {
-  const data = await loadIndexData(db, user, mediaType)
+  const [past, options, dailyRuns] = await Promise.all([
+    loadPastRuns(db, user, mediaType, false),
+    loadFriendOptions(db, user),
+    getDailyRunAllowance(db, user),
+  ])
+  const provider = getCatalogProvider(mediaType)
+
   return (
-    <RecommendationsPage
-      {...data}
+    <ShortlistPage
+      {...past}
+      {...options}
+      dailyRuns={dailyRuns}
+      genres={provider.genres}
+      lengthOptions={provider.lengthOptions.map(({ value, label }) => ({ value, label }))}
+      playerTypes={provider.playerTypes ?? []}
+      multiplayerTypes={provider.multiplayerTypes ?? []}
+      platforms={provider.platforms ?? []}
+      seriesTypes={provider.seriesTypes ?? []}
+      displayName={displayLabel(user)}
       mediaType={mediaType}
       mediaOrder={parseMediaOrder(user.media_order)}
       {...extras}
@@ -223,35 +186,24 @@ async function indexPage(
   )
 }
 
-async function loadLuckyPageData(db: Db, user: User) {
-  const [{ friends, loggedTypesOf }, lucky] = await Promise.all([
-    loadFriendsWithLoggedTypes(db, user),
-    getLuckyState(user),
-  ])
-
-  return {
-    lucky,
-    friends: friends.map((friend) => ({
-      id: friend.id,
-      label: displayLabel(friend),
-      loggedTypes: loggedTypesOf(friend.id),
-    })),
-    viewerLoggedTypes: loggedTypesOf(user.id),
-    displayName: displayLabel(user),
-  }
-}
-
-// The lucky page's counterpart to indexPage above.
+// The lucky page's counterpart to shortlistPage above.
 async function luckyDrawPage(
   db: Db,
   user: User,
   mediaType: ActiveMediaType,
   extras: Pick<LuckyPickPageProps, 'error' | 'errorLink'> = {},
 ) {
-  const data = await loadLuckyPageData(db, user)
+  const [past, options, lucky] = await Promise.all([
+    loadPastRuns(db, user, mediaType, true),
+    loadFriendOptions(db, user),
+    getLuckyState(user),
+  ])
   return (
     <LuckyPickPage
-      {...data}
+      {...past}
+      {...options}
+      lucky={lucky}
+      displayName={displayLabel(user)}
       mediaType={mediaType}
       mediaOrder={parseMediaOrder(user.media_order)}
       findPeopleHref={routes.users.search.href()}
@@ -264,6 +216,10 @@ export default createController(routes.recommendations, {
   middleware: [requireAuth<User>()],
   actions: {
     async index(context) {
+      return context.render(await recommendationsPage(context.get(Database), context.get(Auth).identity))
+    },
+
+    async shortlist(context) {
       const auth = context.get(Auth)
 
       const mediaType = openingMediaType(
@@ -273,7 +229,7 @@ export default createController(routes.recommendations, {
 
       const db = context.get(Database)
 
-      return context.render(await indexPage(db, auth.identity, mediaType))
+      return context.render(await shortlistPage(db, auth.identity, mediaType))
     },
 
     async luckyPage(context) {
@@ -311,7 +267,7 @@ export default createController(routes.recommendations, {
       if (parsed.value.mode === 'group' && friendIds.length === 0) {
         const mediaType = parseMediaType(parsed.value.mediaType) ?? DEFAULT_MEDIA_TYPE
         return context.render(
-          await indexPage(db, auth.identity, mediaType, {
+          await shortlistPage(db, auth.identity, mediaType, {
             error: NO_FRIENDS_PICKED_ERROR,
           }),
           { status: 400 },
@@ -353,16 +309,22 @@ export default createController(routes.recommendations, {
         case 'queued':
           return redirect(routes.recommendations.generating.href({ jobId: result.jobId }), 303)
         case 'missing_logs':
-          return context.render(await indexPage(db, auth.identity, mediaType, { error: result.message }), {
-            status: 400,
-          })
+          return context.render(
+            await shortlistPage(db, auth.identity, mediaType, { error: result.message }),
+            {
+              status: 400,
+            },
+          )
         case 'limit':
-          return context.render(await indexPage(db, auth.identity, mediaType, { error: result.message }), {
-            status: 429,
-          })
+          return context.render(
+            await shortlistPage(db, auth.identity, mediaType, { error: result.message }),
+            {
+              status: 429,
+            },
+          )
         case 'active_job':
           return context.render(
-            await indexPage(db, auth.identity, mediaType, {
+            await shortlistPage(db, auth.identity, mediaType, {
               error: result.message,
               errorLink: runInProgressLink(result.activeJobId),
             }),
@@ -370,7 +332,7 @@ export default createController(routes.recommendations, {
           )
         case 'duplicate':
           return context.render(
-            await indexPage(db, auth.identity, mediaType, {
+            await shortlistPage(db, auth.identity, mediaType, {
               duplicate: {
                 runId: result.run.runId,
                 name: result.run.name,
@@ -398,8 +360,7 @@ export default createController(routes.recommendations, {
     },
 
     // One pick, no levers, once a day: nothing to read but the medium and
-    // who's in the draw. Reachable from the general form's radio and from the
-    // dedicated draw page, so `origin` says which one a failure bounces back to.
+    // who's in the draw.
     async lucky(context) {
       const auth = context.get(Auth)
 
@@ -408,12 +369,6 @@ export default createController(routes.recommendations, {
       if (!parsed.success) {
         return new Response('Invalid request', { status: 400 })
       }
-
-      const fromLuckyPage = parsed.value.origin === LUCKY_PAGE_ORIGIN
-      const renderFailure = (mediaType: ActiveMediaType, error: string, errorLink?: ErrorLink) =>
-        fromLuckyPage
-          ? luckyDrawPage(db, auth.identity, mediaType, { error, errorLink })
-          : indexPage(db, auth.identity, mediaType, { error, errorLink })
 
       const mediaType = parseMediaType(parsed.value.mediaType) ?? DEFAULT_MEDIA_TYPE
 
@@ -427,7 +382,10 @@ export default createController(routes.recommendations, {
       // After the narrowing, so a group of nobody but strangers is refused too
       // rather than quietly drawn for one.
       if (parsed.value.mode === 'group' && friendIds.length === 0) {
-        return context.render(await renderFailure(mediaType, NO_FRIENDS_PICKED_ERROR), { status: 400 })
+        return context.render(
+          await luckyDrawPage(db, auth.identity, mediaType, { error: NO_FRIENDS_PICKED_ERROR }),
+          { status: 400 },
+        )
       }
 
       const memberIds = [auth.identity.id, ...friendIds]
@@ -435,10 +393,8 @@ export default createController(routes.recommendations, {
       const lucky = await getLuckyState(auth.identity)
       if (!lucky.available) {
         return context.render(
-          // The draw page says so itself, in place of the form.
-          fromLuckyPage
-            ? await luckyDrawPage(db, auth.identity, mediaType)
-            : await renderFailure(mediaType, luckySpentMessage(lucky)),
+          // The page says so itself, in place of the form.
+          await luckyDrawPage(db, auth.identity, mediaType),
           { status: 429 },
         )
       }
@@ -450,10 +406,9 @@ export default createController(routes.recommendations, {
       if (missing.length > 0) {
         const detail = describeMissingLogs(missing, auth.identity.id)
         return context.render(
-          await renderFailure(
-            mediaType,
-            `Can't draw a lucky pick — ${detail}. Everyone in the draw needs something logged.`,
-          ),
+          await luckyDrawPage(db, auth.identity, mediaType, {
+            error: `Can't draw a lucky pick — ${detail}. Everyone in the draw needs something logged.`,
+          }),
           { status: 400 },
         )
       }
@@ -471,7 +426,10 @@ export default createController(routes.recommendations, {
 
       if (!enqueued.ok) {
         return context.render(
-          await renderFailure(mediaType, RUN_IN_PROGRESS_ERROR, runInProgressLink(enqueued.activeJobId)),
+          await luckyDrawPage(db, auth.identity, mediaType, {
+            error: RUN_IN_PROGRESS_ERROR,
+            errorLink: runInProgressLink(enqueued.activeJobId),
+          }),
           { status: 409 },
         )
       }
@@ -500,9 +458,8 @@ export default createController(routes.recommendations, {
           elapsedMs={Date.now() - job.startedAt}
           error={job.error}
           statusHref={routes.recommendations.status.href({ jobId: context.params.jobId })}
-          // Back to where the run was asked for: a lucky draw that came back with
-          // nothing is retried from the draw, not from the shortlist form.
-          formHref={job.lucky ? routes.recommendations.luckyPage.href() : routes.recommendations.index.href()}
+          ranking={job.ranking}
+          formHref={formHrefFor(job)}
           displayName={displayLabel(auth.identity)}
         />,
       )

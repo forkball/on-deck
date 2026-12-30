@@ -174,6 +174,8 @@ export const recommendationJobs = table({
     run_id: c.integer(),
     // Set instead of run_id when the catalog wouldn't answer — see unconfirmed.ts.
     unconfirmed_run_id: c.integer(),
+    // Set instead of run_id by a job that ranked a list — see data/rankings/.
+    ranking_id: c.integer(),
     pruned_oldest_run: c.integer().notNull(),
     error: c.text(),
     timings: c.text(),
@@ -368,6 +370,40 @@ export const userRecommendations = table({
   },
 })
 
+// A list someone asked to have put in order, and who it was for — see
+// data/rankings/.
+export const listRankings = table({
+  name: 'list_rankings',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    user_id: c.integer().notNull().references('users', 'id'), // the requester
+    created_at: c.integer().notNull(),
+  },
+})
+
+export const listRankingMembers = table({
+  name: 'list_ranking_members',
+  primaryKey: ['ranking_id', 'user_id'],
+  columns: {
+    ranking_id: c.integer().notNull().references('list_rankings', 'id'),
+    user_id: c.integer().notNull().references('users', 'id'),
+  },
+})
+
+export const listRankingEntries = table({
+  name: 'list_ranking_entries',
+  primaryKey: ['ranking_id', 'media_item_id'],
+  columns: {
+    ranking_id: c.integer().notNull().references('list_rankings', 'id'),
+    media_item_id: c.integer().notNull().references('media_items', 'id'),
+    rank: c.integer().notNull(),
+    score: c.integer().notNull(),
+    // { "<user id>": score }
+    member_scores: c.json().notNull(),
+    reason: c.text().notNull(),
+  },
+})
+
 // A CSV upload held between matching and the log — see the 20260818120000
 // migration for why matching results need somewhere to live.
 // A batch's life: the worker matches it, the member reviews it, then it is
@@ -490,10 +526,12 @@ export const notifications = table({
     id: c.integer().primaryKey().autoIncrement(),
     user_id: c.integer().notNull().references('users', 'id'), // recipient
     actor_user_id: c.integer().notNull().references('users', 'id'), // who did the thing
-    // 'recommendation' | 'follow' | 'title'. Only the first sets run_id, only
-    // the last unlocked_titles. A title notification is its own actor.
+    // 'recommendation' | 'ranking' | 'follow' | 'title'. The first sets run_id,
+    // the second ranking_id, the last unlocked_titles. A title notification is
+    // its own actor.
     type: c.text().notNull(),
     run_id: c.integer(),
+    ranking_id: c.integer(),
     unlocked_titles: c.json().nullable(),
     read_at: c.integer(),
     created_at: c.integer().notNull(),
