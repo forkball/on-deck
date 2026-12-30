@@ -207,7 +207,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
                 runKind = 'shortlist'
                 void handle.update()
               })}
-              hint={runsSpentLabel && `${runsSpentLabel}.`}
+              hint={runsSpentLabel !== '' && `${runsSpentLabel}.`}
             >
               A shortlist
             </RadioOption>
