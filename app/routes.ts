@@ -134,11 +134,13 @@ export const routes = route({
     telegram: post('telegram'),
   }),
   recommendations: route('recommendations', {
+    // Choosing what to ask for. Each choice has a page of its own below.
     index: get('/'),
-    generate: post('/'),
+    shortlist: get('shortlist'),
+    generate: post('shortlist'),
     // One pick, no levers, once a day. A POST of its own rather than a preset on
     // `generate`: it has its own cap and its own rules about what may be picked,
-    // and folding those into the general form's action would put both behind the
+    // and folding those into the shortlist's action would put both behind the
     // same parse.
     lucky: post('lucky'),
     // The dedicated page the draw is made from — same path as the POST above,

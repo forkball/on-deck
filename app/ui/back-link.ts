@@ -65,6 +65,8 @@ const DESTINATIONS: [test: RegExp, label: string][] = [
   [/^\/(movies|tv|books)\/search/, 'search'],
   [/^\/recommendations\/rankings\/\d+/, 'this ranking'],
   [/^\/recommendations\/rankings/, 'your lists'],
+  [/^\/recommendations\/shortlist/, 'your shortlists'],
+  [/^\/recommendations\/lucky/, 'your lucky picks'],
   [/^\/recommendations\/\d+/, 'these recommendations'],
   [/^\/recommendations/, 'recommendations'],
   [/^\/users\/\d+\/watched/, 'their log'],

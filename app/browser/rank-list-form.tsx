@@ -30,7 +30,6 @@ export type RankListFormProps = {
   // What was sent, when the page is the answer to a list that was refused.
   initialItems: ListedTitleOption[]
   initialFriendIds: number[]
-  runsLeftLabel: string
 }
 
 const quietLine = css({ margin: 0, fontSize: '13px', color: 'var(--muted)' })
@@ -83,7 +82,6 @@ export const RankListForm = clientEntry<RankListFormProps>(import.meta.url, func
             display: 'flex',
             flexDirection: 'column',
             gap: '20px',
-            marginTop: '20px',
             ...card({ padding: 'roomy' }),
           }),
           on('submit', () => {
@@ -171,16 +169,9 @@ export const RankListForm = clientEntry<RankListFormProps>(import.meta.url, func
           </p>
         )}
 
-        <div>
-          <Button type="submit" variant="primary" disabled={disabled} mix={css({ width: '100%' })}>
-            {submitting ? 'Sending your list…' : 'Rank this list'}
-          </Button>
-          {handle.props.runsLeftLabel && (
-            <p mix={css({ margin: '8px 0 0', fontSize: '13px', color: 'var(--muted)', textAlign: 'center' })}>
-              {handle.props.runsLeftLabel}
-            </p>
-          )}
-        </div>
+        <Button type="submit" variant="primary" disabled={disabled} mix={css({ width: '100%' })}>
+          {submitting ? 'Sending your list…' : 'Rank this list'}
+        </Button>
       </form>
     )
   }

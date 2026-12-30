@@ -28,19 +28,10 @@ export const modeField = f.field(s.enum_(['self', 'group'] as const))
 // Who the viewer can generate with, and which types each of them — and the
 // viewer — has logged: one query for everyone the picker can offer, so the form
 // can grey out a run before it's requested rather than after it's refused.
-// Both the index and the lucky page's pickers read it.
-export async function loadFriendsWithLoggedTypes(db: Db, user: User) {
+export async function loadFriendOptions(db: Db, user: User) {
   const friends = await listFollowedUsers(db, user.id)
   const loggedByUser = await loadLoggedTypesByUser([user.id, ...friends.map((friend) => friend.id)])
-  return {
-    friends,
-    loggedTypesOf: (userId: number) => [...(loggedByUser.get(userId) ?? [])],
-  }
-}
-
-// The same, as the pickers on a page of their own take it.
-export async function loadFriendOptions(db: Db, user: User) {
-  const { friends, loggedTypesOf } = await loadFriendsWithLoggedTypes(db, user)
+  const loggedTypesOf = (userId: number) => [...(loggedByUser.get(userId) ?? [])]
   return {
     friends: friends.map((friend) => ({
       id: friend.id,

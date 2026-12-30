@@ -10,22 +10,8 @@ import {
   SERIES_TYPE_LABELS,
 } from '../ui/shared/filter-labels.ts'
 import { SEEN_BY_OPTIONS } from '../ui/shared/seen-by.ts'
-import {
-  FriendPicker,
-  membersInRun,
-  newFriendSelection,
-  nothingToDrawFrom,
-  type FriendOption,
-} from './friend-picker.tsx'
-import {
-  Button,
-  ButtonLink,
-  CheckboxOption,
-  ChoiceGroup,
-  RadioOption,
-  Select,
-  TextInput,
-} from '../ui/shared/form-controls.tsx'
+import { FriendPicker, membersInRun, newFriendSelection, type FriendOption } from './friend-picker.tsx'
+import { Button, CheckboxOption, ChoiceGroup, Select, TextInput } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
 import { capitalize } from '../ui/shared/capitalize.ts'
 
@@ -36,8 +22,6 @@ export type GenerateRecommendationsFormProps = {
   viewerLoggedTypes: string[]
   mediaType: string
   mediaTypeLabel: string
-  // "movies", "TV shows", "books", "games".
-  pluralNoun: string
   sources: { value: string; label: string }[]
   genres: string[]
   lengthOptions: { value: string; label: string }[]
@@ -45,20 +29,7 @@ export type GenerateRecommendationsFormProps = {
   multiplayerTypes: string[]
   platforms: string[]
   seriesTypes: string[]
-  // Why a shortlist can't be run, already phrased, once the daily cap is
-  // spent. Empty while runs remain, or for an account with no cap.
-  runsSpentLabel: string
   generateHref: string
-  luckyHref: string
-  // The page a list to rank is made on.
-  rankHref: string
-  // False once today's draw is spent. The button stays, greyed, so the cap is
-  // visible before it is hit rather than after.
-  luckyAvailable: boolean
-  luckyWaitLabel: string
-  // Opens the form already set to the draw, for calls to action elsewhere
-  // that land here instead of drawing on the spot.
-  startLucky: boolean
   findPeopleHref: string
 }
 
@@ -96,7 +67,6 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
   import.meta.url,
   function GenerateRecommendationsForm(handle) {
     let submitting = false
-    let runKind: 'shortlist' | 'lucky' | 'rank' = handle.props.startLucky ? 'lucky' : 'shortlist'
     const selection = newFriendSelection()
     let playerType = ''
     let decade = ''
@@ -111,7 +81,6 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         viewerLoggedTypes,
         mediaType,
         mediaTypeLabel,
-        pluralNoun,
         sources,
         genres,
         lengthOptions,
@@ -119,13 +88,7 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         multiplayerTypes,
         platforms,
         seriesTypes,
-        runsSpentLabel,
         generateHref,
-        luckyHref,
-        rankHref,
-        luckyAvailable,
-        luckyWaitLabel,
-        startLucky,
         findPeopleHref,
       } = handle.props
       const hasSource = selectedSources.size > 0
@@ -143,19 +106,10 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         }))
         .filter((entry) => entry.missing.length > 0)
 
-      // A lucky draw reads one taste — the type being generated — and ignores
-      // every lever under Settings, so it needs its own answer to "could this
-      // go anywhere".
-      const isLucky = runKind === 'lucky'
-      const isRanking = runKind === 'rank'
-      const luckyBlockedBy = members.filter((member) => !member.loggedTypes.includes(mediaType))
-      // Either kind of run: both read the same picker. The button just stays
-      // disabled — nothing ticked is a step not taken yet, not a mistake.
+      // Nothing ticked is a step not taken yet, not a mistake, so the button just
+      // stays disabled.
       const noFriendsPicked = selection.mode === 'group' && !isGroupRun
-      const disabled =
-        submitting ||
-        noFriendsPicked ||
-        (isLucky ? luckyBlockedBy.length > 0 : !hasSource || blockedBy.length > 0)
+      const disabled = submitting || noFriendsPicked || !hasSource || blockedBy.length > 0
 
       // Settings falls into sections — what taste picks are drawn from, what
       // narrows them, and what only a group has — each under a heading that
@@ -175,14 +129,10 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
         gap: '12px',
       })
 
-      // A field that doesn't apply to the run being made is hidden rather
-      // than dropped, so switching kinds doesn't lose what was typed.
-      const onlyForShortlist = css({ display: runKind === 'shortlist' ? 'block' : 'none' })
-
       return (
         <form
           method="post"
-          action={isLucky ? luckyHref : generateHref}
+          action={generateHref}
           mix={[
             css({
               display: 'flex',
@@ -198,63 +148,20 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
             }),
           ]}
         >
-          <ChoiceGroup legend="What are you after?">
-            <RadioOption
-              name="run_kind"
-              value="shortlist"
-              defaultChecked={!startLucky}
-              mix={on('change', () => {
-                runKind = 'shortlist'
-                void handle.update()
-              })}
-              hint={runsSpentLabel !== '' && `${runsSpentLabel}.`}
-            >
-              A shortlist
-            </RadioOption>
-            <RadioOption
-              name="run_kind"
-              value="lucky"
-              defaultChecked={startLucky}
-              disabled={!luckyAvailable}
-              mix={on('change', () => {
-                runKind = 'lucky'
-                void handle.update()
-              })}
-              hint={!luckyAvailable && `Today’s is used. Another in ${luckyWaitLabel}.`}
-            >
-              Today's lucky pick
-            </RadioOption>
-            <RadioOption
-              name="run_kind"
-              value="rank"
-              mix={on('change', () => {
-                runKind = 'rank'
-                void handle.update()
-              })}
-            >
-              Rank a list I already have
-            </RadioOption>
-          </ChoiceGroup>
+          <FriendPicker
+            friends={friends}
+            selection={selection}
+            onChange={() => void handle.update()}
+            findPeopleHref={findPeopleHref}
+          />
 
-          <div mix={onlyForShortlist}>
-            <Field label="Name this run (optional)">
-              <TextInput name="name" placeholder="e.g. Cozy weekend picks" />
-            </Field>
-          </div>
-
-          {/* A ranking asks who it's for beside its list. */}
-          <div hidden={isRanking}>
-            <FriendPicker
-              friends={friends}
-              selection={selection}
-              onChange={() => void handle.update()}
-              findPeopleHref={findPeopleHref}
-            />
-          </div>
+          <Field label="Name this run (optional)">
+            <TextInput name="name" placeholder="e.g. Cozy weekend picks" />
+          </Field>
 
           <input type="hidden" name="mediaType" value={mediaType} />
 
-          <div mix={[css({ borderTop: '1px solid var(--rule-soft)', paddingTop: '16px' }), onlyForShortlist]}>
+          <div mix={css({ borderTop: '1px solid var(--rule-soft)', paddingTop: '16px' })}>
             <details
               open={settingsOpen}
               mix={on('toggle', (event) => {
@@ -431,43 +338,23 @@ export const GenerateRecommendationsForm = clientEntry<GenerateRecommendationsFo
             </details>
           </div>
 
-          {!isRanking &&
-            (isLucky
-              ? luckyBlockedBy.length > 0 && (
-                  <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
-                    {nothingToDrawFrom(luckyBlockedBy, pluralNoun)}
-                  </p>
-                )
-              : (!hasSource || blockedBy.length > 0) && (
-                  <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
-                    {!hasSource
-                      ? 'Pick at least one taste to base picks on, under Settings.'
-                      : blockedBy
-                          .map(
-                            (entry) =>
-                              `${entry.label} ${entry.label === 'You' ? 'have' : 'has'} nothing logged under ` +
-                              entry.missing.map(sourceLabel).join(' or '),
-                          )
-                          .join(', and ') +
-                        '. Everyone in the run needs something logged for each taste it reads.'}
-                  </p>
-                ))}
-
-          {isRanking ? (
-            <ButtonLink href={rankHref} variant="primary" mix={css({ width: '100%' })}>
-              Start your list
-            </ButtonLink>
-          ) : (
-            <Button type="submit" variant="primary" disabled={disabled} mix={css({ width: '100%' })}>
-              {submitting
-                ? isLucky
-                  ? 'Drawing…'
-                  : 'Starting…'
-                : isLucky
-                  ? "Draw today's pick"
-                  : 'Get recommendations'}
-            </Button>
+          {(!hasSource || blockedBy.length > 0) && (
+            <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>
+              {!hasSource
+                ? 'Pick at least one taste to base picks on, under Settings.'
+                : blockedBy
+                    .map(
+                      (entry) =>
+                        `${entry.label} ${entry.label === 'You' ? 'have' : 'has'} nothing logged under ` +
+                        entry.missing.map(sourceLabel).join(' or '),
+                    )
+                    .join(', and ') + '. Everyone in the run needs something logged for each taste it reads.'}
+            </p>
           )}
+
+          <Button type="submit" variant="primary" disabled={disabled} mix={css({ width: '100%' })}>
+            {submitting ? 'Starting…' : 'Get recommendations'}
+          </Button>
         </form>
       )
     }

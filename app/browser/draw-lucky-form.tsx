@@ -10,11 +10,6 @@ import {
 import { Button } from '../ui/shared/form-controls.tsx'
 import { card } from '../ui/shared/card.ts'
 
-// Tells the shared `lucky` action which page a submission came from, so a
-// failure re-renders that page rather than the general recommendations one.
-// Exported for the controller to read back rather than repeating the literal.
-export const LUCKY_PAGE_ORIGIN = 'lucky_page'
-
 export type DrawLuckyFormProps = {
   friends: FriendOption[]
   viewerLoggedTypes: string[]
@@ -25,9 +20,6 @@ export type DrawLuckyFormProps = {
   findPeopleHref: string
 }
 
-// The "who's this for" half of GenerateRecommendationsForm, on its own: a
-// lucky draw reads no other lever, so the rest of that form has nothing here
-// to skip past.
 export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, function DrawLuckyForm(handle) {
   let submitting = false
   const selection = newFriendSelection()
@@ -66,7 +58,6 @@ export const DrawLuckyForm = clientEntry<DrawLuckyFormProps>(import.meta.url, fu
         />
 
         <input type="hidden" name="mediaType" value={mediaType} />
-        <input type="hidden" name="origin" value={LUCKY_PAGE_ORIGIN} />
 
         {blockedBy.length > 0 && (
           <p mix={css({ margin: 0, fontSize: '13px', color: 'var(--danger)' })}>

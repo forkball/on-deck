@@ -95,7 +95,7 @@ export interface GenerationJob {
   rankingId?: number
   prunedOldestRun?: boolean
   // A lucky draw, read off the params, so the pages around the job can send
-  // someone back to the draw rather than the general form.
+  // someone back to the draw rather than the shortlist form.
   lucky: boolean
   // Ranking a list rather than making recommendations, read the same way.
   ranking: boolean

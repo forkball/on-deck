@@ -16,7 +16,7 @@ import { Link } from '../../../ui/shared/form-controls.tsx'
 import { joinWithAnd } from '../../../ui/shared/join-with-and.ts'
 import { stackList } from '../../../ui/shared/stack.ts'
 import { ErrorNotice, type ErrorLink } from '../error-notice.tsx'
-import { runsLeftLabel } from '../runs-left-label.ts'
+import { RunsSpentNotice } from '../runs-spent-notice.tsx'
 
 export interface RankingsPageProps {
   mediaOrder: ActiveMediaType[]
@@ -60,15 +60,7 @@ export function RankingsPage(handle: Handle<RankingsPageProps>) {
         displayName={displayName}
         back={backLinkFrom(routes.recommendations.index.href())}
       >
-        <p mix={css({ margin: 0, color: 'var(--soft)' })}>
-          Can't decide? List what you're choosing between, and see it in order of how well each one suits
-          everyone.
-        </p>
-        {error && (
-          <div mix={css({ marginTop: '16px' })}>
-            <ErrorNotice error={error} link={errorLink} />
-          </div>
-        )}
+        {error ? <ErrorNotice error={error} link={errorLink} /> : <RunsSpentNotice dailyRuns={dailyRuns} />}
         <RankListForm
           action={routes.recommendations.rankings.create.href()}
           mediaTypes={mediaOrder.map((type) => ({
@@ -84,7 +76,6 @@ export function RankingsPage(handle: Handle<RankingsPageProps>) {
           maxItems={MAX_LIST_ITEMS}
           initialItems={items ?? []}
           initialFriendIds={friendIds ?? []}
-          runsLeftLabel={runsLeftLabel(dailyRuns)}
         />
         {rankings.length > 0 && (
           <section mix={css({ marginTop: '40px' })}>
