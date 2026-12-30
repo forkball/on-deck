@@ -13,7 +13,12 @@ import { ToggleLabel } from '../shared/form-controls.tsx'
 // from under it.
 export function BottomBar(handle: Handle<{ children?: RemixNode }>) {
   return () => (
-    <div mix={css({ display: 'none', [PHONE]: { display: 'block', height: '72px' } })}>
+    <div
+      mix={css({
+        display: 'none',
+        [PHONE]: { display: 'block', height: 'calc(72px + env(safe-area-inset-bottom))' },
+      })}
+    >
       <div
         mix={css({
           position: 'fixed',
