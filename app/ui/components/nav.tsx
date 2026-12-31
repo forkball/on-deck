@@ -13,13 +13,13 @@ import { ButtonLink, Link } from '../shared/form-controls.tsx'
 // The width of an app page: Page's default column takes it too.
 export const NAV_WIDTH = 'var(--width-app)'
 
-export type MobileNavTab = 'home' | 'search' | 'picks' | 'alerts' | 'profile'
+export type MobileNavTab = 'home' | 'search' | 'picks' | 'notifications' | 'profile'
 
 export function activeMobileTab(pathname: string): MobileNavTab | null {
   if (pathname === '/') return 'home'
   if (pathname === '/media' || pathname.endsWith('/search')) return 'search'
   if (pathname === '/recommendations' || pathname.startsWith('/recommendations/')) return 'picks'
-  if (pathname === '/notifications' || pathname.startsWith('/notifications/')) return 'alerts'
+  if (pathname === '/notifications' || pathname.startsWith('/notifications/')) return 'notifications'
   if (
     pathname === '/profile' ||
     pathname.startsWith('/profile/') ||
@@ -136,8 +136,8 @@ function MobileBottomNav(handle: Handle<{ active: MobileNavTab | null }>) {
         <NotificationBell
           href={routes.notifications.index.href()}
           countHref={routes.notifications.unreadCount.href()}
-          label="Alerts"
-          active={active === 'alerts'}
+          label="Notifications"
+          active={active === 'notifications'}
         />
         <Link
           href={routes.profile.index.href()}
