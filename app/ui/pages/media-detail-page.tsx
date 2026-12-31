@@ -9,7 +9,7 @@ import { routes } from '../../routes.ts'
 import { FrameForm } from '../../browser/frame-form.tsx'
 import { Page } from '../components/page.tsx'
 import { PencilIcon, PlusIcon, SparkleIcon } from '../components/trigger-icons.tsx'
-import { ConsumptionTimes } from '../components/consumption-times.tsx'
+import { ConsumptionTimes, TimeTabs } from '../components/consumption-times.tsx'
 import { ExpandableText } from '../components/expandable-text.tsx'
 import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
@@ -133,6 +133,80 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
     const logModalId = `edit-${mediaType}-${item.id}`
     const logLabel = interaction ? 'Edit log' : 'Log'
     const logIcon = interaction ? <PencilIcon /> : <PlusIcon />
+    // The log's form. With several times through it is the latest's tab, beside
+    // a tab for each earlier time (TimeTabs).
+    const logForm = (
+      <>
+        <form
+          id={`edit-${mediaType}-form-${item.id}`}
+          method="post"
+          action={
+            interaction
+              ? routes.interactions.update.href({ interactionId: String(interaction.id) })
+              : ui.hrefs.log(item.id)
+          }
+          mix={css({ display: 'flex', flexDirection: 'column', gap: '12px' })}
+        >
+          {interaction && <input type="hidden" name="_method" value="PUT" />}
+          <input type="hidden" name="return_to" value={returnTo} />
+          <Field label="Status">
+            <StatusSelect
+              mediaType={mediaType}
+              name="status"
+              defaultValue={interaction?.status ?? 'want_to_consume'}
+            />
+          </Field>
+          <div class="watched-only-fields" mix={css({ flexDirection: 'column', gap: '12px' })}>
+            <div>
+              <p mix={css({ margin: '0 0 4px' })}>Rating</p>
+              <StarRatingInput
+                name="rating"
+                idPrefix={`rating-${item.id}`}
+                defaultValue={interaction?.rating ?? null}
+                disliked={interaction?.disliked ?? null}
+              />
+            </div>
+            <NotesField defaultValue={interaction?.notes} />
+          </div>
+          <FrameForm />
+        </form>
+        {/* Delete left, save right — see media-log-edit-modal.tsx.
+                Delete only exists once something is logged, which is why
+                Save is pushed right with a margin rather than by
+                space-between: with nothing to delete it would otherwise
+                slide back to the left edge. */}
+        <div
+          mix={css({
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            marginTop: '12px',
+          })}
+        >
+          {interaction && (
+            <form
+              method="post"
+              action={routes.interactions.destroy.href({ interactionId: String(interaction.id) })}
+            >
+              <input type="hidden" name="_method" value="DELETE" />
+              <input type="hidden" name="return_to" value={returnTo} />
+              <Button type="submit" variant="danger">
+                Delete log
+              </Button>
+              <FrameForm />
+            </form>
+          )}
+          <Button
+            type="submit"
+            variant="primary"
+            form={`edit-${mediaType}-form-${item.id}`}
+            mix={css({ marginLeft: 'auto' })}
+          >
+            {interaction ? 'Update' : 'Save'}
+          </Button>
+        </div>
+      </>
+    )
 
     return (
       // No heading: the title sits beside the poster, in the layout below.
@@ -194,14 +268,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                     <p mix={css({ margin: 0 })}>
                       <strong>{statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}</strong>
                     </p>
-                    {/* With several times through, each shows its own in
-                        the list below, the latest's being these. */}
-                    {times.length < 2 && (interaction.rating != null || interaction.disliked) && (
+                    {(interaction.rating != null || interaction.disliked) && (
                       <p mix={css({ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0 0' })}>
                         <Rated values={interaction} showValue />
                       </p>
                     )}
-                    {times.length < 2 && interaction.notes && (
+                    {interaction.notes && (
                       <p mix={css({ margin: '8px 0 0', fontStyle: 'italic' })}>"{interaction.notes}"</p>
                     )}
                     <ConsumptionTimes
@@ -226,74 +298,16 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                 triggerIcon={logIcon}
                 title={item.title}
               >
-                <form
-                  id={`edit-${mediaType}-form-${item.id}`}
-                  method="post"
-                  action={
-                    interaction
-                      ? routes.interactions.update.href({ interactionId: String(interaction.id) })
-                      : ui.hrefs.log(item.id)
-                  }
-                  mix={css({ display: 'flex', flexDirection: 'column', gap: '12px' })}
-                >
-                  {interaction && <input type="hidden" name="_method" value="PUT" />}
-                  <input type="hidden" name="return_to" value={returnTo} />
-                  <Field label="Status">
-                    <StatusSelect
-                      mediaType={mediaType}
-                      name="status"
-                      defaultValue={interaction?.status ?? 'want_to_consume'}
-                    />
-                  </Field>
-                  <div class="watched-only-fields" mix={css({ flexDirection: 'column', gap: '12px' })}>
-                    <div>
-                      <p mix={css({ margin: '0 0 4px' })}>Rating</p>
-                      <StarRatingInput
-                        name="rating"
-                        idPrefix={`rating-${item.id}`}
-                        defaultValue={interaction?.rating ?? null}
-                        disliked={interaction?.disliked ?? null}
-                      />
-                    </div>
-                    <NotesField defaultValue={interaction?.notes} />
-                  </div>
-                  <FrameForm />
-                </form>
-                {/* Delete left, save right — see media-log-edit-modal.tsx.
-                        Delete only exists once something is logged, which is why
-                        Save is pushed right with a margin rather than by
-                        space-between: with nothing to delete it would otherwise
-                        slide back to the left edge. */}
-                <div
-                  mix={css({
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '12px',
-                    marginTop: '12px',
-                  })}
-                >
-                  {interaction && (
-                    <form
-                      method="post"
-                      action={routes.interactions.destroy.href({ interactionId: String(interaction.id) })}
-                    >
-                      <input type="hidden" name="_method" value="DELETE" />
-                      <input type="hidden" name="return_to" value={returnTo} />
-                      <Button type="submit" variant="danger">
-                        Delete log
-                      </Button>
-                      <FrameForm />
-                    </form>
-                  )}
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    form={`edit-${mediaType}-form-${item.id}`}
-                    mix={css({ marginLeft: 'auto' })}
-                  >
-                    {interaction ? 'Update' : 'Save'}
-                  </Button>
-                </div>
+                {interaction && times.length > 1 ? (
+                  <TimeTabs
+                    interactionId={interaction.id}
+                    times={times}
+                    returnTo={returnTo}
+                    latestPanel={logForm}
+                  />
+                ) : (
+                  logForm
+                )}
               </Modal>
             </div>
           </div>
