@@ -128,10 +128,10 @@ function MobileBottomNav(handle: Handle<{ active: MobileNavTab | null }>) {
         <Link
           href={routes.recommendations.index.href()}
           variant="mobile-nav"
+          aria-label="Recommendations"
           aria-current={active === 'picks' ? 'page' : undefined}
         >
           <PicksIcon />
-          <span>Picks</span>
         </Link>
         <NotificationBell
           href={routes.notifications.index.href()}
