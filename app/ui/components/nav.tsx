@@ -13,13 +13,13 @@ import { ButtonLink, Link } from '../shared/form-controls.tsx'
 // The width of an app page: Page's default column takes it too.
 export const NAV_WIDTH = 'var(--width-app)'
 
-export type MobileNavTab = 'home' | 'search' | 'picks' | 'alerts' | 'profile'
+export type MobileNavTab = 'home' | 'search' | 'picks' | 'notifications' | 'profile'
 
 export function activeMobileTab(pathname: string): MobileNavTab | null {
   if (pathname === '/') return 'home'
   if (pathname === '/media' || pathname.endsWith('/search')) return 'search'
   if (pathname === '/recommendations' || pathname.startsWith('/recommendations/')) return 'picks'
-  if (pathname === '/notifications' || pathname.startsWith('/notifications/')) return 'alerts'
+  if (pathname === '/notifications' || pathname.startsWith('/notifications/')) return 'notifications'
   if (
     pathname === '/profile' ||
     pathname.startsWith('/profile/') ||
@@ -50,12 +50,12 @@ export function BrandMark() {
   )
 }
 
-function NavIconSvg(handle: Handle<{ children?: RemixNode }>) {
+function NavIconSvg(handle: Handle<{ children?: RemixNode; size?: number }>) {
   return () => (
     <svg
       viewBox="0 0 24 24"
-      width={20}
-      height={20}
+      width={handle.props.size ?? 20}
+      height={handle.props.size ?? 20}
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
@@ -86,9 +86,10 @@ function SearchIcon() {
   )
 }
 
+// Larger than the other icons because its tab has no label under it.
 function PicksIcon() {
   return () => (
-    <NavIconSvg>
+    <NavIconSvg size={28}>
       <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" />
       <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" />
     </NavIconSvg>
@@ -128,16 +129,16 @@ function MobileBottomNav(handle: Handle<{ active: MobileNavTab | null }>) {
         <Link
           href={routes.recommendations.index.href()}
           variant="mobile-nav"
+          aria-label="Recommendations"
           aria-current={active === 'picks' ? 'page' : undefined}
         >
           <PicksIcon />
-          <span>Picks</span>
         </Link>
         <NotificationBell
           href={routes.notifications.index.href()}
           countHref={routes.notifications.unreadCount.href()}
-          label="Alerts"
-          active={active === 'alerts'}
+          label="Notifications"
+          active={active === 'notifications'}
         />
         <Link
           href={routes.profile.index.href()}

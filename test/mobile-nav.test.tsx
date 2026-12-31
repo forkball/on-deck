@@ -13,7 +13,7 @@ describe('activeMobileTab', () => {
     assert.equal(activeMobileTab('/users/search'), 'search')
     assert.equal(activeMobileTab('/recommendations'), 'picks')
     assert.equal(activeMobileTab('/recommendations/shortlist'), 'picks')
-    assert.equal(activeMobileTab('/notifications'), 'alerts')
+    assert.equal(activeMobileTab('/notifications'), 'notifications')
     assert.equal(activeMobileTab('/profile'), 'profile')
     assert.equal(activeMobileTab('/profile/edit'), 'profile')
     assert.equal(activeMobileTab('/admin'), 'profile')
@@ -31,9 +31,10 @@ describe('Nav mobile bottom bar', () => {
     const html = await renderToString(<Nav authed displayName="alex" />)
 
     assert.match(html, /class="mobile-bottom-nav"/)
-    for (const label of ['Home', 'Search', 'Picks', 'Alerts', 'Profile']) {
+    for (const label of ['Home', 'Search', 'Notifications', 'Profile']) {
       assert.ok(html.includes(`<span>${label}</span>`), `missing mobile tab: ${label}`)
     }
+    assert.match(html, /<a[^>]*aria-label="Recommendations"/)
   })
 
   it('omits the mobile bottom nav when signed out', async () => {
