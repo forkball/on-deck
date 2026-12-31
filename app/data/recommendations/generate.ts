@@ -5,13 +5,12 @@ import { joinWithAnd } from '../../ui/shared/join-with-and.ts'
 import { platformFamilies } from '../catalog/igdb.ts'
 import { upsertCatalogItem, type CatalogSearchResult } from '../catalog/provider.ts'
 import type { Db } from '../db.ts'
-import { isFollowing } from '../follows.ts'
+import { notifyMutualFollows } from '../follows.ts'
 import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
-import { createNotification } from '../notifications.ts'
 import { checkTitleUnlocksQuietly } from '../profileTitles/unlocks.ts'
 import { mediaItems, users } from '../schema.ts'
 import { displayLabel } from '../users.ts'
-import { recordRunAgainstDailyLimit, runCostFor } from './dailyLimit.ts'
+import { recordLuckyDraw, recordRunAgainstDailyLimit, runCostFor } from './dailyLimit.ts'
 import { CatalogUnavailableError, GenerationError } from './errors.ts'
 import { buildExclusions } from './exclusions.ts'
 import { phasesFor, type GenerationPhase } from './jobs.ts'
@@ -27,11 +26,11 @@ import {
   searchForPicks,
   pickSeriesKey,
   seriesKeysFor,
-  verifyPicksAgainstOverviews,
   withOverviews,
   type Candidate,
 } from './matching.ts'
 import {
+  isNarrowed,
   narrows,
   requestPicks,
   toTasteSummary,
@@ -40,13 +39,20 @@ import {
   type Pick,
   type RecommendationFilters,
 } from './picks.ts'
-import { pruneOldRuns, saveRun, type GenerationParams, type RecommendationResult } from './runs.ts'
-import { emptyDrops, logPickTally, type PickTally } from './tally.ts'
+import {
+  listRecentlyRecommended,
+  pruneOldRuns,
+  saveRun,
+  type GenerationParams,
+  type RecommendationResult,
+} from './runs.ts'
+import { emptyDrops, logPickTally, TARGET_COUNT, type PickTally } from './tally.ts'
 import { finishTranscript, startTranscript } from './transcripts.ts'
 import { ensureTasteProfile, profileSettingsFor } from './tasteProfile.ts'
 import { markPhase, track } from './timings.ts'
 import { picksToKeepUnconfirmed } from './unconfirmed.ts'
 import { selectUnmatchedPicks, type UnmatchedCandidate } from './unmatched.ts'
+import { isCertainMatch, verifyPicksAgainstOverviews } from './verification.ts'
 import { logger } from '../../log.ts'
 
 const log = logger('generation')
@@ -81,10 +87,6 @@ export function nothingLeftMessage(filters: RecommendationFilters, mediaType: Me
   )
 }
 
-// Exported so the page can say how many a run comes back with rather than
-// restating the number in copy that would then drift from it.
-export const TARGET_COUNT = 8
-
 // What "I'm feeling lucky" means at this end of the pipeline: one pick, the
 // top-ranked one. Everything before this stage is unchanged — the same number of
 // picks is asked for and put through the same gates, because the drops are what
@@ -94,6 +96,9 @@ const LUCKY_TARGET_COUNT = 1
 // Ids, not objects: the rows they name are written before the checkpoint
 // records them, and a job row has to stay small.
 export interface GenerationCheckpoint {
+  // Set once the run has been counted, so one that is interrupted while the model
+  // is answering, and so asks again, is counted once.
+  charged?: boolean
   picks?: Pick[]
   verified?: { mediaItemId: number; reason: string }[]
 }
@@ -106,6 +111,9 @@ export interface GenerateOptions {
   // The job this run is being made for, recorded on its transcript so a run can be
   // traced back from the queue.
   jobId?: string
+  // Told what became of the picks, including by a run that then fails for having
+  // none left.
+  onTally?: (tally: PickTally) => void
 }
 
 // A run, or the model's own answer kept when nothing could confirm it. Callers
@@ -205,7 +213,23 @@ export async function generateRecommendations(
     picks = checkpoint.picks
   } else {
     enterPhase('picks')
-    const asked = await requestPicks(profiles, excluded, filters, mediaType, profileTypes)
+    // Counted before the call, since the call is what costs: a run that fails
+    // after it has still been paid for.
+    //
+    // A lucky run has its own once-a-day cap. Charging both would let a spent
+    // general allowance block the button whose whole point is that it takes no
+    // thought.
+    if (!checkpoint.charged) {
+      await track('run.usage', () =>
+        lucky
+          ? recordLuckyDraw(db, requestingUserId)
+          : recordRunAgainstDailyLimit(db, requestingUserId, runCostFor(memberUserIds.length)),
+      )
+      checkpoint = { ...checkpoint, charged: true }
+      onCheckpoint(checkpoint)
+    }
+    const recent = await listRecentlyRecommended(requestingUserId, mediaType)
+    const asked = await requestPicks(profiles, excluded, filters, mediaType, profileTypes, recent)
     picks = asked.picks
     // Before anything is done with the answer, so a run that dies in the stages
     // below still leaves what was asked and what came back.
@@ -324,7 +348,12 @@ export async function generateRecommendations(
 
     seenExternalIds.add(match.externalId)
     for (const key of series) seenSeries.add(key)
-    shortlist.push({ pick, match })
+    shortlist.push({
+      pick,
+      match,
+      // A match from our own rows came without the namesakes a search would show.
+      certain: !fromCatalog.has(i) && isCertainMatch(pick, match, matches, mediaType),
+    })
   }
 
   let candidates: Candidate[] = shortlist
@@ -389,6 +418,9 @@ export async function generateRecommendations(
       kept: results.length,
       surplus: verified.length - results.length,
       dropped: drops,
+      doubtful: candidates.filter(({ certain }) => !certain).length,
+      lucky,
+      narrowed: isNarrowed(filters),
     }
   }
 
@@ -405,13 +437,14 @@ export async function generateRecommendations(
   if (tally) {
     tally.shownUnmatched = unmatched.length
     logPickTally(tally)
+    options.onTally?.(tally)
   }
 
-  // A run with nothing in it is not a run. Saving one spends the day's allowance,
-  // takes one of the three slots a person keeps, prunes the oldest real run to make
-  // room for it, and notifies them that their recommendations are ready — all for a
-  // page with nothing on it. Every gate between the picks and here is a filter they
-  // set, so the useful answer is which one to loosen, not an empty list.
+  // A run with nothing in it is not a run. Saving one takes one of the three
+  // slots a person keeps, prunes the oldest real run to make room for it, and
+  // notifies them that their recommendations are ready — all for a page with
+  // nothing on it. Every gate between the picks and here is a filter they set, so
+  // the useful answer is which one to loosen, not an empty list.
   //
   // Thrown rather than returned: failJob puts a GenerationError's message in front
   // of whoever is waiting, and the job lands as failed rather than as a completed
@@ -453,21 +486,10 @@ export async function generateRecommendations(
     }),
   )
 
-  // Usage is counted here, against the run that exists, not against the request:
-  // a run that never made it this far cost nothing.
-  //
-  // A lucky run is not charged to the general allowance, and does not need a
-  // ledger row of its own: the run it just saved is the record that the day's
-  // pick has been drawn — see lucky.ts. Charging it to both would make one click
-  // cost two things, and let a spent general allowance block the button whose
-  // whole point is that it takes no thought.
-  const [, , prunedOldestRun] = await Promise.all([
-    lucky
-      ? Promise.resolve()
-      : track('run.usage', () =>
-          recordRunAgainstDailyLimit(db, requestingUserId, runCostFor(memberUserIds.length)),
-        ),
-    track('run.notify', () => notifyMutualFollowers(db, requestingUserId, memberUserIds, runId)),
+  const [, prunedOldestRun] = await Promise.all([
+    track('run.notify', () =>
+      notifyMutualFollows(db, requestingUserId, memberUserIds, { type: 'recommendation', runId }),
+    ),
     track('run.prune', () => pruneOldRuns(db, requestingUserId, mediaType, { lucky })),
     track('run.titles', () => checkTitleUnlocksQuietly(db, requestingUserId)),
   ])
@@ -477,32 +499,4 @@ export async function generateRecommendations(
   if (transcriptId != null && tally) await finishTranscript(db, transcriptId, { runId, tally })
 
   return { kind: 'run', runId, prunedOldestRun }
-}
-
-// Mutual follows only — the picker requires one direction, this requires the
-// follow back before pinging anyone.
-async function notifyMutualFollowers(
-  db: Db,
-  requestingUserId: number,
-  memberUserIds: number[],
-  runId: number,
-): Promise<void> {
-  const otherMemberIds = memberUserIds.filter((id) => id !== requestingUserId)
-
-  await Promise.all(
-    otherMemberIds.map(async (memberId) => {
-      const [requesterFollowsMember, memberFollowsRequester] = await Promise.all([
-        isFollowing(db, requestingUserId, memberId),
-        isFollowing(db, memberId, requestingUserId),
-      ])
-      if (!requesterFollowsMember || !memberFollowsRequester) return
-
-      await createNotification(db, {
-        userId: memberId,
-        actorUserId: requestingUserId,
-        type: 'recommendation',
-        runId,
-      })
-    }),
-  )
 }

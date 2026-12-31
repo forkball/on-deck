@@ -114,6 +114,12 @@ export const routes = route({
       callback: get('callback'),
       disconnect: post('disconnect'),
     }),
+    // Connecting a Discord or Telegram account to the bots. `connect` answers a
+    // page with a code on it, which the member sends to the bot.
+    chat: route('chat/:platform', {
+      connect: post('connect'),
+      disconnect: post('disconnect'),
+    }),
     // Naming a Letterboxd member to read the public diary feed of. Both POST,
     // and there is no callback: nothing is being authorized, so there is no
     // round-trip to come back from — which is also why the name is a claim
@@ -129,12 +135,20 @@ export const routes = route({
       sync: post('sync'),
     }),
   }),
+  // Where Discord and Telegram post what people type to the bots
+  // (app/chatBots/). Not pages: each request is checked as coming from them.
+  bots: route('bots', {
+    discord: post('discord'),
+    telegram: post('telegram'),
+  }),
   recommendations: route('recommendations', {
+    // Choosing what to ask for. Each choice has a page of its own below.
     index: get('/'),
-    generate: post('/'),
+    shortlist: get('shortlist'),
+    generate: post('shortlist'),
     // One pick, no levers, once a day. A POST of its own rather than a preset on
     // `generate`: it has its own cap and its own rules about what may be picked,
-    // and folding those into the general form's action would put both behind the
+    // and folding those into the shortlist's action would put both behind the
     // same parse.
     lucky: post('lucky'),
     // The dedicated page the draw is made from — same path as the POST above,
@@ -143,6 +157,13 @@ export const routes = route({
     luckyPage: get('lucky'),
     generating: get('generating/:jobId'),
     status: get('status/:jobId'),
+    // Putting a list someone already has in order, for them or a group. Ahead of
+    // `show` for the reason `unconfirmed` is.
+    rankings: route('rankings', {
+      index: get('/'),
+      create: post('/'),
+      show: get(':rankingId'),
+    }),
     // Ahead of `show`, which would otherwise take 'unconfirmed' for a run id.
     unconfirmed: get('unconfirmed/:unconfirmedId'),
     show: get(':runId'),
@@ -154,6 +175,8 @@ export const routes = route({
     index: get('/'),
     // How many members hold and wear each credit.
     credits: get('credits'),
+    // How recommendation runs are going: times, failures, calls to the model.
+    metrics: get('metrics'),
     // Feature flags: every flag defined in app/data/featureFlags/catalog.ts,
     // how far each is rolled out, and who is switched on or off by hand.
     flags: route('flags', {

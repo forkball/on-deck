@@ -11,7 +11,7 @@ export function LoginPage(handle: Handle<{ error?: string; next?: string }>) {
     const { error, next } = handle.props
 
     return (
-      <Page heading="Log in" width="narrow">
+      <Page heading="Log in" width="narrow" chrome="auth">
         {error && <p mix={css({ color: 'var(--danger)' })}>{error}</p>}
         <form
           method="post"

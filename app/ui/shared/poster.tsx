@@ -26,7 +26,7 @@ const SIZES = {
   // The day's lucky pick.
   feature: { width: '72px', radius: '4px', crop: false },
   // The head of a detail page.
-  detail: { width: '220px', radius: '8px', crop: false },
+  detail: { width: '180px', radius: '8px', crop: false },
   // As wide as its column: a tile in the import picker's grid.
   fill: { width: '100%', radius: '3px', crop: true },
 } as const
@@ -88,13 +88,19 @@ export function Poster(
       )
     }
 
+    const elevated = size !== 'tiny' && size !== 'thumb'
     const img = (
       <img
         src={src}
         alt={alt}
         loading={lazy ? 'lazy' : undefined}
         mix={[
-          css({ ...box, display: 'block', ...(crop ? { aspectRatio: '2 / 3', objectFit: 'cover' } : {}) }),
+          css({
+            ...box,
+            display: 'block',
+            ...(elevated ? { boxShadow: 'var(--shadow-poster)' } : {}),
+            ...(crop ? { aspectRatio: '2 / 3', objectFit: 'cover' } : {}),
+          }),
           ...(href || !mix ? [] : [mix]),
         ]}
       />

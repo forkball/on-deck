@@ -95,7 +95,7 @@ describe('request validation', { skip: skipWithoutDatabase, concurrency: true },
     ]
     for (const [name, value] of invalid) {
       it(`400s ${name}=${value}`, async () => {
-        const response = await post('/recommendations', { mode: 'self', [name]: value }, cookie)
+        const response = await post('/recommendations/shortlist', { mode: 'self', [name]: value }, cookie)
         assert.equal(response.status, 400)
         assert.equal(response.body, 'Invalid request')
       })
@@ -105,7 +105,7 @@ describe('request validation', { skip: skipWithoutDatabase, concurrency: true },
     // empty-log check instead — a 400 too, but a rendered page.
     it('lets "Any" through for every lever', async () => {
       const response = await post(
-        '/recommendations',
+        '/recommendations/shortlist',
         { mode: 'self', decade: '', decade_relation: '', length: '' },
         cookie,
       )

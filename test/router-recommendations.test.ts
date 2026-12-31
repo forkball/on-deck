@@ -3,7 +3,8 @@ import { after, before, describe, it } from 'node:test'
 
 import { db, pool } from '../app/data/db.ts'
 import { followUser } from '../app/data/follows.ts'
-import { loginAs, post } from './support/router.ts'
+import { recordLuckyDraw, recordRunAgainstDailyLimit } from '../app/data/recommendations/dailyLimit.ts'
+import { get, loginAs, post } from './support/router.ts'
 import { deleteUsers, insertUser, skipWithoutDatabase, type TestUser } from './support/db.ts'
 
 // Who a run may be built from. The friend picker only offers people you follow,
@@ -35,7 +36,7 @@ describe('friends in a run', { skip: skipWithoutDatabase, concurrency: true }, (
     await pool.end()
   })
 
-  for (const path of ['/recommendations', '/recommendations/lucky']) {
+  for (const path of ['/recommendations/shortlist', '/recommendations/lucky']) {
     describe(path, () => {
       it('refuses a group of nobody but someone you do not follow', async () => {
         const response = await post(
@@ -67,4 +68,35 @@ describe('friends in a run', { skip: skipWithoutDatabase, concurrency: true }, (
       })
     })
   }
+
+  it('refuses a second lucky draw after one that failed', async () => {
+    const drawer = await loginAs('router-lucky-spent')
+    userIds.push(drawer.user.id)
+    await recordLuckyDraw(db, drawer.user.id)
+
+    const response = await post('/recommendations/lucky', {}, drawer.cookie)
+    assert.equal(response.status, 429)
+    assert.equal(response.body.match(/used today.{1,6}s lucky draw/g)?.length, 1)
+  })
+
+  it('offers each way to get a recommendation, and says when one is used up', async () => {
+    const reader = await loginAs('router-choices')
+    userIds.push(reader.user.id)
+
+    const fresh = await get('/recommendations', reader.cookie)
+    assert.equal(fresh.status, 200)
+    for (const path of ['shortlist', 'lucky', 'rankings']) {
+      assert.ok(fresh.body.includes(`href="/recommendations/${path}"`), `no link to ${path}`)
+      assert.equal((await get(`/recommendations/${path}`, reader.cookie)).status, 200)
+    }
+    assert.doesNotMatch(fresh.body, /frees up/)
+
+    await recordRunAgainstDailyLimit(db, reader.user.id, 3)
+    await recordLuckyDraw(db, reader.user.id)
+    const spent = await get('/recommendations', reader.cookie)
+    assert.equal(spent.body.match(/The next one frees up/g)?.length, 3)
+    for (const path of ['shortlist', 'rankings']) {
+      assert.match((await get(`/recommendations/${path}`, reader.cookie)).body, /The next one frees up/)
+    }
+  })
 })

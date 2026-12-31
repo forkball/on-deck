@@ -40,6 +40,7 @@ function buildMetadata(
     overview: result.overview ?? prev?.overview ?? null,
     runtimeMinutes: result.runtimeMinutes ?? prev?.runtimeMinutes ?? null,
     pageCount: result.pageCount ?? prev?.pageCount ?? null,
+    language: result.language ?? prev?.language ?? null,
     playtimeHours: result.playtimeHours ?? prev?.playtimeHours ?? null,
     seasonCount: result.seasonCount ?? prev?.seasonCount ?? null,
     episodeCount: result.episodeCount ?? prev?.episodeCount ?? null,
@@ -527,6 +528,21 @@ export async function countUserMediaLog(db: Db, userId: number, filter: UserLogF
     logFilterParams(userId, filter),
   )
   return Number(rows[0]?.count ?? 0)
+}
+
+// countUserMediaLog for every type in one query, for a profile's counts. A
+// type with nothing logged is absent; an entry whose item no longer resolves
+// is counted under none.
+export async function countUserMediaLogByType(
+  db: Db,
+  userId: number,
+  statuses: readonly InteractionStatus[],
+): Promise<Partial<Record<MediaType, number>>> {
+  const { rows } = await pool.query<{ type: MediaType | null; count: string }>(
+    `select m.type, count(*)::text as count` + LOG_WHERE + `\n      group by m.type`,
+    logFilterParams(userId, { statuses }),
+  )
+  return Object.fromEntries(rows.flatMap((row) => (row.type ? [[row.type, Number(row.count)]] : [])))
 }
 
 // One row of the following feed: a log entry plus who wrote it. The label is

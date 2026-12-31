@@ -71,6 +71,7 @@ interface GoogleBooksVolume {
     publishedDate?: string
     description?: string
     pageCount?: number
+    language?: string
     categories?: string[]
     ratingsCount?: number
     imageLinks?: { thumbnail?: string; smallThumbnail?: string }
@@ -118,6 +119,7 @@ function toResult(volume: GoogleBooksVolume): CatalogSearchResult {
     overview: info.description ? cleanDescription(info.description) : null,
     runtimeMinutes: null,
     pageCount: info.pageCount ?? null,
+    language: info.language ?? null,
     creator: info.authors?.[0] ?? null,
     // Every author, for telling an anthology's printings apart from different
     // books of one name (editions.ts) — each printing credits someone else first.
@@ -145,12 +147,13 @@ const SEARCH_MAX_RESULTS = 20
 // One request to Google Books, with no Open Library fallback and no circuit of
 // its own: searchBooks tries each phrasing through this inside one circuit.run,
 // and falls back once for all of them.
-async function searchGoogleBooksOnly(query: string): Promise<CatalogSearchResult[]> {
+async function searchGoogleBooksOnly(query: string, language?: string): Promise<CatalogSearchResult[]> {
   const apiKey = requireApiKey()
 
   const url = new URL(`${GOOGLE_BOOKS_BASE}/volumes`)
   url.searchParams.set('q', query)
   url.searchParams.set('maxResults', String(SEARCH_MAX_RESULTS))
+  if (language) url.searchParams.set('langRestrict', language)
   url.searchParams.set('key', apiKey)
 
   const response = await fetchWithRetry(url, 'Google Books')
@@ -221,7 +224,7 @@ export async function searchBooks(query: CatalogQuery): Promise<CatalogSearchRes
     try {
       const results = await circuit.run(async () => {
         for (const attempt of attempts) {
-          const found = await searchGoogleBooksOnly(attempt)
+          const found = await searchGoogleBooksOnly(attempt, query.language)
           if (found.length > 0) return found
         }
         return []

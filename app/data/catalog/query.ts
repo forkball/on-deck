@@ -19,6 +19,18 @@ export interface CatalogQuery {
   text?: string
   creator?: string | null
   isbn?: string | null
+  // Only editions in this language, where the provider can filter by it. For a
+  // title we chose ourselves; a title someone typed or imported may be in any.
+  language?: string
+}
+
+// What picks are written and shown in.
+export const PICK_LANGUAGE = 'en'
+
+// Whether an edition is one to show for a pick. A catalog that names no language
+// hasn't said it is foreign. Google writes some with a region: "pt-BR".
+export function inPickLanguage(language: string | null | undefined): boolean {
+  return !language || language.toLowerCase().split('-')[0] === PICK_LANGUAGE
 }
 
 // The words to search for, for the providers that hold titles and nothing else to

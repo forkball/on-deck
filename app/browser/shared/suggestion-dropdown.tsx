@@ -2,6 +2,7 @@ import type { Handle } from 'remix/component'
 import { css, on } from 'remix/component'
 
 import type { SuggestState, Suggestion } from './suggestions.ts'
+import { popover } from '../../ui/shared/card.ts'
 import { Spinner } from '../../ui/shared/spinner.tsx'
 import { Button } from '../../ui/shared/form-controls.tsx'
 import { Poster } from '../../ui/shared/poster.tsx'
@@ -25,12 +26,9 @@ export function SuggestionDropdown(
           left: 0,
           right: 0,
           zIndex: 20,
-          backgroundColor: 'var(--paper)',
-          border: '1px solid var(--text)',
-          borderRadius: '8px',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
           maxHeight: '320px',
           overflowY: 'auto',
+          ...popover(),
         })}
       >
         {state.loading ? (

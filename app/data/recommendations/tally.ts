@@ -2,7 +2,14 @@ import { logger } from '../../log.ts'
 
 const log = logger('generation')
 
-// Log-only: nothing is stored or shown.
+// How many picks a run shows. Exported so the page can say it too, rather than
+// restating the number in copy that would then drift from it.
+export const TARGET_COUNT = 8
+
+// Enough over TARGET_COUNT to survive the gates dropping some, and no more: a
+// longer list spends the run's thinking on a tail that is never shown.
+export const REQUESTED_COUNT = 12
+
 export interface PickDrops {
   unfound: number
   alreadyLogged: number
@@ -22,10 +29,15 @@ export interface PickTally {
   // run doesn't read as bleeding picks.
   surplus: number
   dropped: PickDrops
+  // Matches that weren't certain, so were checked — see verification.ts.
+  doubtful?: number
   // Of the unfound and title-mismatched drops, how many the run shows anyway as
   // the model's own answer — see unmatched.ts. Already counted in `dropped`, so
   // it plays no part in the accounting below.
   shownUnmatched?: number
+  // Both absent on a tally from before they were kept.
+  lucky?: boolean
+  narrowed?: boolean
 }
 
 export function emptyDrops(): PickDrops {
@@ -78,6 +90,7 @@ export function summarizePickTally(tally: PickTally): string {
     if (count > 0) parts.push(`${label} ${count}`)
   }
 
+  if (tally.doubtful != null) parts.push(`doubtful ${tally.doubtful}`)
   if (tally.shownUnmatched) parts.push(`shown-unmatched ${tally.shownUnmatched}`)
 
   const unaccounted = unaccountedFor(tally)

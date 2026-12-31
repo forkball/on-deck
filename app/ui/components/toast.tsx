@@ -1,6 +1,8 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
+import { PHONE } from '../shared/breakpoints.ts'
+
 export type ToastVariant = 'success' | 'error'
 
 // A confirmation that doesn't move the page it's confirming: fixed rather than
@@ -28,7 +30,8 @@ export function Toast(handle: Handle<{ message: string; variant?: ToastVariant }
           // Never in the way of what's underneath: nothing here is clickable,
           // and it sits over the middle of the page.
           pointerEvents: 'none',
-          zIndex: 50,
+          zIndex: 950,
+          [PHONE]: { bottom: 'calc(76px + env(safe-area-inset-bottom))' },
         })}
       >
         <p
@@ -45,7 +48,7 @@ export function Toast(handle: Handle<{ message: string; variant?: ToastVariant }
             border: `1px solid ${isError ? 'var(--danger)' : 'var(--success)'}`,
             color: isError ? 'var(--danger)' : 'var(--success)',
             fontSize: '14px',
-            boxShadow: '0 2px 12px rgba(0, 0, 0, 0.14)',
+            boxShadow: 'var(--shadow-popover)',
             ...(isError
               ? {}
               : {

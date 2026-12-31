@@ -11,6 +11,7 @@ import { TasteVerdictForm } from '../../browser/taste-verdict-form.tsx'
 import { joinWithAnd } from '../shared/join-with-and.ts'
 import { formatDay } from './dates.ts'
 import { Modal } from './modal.tsx'
+import { SparkleIcon } from './trigger-icons.tsx'
 import { PHONE } from '../shared/breakpoints.ts'
 
 export interface TasteVerdictProps {
@@ -23,6 +24,9 @@ export interface TasteVerdictProps {
   // The member's tab order, which the taste choices follow.
   order: readonly ActiveMediaType[]
   error?: string
+  // The page is the redirect after an answer, so the phone's modal, where the
+  // question was asked, opens onto it.
+  justAsked?: boolean
 }
 
 // The stripe down the card's edge: green for a match, through amber, to grey
@@ -40,8 +44,8 @@ export const TASTE_VERDICT_MODAL_ID = 'taste-verdict'
 // that takes a few seconds, so the form posts and waits rather than updating in
 // place — see the verdict action in actions/media-actions.tsx.
 //
-// On a phone the question is asked from the page's BottomBar, and the card
-// only appears once there is an answer to show.
+// On a phone the question is asked from the page's FloatingActions, and the
+// card only appears once there is an answer to show.
 export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
   return () => {
     const { verdict, mediaType, error } = handle.props
@@ -60,33 +64,68 @@ export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
             [PHONE]: verdict ? {} : { display: 'none' },
           })}
         >
-          <h2 mix={css(CARD_HEADING)}>Would you like it?</h2>
-          {verdict ? (
-            <>
-              <p mix={css({ margin: 0 })}>
-                <strong>{TASTE_VERDICT_LABELS[verdict.verdict]}</strong>
-              </p>
-              <p mix={css({ margin: `${space[2]} 0 0`, lineHeight: 1.55 })}>{verdict.reason}</p>
-              <p mix={css({ margin: `${space[2]} 0 0`, fontSize: '13px', color: 'var(--muted)' })}>
-                Based on your{' '}
-                {joinWithAnd(verdict.sourceTypes.map((type) => MEDIA_TYPE_UI[type].attributive))} taste ·
-                asked {formatDay(verdict.createdAt)}
-                {verdict.stale && ' · your log or this entry has changed since'}
-              </p>
-            </>
-          ) : (
-            pitch
-          )}
+          {/* Larger than the other cards' headings and marked with the same
+              sparkle as the phone's button: while nothing is logged it is the
+              question the page is for. */}
+          <h2
+            mix={css({
+              ...CARD_HEADING,
+              display: 'flex',
+              alignItems: 'center',
+              gap: space[2],
+              margin: `0 0 ${space[2]}`,
+              fontSize: '20px',
+              color: 'var(--ink)',
+              '& svg': { color: 'var(--accent)' },
+            })}
+          >
+            <SparkleIcon />
+            Would you like it?
+          </h2>
+          {verdict ? <VerdictAnswer verdict={verdict} /> : pitch}
           <div mix={css({ marginTop: space[3], [PHONE]: { display: 'none' } })}>
             <AskForm {...handle.props} />
           </div>
         </section>
-        {/* Opens by itself after a refused ask, so the reason isn't hidden
-            behind the button. */}
-        <Modal id={TASTE_VERDICT_MODAL_ID} phone="barOnly" title="Would you like it?" defaultOpen={!!error}>
-          {!verdict && <div mix={css({ marginBottom: space[3] })}>{pitch}</div>}
+        {/* Opens by itself after an ask, so the answer, or the reason there
+            is none, is where the member is looking rather than further down
+            the page. */}
+        <Modal
+          id={TASTE_VERDICT_MODAL_ID}
+          phone="barOnly"
+          title="Would you like it?"
+          defaultOpen={!!error || !!handle.props.justAsked}
+        >
+          <div
+            mix={css(
+              verdict
+                ? { ...card({ edge: EDGE[verdict.verdict] }), marginBottom: space[3] }
+                : { marginBottom: space[3] },
+            )}
+          >
+            {verdict ? <VerdictAnswer verdict={verdict} /> : pitch}
+          </div>
           <AskForm {...handle.props} />
         </Modal>
+      </>
+    )
+  }
+}
+
+function VerdictAnswer(handle: Handle<{ verdict: ShownTasteVerdict }>) {
+  return () => {
+    const { verdict } = handle.props
+    return (
+      <>
+        <p mix={css({ margin: 0 })}>
+          <strong>{TASTE_VERDICT_LABELS[verdict.verdict]}</strong>
+        </p>
+        <p mix={css({ margin: `${space[2]} 0 0`, lineHeight: 1.55 })}>{verdict.reason}</p>
+        <p mix={css({ margin: `${space[2]} 0 0`, fontSize: '13px', color: 'var(--muted)' })}>
+          Based on your {joinWithAnd(verdict.sourceTypes.map((type) => MEDIA_TYPE_UI[type].attributive))}{' '}
+          taste · asked {formatDay(verdict.createdAt)}
+          {verdict.stale && ' · your log or this entry has changed since'}
+        </p>
       </>
     )
   }
@@ -102,20 +141,18 @@ function AskForm(handle: Handle<TasteVerdictProps>) {
     // was based on.
     const ticked: readonly MediaType[] = verdict?.sourceTypes ?? [mediaType]
     return (
-      <>
-        <TasteVerdictForm
-          action={action}
-          returnTo={returnTo}
-          sources={order.map((type) => ({
-            value: type,
-            label: MEDIA_TYPE_UI[type].tabLabel,
-            checked: ticked.includes(type),
-          }))}
-          submitLabel={verdict ? 'Ask again' : 'Would I like this?'}
-          primary={!verdict}
-        />
-        {error && <p mix={css({ color: 'var(--danger)', margin: `${space[2]} 0 0` })}>{error}</p>}
-      </>
+      <TasteVerdictForm
+        action={action}
+        returnTo={returnTo}
+        sources={order.map((type) => ({
+          value: type,
+          label: MEDIA_TYPE_UI[type].tabLabel,
+          checked: ticked.includes(type),
+        }))}
+        submitLabel={verdict ? 'Ask again' : 'Would I like this?'}
+        primary={!verdict}
+        error={error}
+      />
     )
   }
 }

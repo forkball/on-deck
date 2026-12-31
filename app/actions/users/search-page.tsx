@@ -9,6 +9,7 @@ import { Page } from '../../ui/components/page.tsx'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { UserCard } from '../../ui/components/user-card.tsx'
 import { HeadingCount } from '../../ui/components/heading-count.tsx'
+import { stackList } from '../../ui/shared/stack.ts'
 
 export interface UserSearchPageProps {
   query: string
@@ -25,8 +26,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
     const returnTo = routes.users.search.href(null, { searchParams: { q: query || null } })
 
     return (
-      // Wide, like the media searches, so the shared tab bar sits the same.
-      <Page heading="Search users" width="wide" displayName={displayName}>
+      <Page heading="Search users" displayName={displayName}>
         <MediaTabLinks
           current="people"
           order={mediaOrder}
@@ -39,7 +39,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
           suggestHref={routes.users.suggest.href()}
           pickHrefTemplate={routes.users.show.href({ userId: SUGGESTION_KEY_PLACEHOLDER })}
           label="Search users"
-          placeholder="Search for a person…"
+          placeholder="Search for a user…"
         />
 
         {query && results.length === 0 && <p>No one found for "{query}".</p>}
@@ -50,16 +50,7 @@ export function UserSearchPage(handle: Handle<UserSearchPageProps>) {
             <h2>
               Results <HeadingCount count={results.length} />
             </h2>
-            <ul
-              mix={css({
-                listStyle: 'none',
-                margin: 0,
-                padding: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '16px',
-              })}
-            >
+            <ul mix={css(stackList(4))}>
               {results.map((user) => {
                 const following = followingByUserId.get(user.id) ?? false
                 return (

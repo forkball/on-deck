@@ -3,7 +3,7 @@ import { earlierConsumptions, type UserMediaInteraction } from './schema.ts'
 
 // Every time a member has finished a title, each with its own rating and note:
 // the interaction itself for the latest, earlier_consumptions for the ones
-// before it. See the 20261220120000 migration for why the log keeps one row per
+// before it. See the 20261231120000 migration for why the log keeps one row per
 // title.
 
 // `latest` is the time on the interaction itself, which has no id of its own.

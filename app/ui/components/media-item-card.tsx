@@ -14,6 +14,7 @@ import { StatusSelect } from './status-select.tsx'
 import { Field } from '../shared/field.tsx'
 import { Button, Link } from '../shared/form-controls.tsx'
 import { withReturnTo } from '../back-link.ts'
+import { Badge } from '../shared/badge.tsx'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
 
@@ -22,15 +23,6 @@ import { Poster } from '../shared/poster.tsx'
 function cardFrame(hue: string) {
   return css(card({ edge: hue }))
 }
-
-// The small rounded label your log is shown in.
-const chipStyle = css({
-  fontSize: '11px',
-  padding: '2px 8px',
-  borderRadius: '999px',
-  border: '1px solid var(--rule)',
-  color: 'var(--soft)',
-})
 
 // One catalog entry as a row in a list — a search result, a recommendation — so
 // the two read as the same thing: cover, title and year with the log control
@@ -55,10 +47,12 @@ export function MediaItemCard(
     // too wide for the text column, such as the issues a collected edition
     // gathers.
     footer?: RemixNode
+    // Ahead of the cover: a place in a ranking.
+    lead?: RemixNode
   }>,
 ) {
   return () => {
-    const { item, mediaType, interaction, returnTo, children, lazyImage, footer } = handle.props
+    const { item, mediaType, interaction, returnTo, children, lazyImage, footer, lead } = handle.props
     const { releaseYear, posterUrl, creator } = parseMediaMetadata(item.metadata)
     const ui = MEDIA_TYPE_UI[mediaType]
     const detailHref = withReturnTo(ui.hrefs.show(item.id), returnTo)
@@ -80,34 +74,22 @@ export function MediaItemCard(
               five loose stars at this size floated off the title. Number()
               because the column is a decimal, which reads back as "4.0". */}
           {interaction.rating != null && (
-            <span
-              mix={[chipStyle, css({ display: 'inline-flex', alignItems: 'center', gap: '4px' })]}
-              role="img"
-              aria-label={`Rated ${Number(interaction.rating)} out of 5`}
-            >
+            <Badge role="img" aria-label={`Rated ${Number(interaction.rating)} out of 5`}>
               <StarIcon variant="filled" size={12} />
               {Number(interaction.rating)}
-            </span>
+            </Badge>
           )}
           {showStatus && (
-            <span
-              mix={[
-                chipStyle,
-                css({
-                  borderColor: statusBadgeColor(interaction.status),
-                  color: statusBadgeColor(interaction.status),
-                }),
-              ]}
-            >
+            <Badge color={statusBadgeColor(interaction.status)}>
               {statusLabelsFor(mediaType)[interaction.status] ?? interaction.status}
-            </span>
+            </Badge>
           )}
           {/* A chip, so beside the title it reads as your verdict
               rather than as part of the title. */}
           {interaction.disliked && (
-            <span mix={chipStyle}>
+            <Badge>
               <DislikedDisplay />
-            </span>
+            </Badge>
           )}
         </>
       ) : null
@@ -120,6 +102,7 @@ export function MediaItemCard(
           css({ display: 'flex', flexWrap: 'wrap', gap: '12px' }),
         ]}
       >
+        {lead}
         <Poster
           src={posterUrl}
           size="card"
@@ -132,7 +115,12 @@ export function MediaItemCard(
           <div mix={css({ display: 'flex', gap: '12px' })}>
             <div mix={css({ flex: '1 1 0', minWidth: 0 })}>
               <Link href={detailHref}>{item.title}</Link>
-              {log && <span class="card-log">{log}</span>}
+              {log && (
+                <>
+                  <span class="card-log-gap"> </span>
+                  <span class="card-log">{log}</span>
+                </>
+              )}
               {/* The byline: author and year, one line under the title, so the
                   title line is the title and your log. Searching "Strata"
                   returns one from 1981 and one from 2011, and without these the

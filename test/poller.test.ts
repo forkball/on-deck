@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { pollDelay } from '../app/data/imports/worker.ts'
+import { pollDelay } from '../app/data/poller.ts'
 
-describe('import worker poll delay', () => {
+describe('worker poll delay', () => {
   it('polls at the idle rate while ticks succeed', () => {
     assert.equal(pollDelay(0), 2000)
   })

@@ -1,4 +1,5 @@
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
+import { REQUESTED_COUNT, TARGET_COUNT } from './tally.ts'
 import type { SeenBy } from '../../ui/shared/seen-by.ts'
 import {
   describeLength,
@@ -127,13 +128,15 @@ function picksSchema(options: { partOfSeries: boolean; creator: boolean }) {
   }
 }
 
-// Enough over TARGET_COUNT to survive the gates dropping some, and no more: a
-// longer list spends the run's thinking on a tail that is never shown.
-const REQUESTED_COUNT = 12
+export function isNarrowed(filters: RecommendationFilters): boolean {
+  return NARROWING_KEYS.some((key) => narrows(filters, key))
+}
 
-// Safe to trim because this list enforces nothing — exclusion is applied by
-// catalog id in generate.ts, which stays whole.
-const SEEN_TITLES_IN_PROMPT = 200
+// Above what most people have logged. Naming only 200 lost a third of the picks to
+// titles already seen (measured December 2026). Safe to trim because this list
+// enforces nothing — exclusion is applied by catalog id in generate.ts, which stays
+// whole.
+const SEEN_TITLES_IN_PROMPT = 1500
 
 // A backstop against an unbounded prompt rather than a limit anyone reaches.
 const REJECTED_TITLES_IN_PROMPT = 100
@@ -143,24 +146,30 @@ const REJECTED_TITLES_IN_PROMPT = 100
 export function describeSeen(seen: string[], noun: string, subject: string | null): string {
   if (seen.length === 0) return ''
 
+  const who = subject ?? 'this group'
   const shown = seen.slice(0, SEEN_TITLES_IN_PROMPT)
+  const purpose = `That list is only there to prevent repeats, not as a guide to what to pick.`
   if (shown.length === seen.length) {
-    return subject
-      ? `\n\n${subject} has already seen (do not suggest any of these): ${JSON.stringify(seen)}`
-      : `\n\nThey've already seen (do not suggest any of these): ${JSON.stringify(seen)}`
+    return `\n\nAlready seen by ${who} (do not suggest any of these): ${JSON.stringify(seen)}. ${purpose}`
   }
 
-  // The count matters: handed a bare 200 out of 900, the model reads that as the
-  // whole of what they've watched and pitches at someone barely started.
-  return subject
-    ? `\n\n${subject} has logged ${seen.length} ${noun} as seen — here are the ${shown.length} most recent, none ` +
-        `of which you should suggest: ${JSON.stringify(shown)}. Take it as read that there are many more you ` +
-        `haven't been shown: ${subject} is well past the obvious picks, so favour things ${subject} is unlikely to ` +
-        `have already worked through.`
-    : `\n\nThey've logged ${seen.length} ${noun} as seen — here are the ${shown.length} most recent, none of ` +
-        `which you should suggest: ${JSON.stringify(shown)}. Take it as read that there are many more you ` +
-        `haven't been shown: this is someone well past the obvious picks, so favour things they're unlikely to ` +
-        `have already worked through.`
+  // The count matters: handed a bare list, the model reads it as the whole of what
+  // they've watched and pitches at someone barely started.
+  return (
+    `\n\nAlready seen by ${who}: ${seen.length} ${noun}. Here are the ${shown.length} rated highest, none of ` +
+    `which you should suggest: ${JSON.stringify(shown)}. ${purpose} Take it as read that there are many more ` +
+    `you haven't been shown: ${who} is well past the obvious picks, so favour things ${who} is unlikely to ` +
+    `have already worked through.`
+  )
+}
+
+// Asked rather than enforced: a narrow request can leave little else to suggest.
+function describeRecent(recent: string[]): string {
+  if (recent.length === 0) return ''
+  return (
+    `\n\nAlready suggested lately: ${JSON.stringify(recent)}. Look past these for ` +
+    `something new, and repeat one only when the request leaves too little else.`
+  )
 }
 
 function buildFilterInstructions(
@@ -245,6 +254,7 @@ export function buildPicksPrompt(
   filters: RecommendationFilters = {},
   mediaType: MediaType = 'movie',
   sourceTypes: MediaType[] = ['movie'],
+  recent: string[] = [],
 ): { content: string; requestedCount: number; hasFilters: boolean; searchesCreator: boolean } {
   const isGroup = profiles.length > 1
   const subject = isGroup ? null : profiles[0].label
@@ -258,7 +268,7 @@ export function buildPicksPrompt(
     : sourceTypes.length > 1
       ? ` Each person has a separate profile per type above; weigh all of them.`
       : ''
-  const hasFilters = NARROWING_KEYS.some((key) => narrows(filters, key))
+  const hasFilters = isNarrowed(filters)
   const requestedCount = hasFilters ? REQUESTED_COUNT + 6 : REQUESTED_COUNT
   const { singular } = mediaTypeUiFor(mediaType)
   // Asked for only where it is used. Google Books' search reads it and often cannot
@@ -276,11 +286,19 @@ export function buildPicksPrompt(
       : ` Suggest at most one ${singular} per series — the one someone new to that series should start with — ` +
         `so the list is that many different ${noun} rather than half of one shelf.`)
 
+  // Without it the picks settle on the profile's loudest corner.
+  const varietyRule =
+    ` Cover the different sides of the ${isGroup ? 'tastes' : 'taste'} above rather than the loudest one: as ` +
+    `far as the request allows, no more than two picks from any one corner (a blend of genres, a scene, a ` +
+    `director), the rest drawn from others. Order them so the first ${TARGET_COUNT} are as varied as the ` +
+    `whole list.`
+
   const filterInstructions =
     buildFilterInstructions(filters, noun, singular, mediaType) +
     sourceInstructions +
     seriesRule +
-    creatorRule
+    creatorRule +
+    varietyRule
 
   const prompt = isGroup
     ? `Group of ${profiles.length} people, each with their own ${noun} taste profile:\n${JSON.stringify(profiles, null, 2)}\n\n` +
@@ -300,6 +318,7 @@ export function buildPicksPrompt(
     content:
       prompt +
       describeSeen(excluded.seen, noun, subject) +
+      describeRecent(recent) +
       (excluded.rejected.length > 0
         ? subject
           ? `\n\n${subject} has explicitly ruled these out as not interesting — never suggest them, and treat ` +
@@ -321,6 +340,7 @@ export async function requestPicks(
   filters: RecommendationFilters = {},
   mediaType: MediaType = 'movie',
   sourceTypes: MediaType[] = ['movie'],
+  recent: string[] = [],
 ): Promise<PicksResult> {
   const { content, hasFilters, searchesCreator } = buildPicksPrompt(
     profiles,
@@ -328,6 +348,7 @@ export async function requestPicks(
     filters,
     mediaType,
     sourceTypes,
+    recent,
   )
   // Scales per person because the reasoning does — a run that exhausts its budget
   // thinking comes back with no picks at all.

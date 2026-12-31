@@ -6,14 +6,11 @@ import type { CreditTallies } from '../../data/profileTitles/unlocks.ts'
 import { routes } from '../../routes.ts'
 import { Page } from '../../ui/components/page.tsx'
 import { adminRowNoteStyle, adminTableStyle } from './admin-styles.ts'
+import { percent } from './percent.ts'
 
 export interface AdminCreditsPageProps {
   tallies: CreditTallies
   displayName: string
-}
-
-function percent(count: number, of: number): string {
-  return of === 0 ? '0%' : `${Math.round((count / of) * 100)}%`
 }
 
 // One part's credits, in catalog order, each with how many members hold it and

@@ -104,3 +104,34 @@ describe('buildPicksPrompt', () => {
     assert.match(promptFor({}, 'movie'), /real movies/)
   })
 })
+
+describe('what the prompt says of titles already seen and suggested', () => {
+  const titles = (count: number) => Array.from({ length: count }, (_, n) => `Film ${n}`)
+  const prompt = (seen: string[], recent?: string[]) =>
+    buildPicksPrompt([profile], { seen, rejected: [] }, {}, 'movie', ['movie'], recent).content
+
+  it('names every seen title, as something to avoid only', () => {
+    assert.match(prompt(titles(900)), /Already seen by Reader \(do not.*"Film 899"\]\. .*prevent repeats/)
+    assert.doesNotMatch(prompt([]), /Already seen/)
+  })
+
+  it('trims a very long log, and says so', () => {
+    const long = prompt(titles(1600))
+    assert.match(long, /1600 movies\. Here are the 1500 rated highest.*"Film 1499"\]/)
+    assert.doesNotMatch(long, /"Film 1500"/)
+  })
+
+  it('asks for something other than the latest suggestions, when there are any', () => {
+    assert.match(prompt([], ['Gamera']), /Already suggested lately: \["Gamera"\]/)
+    assert.doesNotMatch(prompt([]), /lately/)
+  })
+
+  it('asks for variety, of one taste or several', () => {
+    assert.match(prompt([]), /different sides of the taste above/)
+    const group = buildPicksPrompt([profile, profile], { seen: ['Heat'], rejected: [] }, {}, 'movie', [
+      'movie',
+    ])
+    assert.match(group.content, /different sides of the tastes above/)
+    assert.match(group.content, /Already seen by this group/)
+  })
+})

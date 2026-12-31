@@ -1,4 +1,5 @@
 import { clientEntry, css, ref } from 'remix/component'
+import { popover } from '../ui/shared/card.ts'
 import { Button, Link } from '../ui/shared/form-controls.tsx'
 
 export type ProfileMenuLink = {
@@ -32,15 +33,22 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
             '& summary': {
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '6px',
+              padding: '5px 12px',
+              borderRadius: 'var(--radius-pill)',
+              border: '1px solid var(--rule)',
+              backgroundColor: 'var(--paper)',
+              color: 'var(--ink)',
+              fontWeight: 500,
               cursor: 'pointer',
               listStyle: 'none',
             },
+            '& summary:hover': {
+              borderColor: 'var(--accent)',
+              color: 'var(--accent)',
+            },
             '& summary::-webkit-details-marker': {
               display: 'none',
-            },
-            '& .trigger-label': {
-              textDecoration: 'underline',
             },
             '& .chevron': {
               display: 'inline-block',
@@ -62,10 +70,7 @@ export const ProfileMenu = clientEntry<ProfileMenuProps>(import.meta.url, functi
               marginTop: '4px',
               minWidth: '180px',
               padding: '8px',
-              backgroundColor: 'var(--paper)',
-              border: '1px solid var(--text)',
-              borderRadius: '8px',
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+              ...popover(),
               // On a touch screen the rows are 44px (app.css), and touch: a gap
               // between them would be a strip a tap lands on nothing in.
               '@media (pointer: coarse)': { gap: 0 },

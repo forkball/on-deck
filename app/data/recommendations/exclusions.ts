@@ -8,7 +8,8 @@ import type { ExcludedTitles } from './picks.ts'
 // imports/classify.ts and imports/review.ts are shaped this way.
 
 export interface Exclusions {
-  // A prompt hint the model is free to ignore.
+  // A prompt hint the model is free to ignore. What was seen is highest rated first,
+  // so a prompt that trims it keeps what it is likeliest to suggest again.
   titles: ExcludedTitles
   // The hard filter. generate.ts drops any candidate whose catalog id is in here.
   externalIds: Set<string>
@@ -57,7 +58,7 @@ export function buildExclusions(memberLogs: UserLogEntry[][], options: Exclusion
 
   // Keyed by catalog id: two people's rows for the same film are different rows.
   // Title is the fallback, and the only key for anything unmatched.
-  const seenBy = new Map<string, { count: number; title?: string; externalId?: string }>()
+  const seenBy = new Map<string, { count: number; rating: number; title?: string; externalId?: string }>()
 
   // Same key as the tally, or a title several people turned down is named once
   // per person in the prompt.
@@ -88,15 +89,16 @@ export function buildExclusions(memberLogs: UserLogEntry[][], options: Exclusion
       if (countedThisMember.has(key)) continue
       countedThisMember.add(key)
 
-      const tally = seenBy.get(key) ?? { count: 0 }
+      const tally = seenBy.get(key) ?? { count: 0, rating: 0 }
       tally.count += 1
+      tally.rating = Math.max(tally.rating, interaction.rating ?? 0)
       tally.title ??= item?.title ?? undefined
       tally.externalId ??= item?.external_id ?? undefined
       seenBy.set(key, tally)
     }
   }
 
-  for (const { count, title, externalId } of seenBy.values()) {
+  for (const { count, title, externalId } of [...seenBy.values()].sort((a, b) => b.rating - a.rating)) {
     if (count < seenThreshold) continue
     if (title) titles.seen.push(title)
     if (externalId) externalIds.add(externalId)

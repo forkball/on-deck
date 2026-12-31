@@ -4,6 +4,8 @@ import { Pool } from 'pg'
 import { createPostgresDatabase } from 'remix/data-table/postgres'
 import { loadMigrations } from 'remix/data-table/migrations/node'
 
+import { migrationUrl } from './migrationUrl.ts'
+
 const directionArg = process.argv[2] ?? 'up'
 const direction = directionArg === 'down' ? 'down' : 'up'
 
@@ -13,6 +15,8 @@ const direction = directionArg === 'down' ? 'down' : 'up'
 // (`db:migrate:down 3`) or `all` to opt into more.
 const stepArg = process.argv[3]
 const downStep = stepArg === 'all' ? undefined : Math.max(1, Number(stepArg) || 1)
+
+const connectionString = migrationUrl(process.env.DATABASE_URL)
 
 // Deliberately its own pool rather than the app's (app/data/db.ts): importing
 // that would pull the whole app module graph and its 20-connection pool into a
@@ -24,7 +28,7 @@ const downStep = stepArg === 'all' ? undefined : Math.max(1, Number(stepArg) || 
 // can legitimately run for minutes, so total runtime is left unbounded — a
 // migration that wants a ceiling can set one itself.
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString,
   options: '-c lock_timeout=5s',
 })
 
@@ -39,6 +43,9 @@ const pool = new Pool({
 const db = createPostgresDatabase(pool)
 
 let exitCode = 0
+
+// Which port, because it decides whether the lock above can hold.
+console.log('migrating on port', (connectionString && URL.parse(connectionString)?.port) || 'default')
 
 try {
   const migrations = await loadMigrations(path.resolve('db/migrations'))

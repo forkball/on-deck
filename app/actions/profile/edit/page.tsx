@@ -1,8 +1,10 @@
 import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
+import { getContext } from 'remix/middleware/async-context'
 
 import { BIO_MAX_LENGTH, USERNAME_HINT, USERNAME_MAX_LENGTH } from '../../../data/users.ts'
 import type { TasteProfileSettings } from '../../../data/recommendations/tasteProfile.ts'
+import { signedInUser } from '../../../middleware/auth.ts'
 import { Toast } from '../../../ui/components/toast.tsx'
 import type { ActiveMediaType } from '../../../mediaTypes.ts'
 import { routes } from '../../../routes.ts'
@@ -73,21 +75,14 @@ function TasteProfileSettingsForm(handle: Handle<{ settings: TasteProfileSetting
 
     // No top margin: the tab bar above supplies the separation.
     return (
-      <section mix={css({ maxWidth: '480px' })}>
+      <section>
         <h2>What my taste profiles are written from</h2>
-        <p mix={css({ margin: '0 0 16px', color: 'var(--soft)' })}>
-          Unlike the bio above, these do change your recommendations — they decide what gets read of your log
-          when a taste profile is written.
-        </p>
         <form
           method="post"
           action={routes.profile.settings.href()}
           mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
         >
-          <Field
-            label="How much of your log to use"
-            hint="Counted from what you logged most recently. Narrowing it keeps your profile closer to where your taste is now, instead of averaging everything you've ever logged."
-          >
+          <Field label="How much of your log to use">
             <Select name="log_limit">
               {[...LIMIT_LABELS].map(([value, label]) => (
                 <option
@@ -101,11 +96,7 @@ function TasteProfileSettingsForm(handle: Handle<{ settings: TasteProfileSetting
             </Select>
           </Field>
 
-          <CheckboxOption
-            name="use_notes"
-            defaultChecked={settings.useNotes}
-            hint="Your notes say more about why you liked something than a rating can. Turn this off to keep them to yourself — everything else about the entry is still used."
-          >
+          <CheckboxOption name="use_notes" defaultChecked={settings.useNotes}>
             Use the notes I've written on things I've logged
           </CheckboxOption>
 
@@ -115,8 +106,7 @@ function TasteProfileSettingsForm(handle: Handle<{ settings: TasteProfileSetting
             </Button>
           </div>
           <span mix={css({ fontSize: '12px', color: 'var(--muted)' })}>
-            Changing these doesn't rewrite anything on its own. Each profile is rewritten next time you
-            generate recommendations, or straight away with the Rebuild button beside it on your profile.
+            Takes effect the next time a taste profile is rewritten.
           </span>
         </form>
       </section>
@@ -128,9 +118,13 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
   return () => {
     const { values, errors, confirming, settings, saved, displayName, connections, mediaOrder, activeTab } =
       handle.props
+    let isAdmin = false
+    try {
+      isAdmin = signedInUser(getContext())?.is_admin ?? false
+    } catch {
+      isAdmin = false
+    }
 
-    // The default width, like the profile page, so this heading lands on the same
-    // left edge as the name it edits. The form keeps its own narrower measure.
     return (
       <Page heading="Settings" displayName={displayName}>
         {saved && <Toast message="Taste settings saved." />}
@@ -146,70 +140,85 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
               id: PROFILE_TABS.profile,
               label: 'Profile',
               panel: (
-                <form
-                  method="post"
-                  action={routes.profile.edit.update.href()}
-                  mix={css({
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '16px',
-                    maxWidth: '480px',
-                  })}
-                >
-                  <input type="hidden" name="_method" value="PUT" />
-                  <Field
-                    label="Email"
-                    error={errors?.email}
-                    hint="Used to log in. Nobody else sees it unless you have no username."
+                <>
+                  <form
+                    method="post"
+                    action={routes.profile.edit.update.href()}
+                    mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
                   >
-                    <TextInput type="email" name="email" required defaultValue={values.email} />
-                  </Field>
-                  <Field label="Username" error={errors?.display_name} hint={USERNAME_HINT}>
-                    <TextInput
-                      name="display_name"
-                      required
-                      maxLength={USERNAME_MAX_LENGTH}
-                      defaultValue={values.display_name}
-                    />
-                  </Field>
-                  <Field
-                    label="Bio"
-                    error={errors?.bio}
-                    hint="Just for other people to read — it has no effect on your recommendations."
-                  >
-                    <Textarea
-                      name="bio"
-                      rows={4}
-                      maxLength={BIO_MAX_LENGTH}
-                      defaultValue={values.bio}
-                      placeholder="Tell people a bit about yourself…"
-                    />
-                  </Field>
-                  <CheckboxOption
-                    name="is_private"
-                    defaultChecked={values.is_private}
-                    hint="Anyone can still find you by name and see your follow counts. Your bio and log are only visible to people who follow you."
-                  >
-                    Private profile
-                  </CheckboxOption>
-                  {/* Both handles are unique and reachable — changing either is
+                    <input type="hidden" name="_method" value="PUT" />
+                    <Field
+                      label="Email"
+                      error={errors?.email}
+                      hint="Others only see it if you have no username."
+                    >
+                      <TextInput type="email" name="email" required defaultValue={values.email} />
+                    </Field>
+                    <Field label="Username" error={errors?.display_name} hint={USERNAME_HINT}>
+                      <TextInput
+                        name="display_name"
+                        required
+                        maxLength={USERNAME_MAX_LENGTH}
+                        defaultValue={values.display_name}
+                      />
+                    </Field>
+                    <Field label="Bio" error={errors?.bio}>
+                      <Textarea
+                        name="bio"
+                        rows={4}
+                        maxLength={BIO_MAX_LENGTH}
+                        defaultValue={values.bio}
+                        placeholder="Tell people a bit about yourself…"
+                      />
+                    </Field>
+                    <CheckboxOption
+                      name="is_private"
+                      defaultChecked={values.is_private}
+                      hint="Only followers see your bio and log. Anyone can still find you and see your follow counts."
+                    >
+                      Private profile
+                    </CheckboxOption>
+                    {/* Both handles are unique and reachable — changing either is
                 what the password confirms. The modal lives inside this form,
                 so its box is one of these fields. */}
-                  <PasswordConfirmModal
-                    action="change your email or username"
-                    guardedFields={['email', 'display_name']}
-                    error={errors?.current_password}
-                    defaultOpen={confirming}
-                  />
-                  <div mix={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
-                    <Button type="submit" variant="primary">
-                      Save changes
-                    </Button>
-                    <Link href={routes.profile.password.index.href()} mix={css({ marginLeft: 'auto' })}>
-                      Change password
-                    </Link>
+                    <PasswordConfirmModal
+                      action="change your email or username"
+                      guardedFields={['email', 'display_name']}
+                      error={errors?.current_password}
+                      defaultOpen={confirming}
+                    />
+                    <div mix={css({ display: 'flex', alignItems: 'center', gap: '16px' })}>
+                      <Button type="submit" variant="primary">
+                        Save changes
+                      </Button>
+                      <Link href={routes.profile.password.index.href()} mix={css({ marginLeft: 'auto' })}>
+                        Change password
+                      </Link>
+                    </div>
+                  </form>
+                  {/* The header dropdown is hidden on phones, so signing out and
+                    reaching Admin live here under Settings as well. */}
+                  <div
+                    mix={css({
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '16px',
+                      flexWrap: 'wrap',
+                      marginTop: '28px',
+                      paddingTop: '20px',
+                      borderTop: '1px solid var(--rule)',
+                    })}
+                  >
+                    <form method="post" action={routes.auth.logout.href()}>
+                      <Button type="submit">Log out</Button>
+                    </form>
+                    {isAdmin && (
+                      <Link href={routes.admin.index.href()} mix={css({ marginLeft: 'auto' })}>
+                        Admin
+                      </Link>
+                    )}
                   </div>
-                </form>
+                </>
               ),
             },
             {
@@ -225,7 +234,7 @@ export function ProfileEditPage(handle: Handle<ProfileEditPageProps>) {
             {
               id: PROFILE_TABS.connections,
               label: 'Connections',
-              panel: <Connections letterboxd={connections.letterboxd} steam={connections.steam} />,
+              panel: <Connections {...connections} />,
             },
           ]}
         />

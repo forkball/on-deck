@@ -111,6 +111,10 @@ where things are and the rules that reach across modules.
 - `app/middleware/` is the request lifecycle. `stack.ts` is the router's
   middleware list, kept out of `router.ts` so `context.ts` can derive the action
   context types from it without a cycle.
+- `app/chatBots/` is the Discord and Telegram bots: what each command and button does, how
+  a reply is written for each platform, and the worker that posts a finished
+  run. Their webhooks are `app/actions/bots/`; what they store is
+  `app/data/chat/`.
 - `app/data/` is persistence and the services built on it:
   - root: `db`, `schema`, `mediaItems`, `consumptions`, `mediaMetadata`, `users`, `follows`,
     `notifications`, `feed`, `mediaSummary`, `watchProviders`, `watchRegion`,
@@ -121,8 +125,11 @@ where things are and the rules that reach across modules.
   - `imports/`: the Letterboxd, Goodreads and Steam importers, staged as a batch
     the member reviews before it is saved
   - `recommendations/`: the generation pipeline and the daily lucky pick
+  - `rankings/`: putting a list someone already has in order for a group, run
+    through the recommendation queue
   - `tasteVerdicts/`: "Would I like this?" on a detail page, one title
     weighed against the member's taste profile
+  - `chat/`: members' linked chat accounts, and the messages waiting on a run
   - `profileTitles/`: the credits a member earns and wears as a title
   - `featureFlags/`: gating a feature by member
   - `passwordResets/`: "Forgot your password?"
@@ -173,6 +180,10 @@ importing anything from `app/browser/` that is not a client entry.
 
 ## Build-Out Notes
 
+- Anything that starts an ordinary recommendation run goes through `requestRun`
+  (`recommendations/requestRun.ts`), which holds the daily limit and the other
+  checks. Calling `enqueueJob` directly skips them. Ranking a list goes through
+  `requestRanking` (`rankings/request.ts`), which shares that limit.
 - **Duplication** becomes a component or a function, not a copy. The second
   time something would be written out — markup, a look, a lookup table, a
   helper — extract it and have both places use it: a component if it renders, a
@@ -233,8 +244,9 @@ importing anything from `app/browser/` that is not a client entry.
   `public/app.css`.
 - UIkit (`public/vendor/uikit`, CSS only) is in the `uikit` cascade layer,
   below `rmx`, the layer `css()` writes into: weakest to strongest, UIkit, then
-  `css()`, then `app.css` (unlayered). Avoid UIkit classes that use
-  `!important` (`uk-link-reset`, `uk-margin-*`, `uk-text-*`): an important
+  `css()`, then `app.css` (unlayered, but for its heading and link defaults,
+  which sit in the `defaults` layer between UIkit and `css()`). Avoid UIkit
+  classes that use `!important` (`uk-link-reset`, `uk-margin-*`, `uk-text-*`): an important
   declaration in a lower layer beats every later one. To upgrade UIkit, replace
   `uikit.min.css` from the npm package's `dist/css`.
 - Every boxed surface — a panel, a row in a list, a notice — takes its frame

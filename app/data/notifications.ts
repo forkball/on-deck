@@ -4,7 +4,7 @@ import type { Db } from './db.ts'
 import { notifications, users } from './schema.ts'
 import { displayLabel } from './users.ts'
 
-export type NotificationType = 'recommendation' | 'follow' | 'title'
+export type NotificationType = 'recommendation' | 'ranking' | 'follow' | 'title'
 
 export interface NotificationSummary {
   id: number
@@ -19,10 +19,15 @@ export interface NotificationSummary {
   read: boolean
 }
 
-export async function createNotification(
-  db: Db,
-  input: { userId: number; actorUserId: number; type: NotificationType; runId?: number },
-): Promise<void> {
+export interface NewNotification {
+  userId: number
+  actorUserId: number
+  type: NotificationType
+  runId?: number
+  rankingId?: number
+}
+
+export async function createNotification(db: Db, input: NewNotification): Promise<void> {
   // A group run includes the person who asked for it.
   if (input.userId === input.actorUserId) return
 
@@ -31,6 +36,7 @@ export async function createNotification(
     actor_user_id: input.actorUserId,
     type: input.type,
     run_id: input.runId,
+    ranking_id: input.rankingId,
     created_at: Date.now(),
   })
 }

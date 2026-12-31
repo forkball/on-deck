@@ -60,6 +60,8 @@ export interface TmdbSearchResult {
   overview: string | null
   runtimeMinutes: number | null
   pageCount?: number | null
+  // The edition's language, as the catalog codes it. Google Books only.
+  language?: string | null
   playtimeHours?: number | null
   seasonCount?: number | null
   // The rest of a show's shape, from its detail lookup: how much of it there is,

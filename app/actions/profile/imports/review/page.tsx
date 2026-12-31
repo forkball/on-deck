@@ -100,7 +100,7 @@ export function ImportReviewPage(handle: Handle<ImportReviewPageProps>) {
     const notFound = backFirst(model.notFound, model.last)
     const next = nextAnchors([...uncertainGroups.flatMap((group) => group.entries), ...notFound])
     return (
-      <Page title="Review your import" width="wide" displayName={displayName}>
+      <Page title="Review your import" displayName={displayName}>
         {saved ? (
           <>
             <h1>Saved {count(counts.save, singular, plural)} to your log</h1>

@@ -120,6 +120,8 @@ export type LinkVariant =
   // A media-type tab that fetches its page (MediaTabLinks). Quiet until it is
   // the current one, which `aria-current` marks.
   | 'tab'
+  // A tab in the fixed phone bottom navigation bar.
+  | 'mobile-nav'
 
 const LINK_CLASS: Record<LinkVariant, string | undefined> = {
   default: undefined,
@@ -129,6 +131,7 @@ const LINK_CLASS: Record<LinkVariant, string | undefined> = {
   brand: 'brand',
   menu: 'menu-link',
   tab: 'media-tab',
+  'mobile-nav': 'mobile-nav-item',
 }
 
 type LinkProps = Props<'a'> & {
@@ -162,8 +165,8 @@ type ToggleLabelProps = Props<'label'> & {
   // `primary`: drawn as that button, on a span inside the label, so the label
   // stays a bare click target around it. `plain`: no
   // look of its own, for a toggle whose content is the look (the review drawer).
-  // `bar`: an icon over its caption, as an item of BottomBar.
-  variant?: 'link' | 'button' | 'primary' | 'plain' | 'bar'
+  // `fab` and `fab-primary`: floating action pills above the phone bottom nav.
+  variant?: 'link' | 'button' | 'primary' | 'plain' | 'fab' | 'fab-primary'
   // The invisible touch target app.css draws around small controls on a phone.
   tapArea?: boolean
   // `button` or `primary` holding only an icon: the square frame FloatingDropdown's
@@ -195,7 +198,8 @@ export function ToggleLabel(handle: Handle<ToggleLabelProps>) {
         class={joinClasses(
           'toggle-label',
           variant === 'link' && 'linkish',
-          variant === 'bar' && 'bar-item',
+          (variant === 'fab' || variant === 'fab-primary') && 'fab-item',
+          variant === 'fab-primary' && 'primary',
           tapArea && 'tap-area',
           className,
         )}
@@ -252,7 +256,7 @@ export function Textarea(handle: Handle<Props<'textarea'>>) {
 // little differently — three ways, before these.
 //
 // `children` is the label: text, plus anything that belongs on its line (a
-// "runs left" pill, a "(soon)"). `hint` sits under the label, lined up with the
+// "(soon)"). `hint` sits under the label, lined up with the
 // label's text rather than the control, and outside the <label> so it stays
 // readable when the option is disabled and the label fades — it is often the
 // line saying why. Every other attribute reaches the <input>, `mix` included.

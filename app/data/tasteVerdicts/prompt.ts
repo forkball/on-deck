@@ -35,9 +35,9 @@ const EXAMPLES_PER_SIDE = 15
 const OVERVIEW_LIMIT = 1500
 
 // The member's clearest likes and dislikes, from the same rows (and so the same
-// settings) the profile was written from. The title being asked about is left
-// out: whatever they said about it is not evidence about it.
-export function tasteExamples(log: UserLogEntry[], settings: TasteProfileSettings, excludeItemId: number) {
+// settings) the profile was written from. A verdict leaves out the title being
+// asked about: whatever they said about it is not evidence about it.
+export function tasteExamples(log: UserLogEntry[], settings: TasteProfileSettings, excludeItemId?: number) {
   const rows = profilePromptRows(
     log.filter(({ item }) => item?.id !== excludeItemId),
     settings,
@@ -123,7 +123,7 @@ export interface VerdictPromptInput {
   item: ReturnType<typeof verdictItemFacts>
 }
 
-function describeSource({ mediaType, profile, examples }: VerdictSource): string {
+export function describeSource({ mediaType, profile, examples }: VerdictSource): string {
   const plural = mediaTypeUiFor(mediaType).plural
   return (
     `## Their taste in ${plural}, written from their log\n` +

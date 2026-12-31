@@ -15,7 +15,8 @@ import { MediaTabs } from '../../ui/components/media-tabs.tsx'
 import { MediaLogEditModal } from '../../ui/components/media-log-edit-modal.tsx'
 import { WatchedList } from '../../ui/components/watched-list.tsx'
 import { WaitingImports, type WaitingImport } from './imports/waiting-imports.tsx'
-import { Button, Link } from '../../ui/shared/form-controls.tsx'
+import { ProfileStats, type LoggedCounts } from '../../ui/components/profile-stats.tsx'
+import { Button, ButtonLink, Link } from '../../ui/shared/form-controls.tsx'
 import { formatDay } from '../../ui/components/dates.ts'
 import { ListSpinner } from '../../ui/shared/spinner.tsx'
 
@@ -31,6 +32,8 @@ export interface ProfilePageProps {
   waitForTabs: boolean
   followingCount: number
   followersCount: number
+  // Counted by type for the stats row (countUserMediaLogByType).
+  logged: LoggedCounts
   bio: string
   saved?: boolean
   rebuilt?: boolean
@@ -340,6 +343,7 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
       bio,
       followingCount,
       followersCount,
+      logged,
       saved,
       rebuilt,
       rebuildError,
@@ -350,7 +354,14 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
     } = handle.props
 
     return (
-      <Page title="My profile" heading={displayName} displayName={displayName}>
+      <Page
+        title="My profile"
+        heading={displayName}
+        // The one thing to do to the profile itself, as Follow is on someone
+        // else's. Beside the name, which is taller than it, so it adds no height.
+        headingAction={<ButtonLink href={routes.profile.edit.index.href()}>Settings</ButtonLink>}
+        displayName={displayName}
+      >
         {/* One at a time: these arrive as query params on a redirect, and no
             action sets more than one of them. */}
         {rebuildError ? (
@@ -363,19 +374,20 @@ export function ProfilePage(handle: Handle<ProfilePageProps>) {
           <Toast message="Title saved." />
         ) : null}
         <UserTitle title={title} />
-        <p mix={css({ margin: '-8px 0 16px', color: 'var(--soft)' })}>
-          <Link href={routes.profile.following.href()}>{followingCount} following</Link> ·{' '}
-          <Link href={routes.profile.followers.href()}>
-            {followersCount} follower{followersCount === 1 ? '' : 's'}
-          </Link>{' '}
-          · <Link href={routes.profile.edit.index.href()}>Settings</Link>
-        </p>
+        {/* Rendered the way other people see it on users/show-page; editing it
+            lives under Settings. */}
+        {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
+        <ProfileStats
+          logged={logged}
+          order={mediaOrder}
+          logHref={(type) => routes.profile.watched.href(null, { searchParams: { type } })}
+          followersCount={followersCount}
+          followingCount={followingCount}
+          followersHref={routes.profile.followers.href()}
+          followingHref={routes.profile.following.href()}
+        />
 
         <WaitingImports imports={waitingImports} />
-
-        {/* Rendered the way other people see it on users/show-page —
-              editing it lives under Settings. */}
-        {bio && <p mix={css({ whiteSpace: 'pre-wrap' })}>{bio}</p>}
 
         <Frame
           name={PROFILE_TABS_FRAME}

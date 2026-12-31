@@ -133,7 +133,7 @@ export const userMediaInteractions = table({
 })
 
 // The times through a title before the latest, which is the interaction's own
-// — see the 20261220120000 migration. Rating, disliked and notes follow the
+// — see the 20261231120000 migration. Rating, disliked and notes follow the
 // same rules as on user_media_interactions.
 export const earlierConsumptions = table({
   name: 'earlier_consumptions',
@@ -190,6 +190,8 @@ export const recommendationJobs = table({
     run_id: c.integer(),
     // Set instead of run_id when the catalog wouldn't answer — see unconfirmed.ts.
     unconfirmed_run_id: c.integer(),
+    // Set instead of run_id by a job that ranked a list — see data/rankings/.
+    ranking_id: c.integer(),
     pruned_oldest_run: c.integer().notNull(),
     error: c.text(),
     timings: c.text(),
@@ -219,6 +221,20 @@ export const recommendationRuns = table({
     // The model's picks no catalog entry could be found for, as JSON — see
     // data/recommendations/unmatched.ts and the 20261006120000 migration.
     unmatched_picks: c.text().notNull().default('[]'),
+  },
+})
+
+// How runs went, with no user and no titles — see the 20261223120000 migration.
+export const runMetrics = table({
+  name: 'run_metrics',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    created_at: c.integer().notNull(),
+    media_type: c.enum(MEDIA_TYPES).notNull(),
+    member_count: c.integer().notNull(),
+    outcome: c.enum(['run', 'unconfirmed', 'retried', 'failed']).notNull(),
+    timings: c.text().notNull(),
+    tally: c.text(),
   },
 })
 
@@ -265,6 +281,53 @@ export const tasteVerdictUsage = table({
     id: c.integer().primaryKey().autoIncrement(),
     user_id: c.integer().notNull().references('users', 'id'),
     created_at: c.integer().notNull(),
+  },
+})
+
+export const luckyDrawUsage = table({
+  name: 'lucky_draw_usage',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    user_id: c.integer().notNull().references('users', 'id'),
+    created_at: c.integer().notNull(),
+  },
+})
+
+export const CHAT_PLATFORMS = ['discord', 'telegram'] as const
+
+export type ChatPlatform = (typeof CHAT_PLATFORMS)[number]
+
+export const chatAccounts = table({
+  name: 'chat_accounts',
+  primaryKey: ['platform', 'external_id'],
+  columns: {
+    platform: c.enum(CHAT_PLATFORMS).notNull(),
+    external_id: c.text().notNull(),
+    user_id: c.integer().notNull().references('users', 'id'),
+    name: c.text().notNull(),
+    linked_at: c.integer().notNull(),
+  },
+})
+
+export const chatLinkCodes = table({
+  name: 'chat_link_codes',
+  primaryKey: ['user_id', 'platform'],
+  columns: {
+    user_id: c.integer().notNull().references('users', 'id'),
+    platform: c.enum(CHAT_PLATFORMS).notNull(),
+    code_hash: c.text().notNull(),
+    expires_at: c.integer().notNull(),
+  },
+})
+
+export const chatReplies = table({
+  name: 'chat_replies',
+  primaryKey: ['job_id'],
+  columns: {
+    job_id: c.text().notNull().references('recommendation_jobs', 'id'),
+    target: c.json().notNull(),
+    attempts: c.integer().notNull(),
+    next_attempt_at: c.integer().notNull(),
   },
 })
 
@@ -320,6 +383,40 @@ export const userRecommendations = table({
     media_item_id: c.integer().notNull().references('media_items', 'id'),
     reason: c.text().notNull(),
     rank: c.integer().notNull(),
+  },
+})
+
+// A list someone asked to have put in order, and who it was for — see
+// data/rankings/.
+export const listRankings = table({
+  name: 'list_rankings',
+  columns: {
+    id: c.integer().primaryKey().autoIncrement(),
+    user_id: c.integer().notNull().references('users', 'id'), // the requester
+    created_at: c.integer().notNull(),
+  },
+})
+
+export const listRankingMembers = table({
+  name: 'list_ranking_members',
+  primaryKey: ['ranking_id', 'user_id'],
+  columns: {
+    ranking_id: c.integer().notNull().references('list_rankings', 'id'),
+    user_id: c.integer().notNull().references('users', 'id'),
+  },
+})
+
+export const listRankingEntries = table({
+  name: 'list_ranking_entries',
+  primaryKey: ['ranking_id', 'media_item_id'],
+  columns: {
+    ranking_id: c.integer().notNull().references('list_rankings', 'id'),
+    media_item_id: c.integer().notNull().references('media_items', 'id'),
+    rank: c.integer().notNull(),
+    score: c.integer().notNull(),
+    // { "<user id>": score }
+    member_scores: c.json().notNull(),
+    reason: c.text().notNull(),
   },
 })
 
@@ -445,10 +542,12 @@ export const notifications = table({
     id: c.integer().primaryKey().autoIncrement(),
     user_id: c.integer().notNull().references('users', 'id'), // recipient
     actor_user_id: c.integer().notNull().references('users', 'id'), // who did the thing
-    // 'recommendation' | 'follow' | 'title'. Only the first sets run_id, only
-    // the last unlocked_titles. A title notification is its own actor.
+    // 'recommendation' | 'ranking' | 'follow' | 'title'. The first sets run_id,
+    // the second ranking_id, the last unlocked_titles. A title notification is
+    // its own actor.
     type: c.text().notNull(),
     run_id: c.integer(),
+    ranking_id: c.integer(),
     unlocked_titles: c.json().nullable(),
     read_at: c.integer(),
     created_at: c.integer().notNull(),
@@ -476,6 +575,7 @@ export type User = TableRow<typeof users>
 export type MediaItem = TableRow<typeof mediaItems>
 export type UserMediaInteraction = TableRow<typeof userMediaInteractions>
 export type UserTasteProfile = TableRow<typeof userTasteProfiles>
+export type ChatAccount = TableRow<typeof chatAccounts>
 export type TasteVerdict = TableRow<typeof tasteVerdicts>
 export type UnconfirmedRun = TableRow<typeof unconfirmedRuns>
 export type RecommendationRun = TableRow<typeof recommendationRuns>

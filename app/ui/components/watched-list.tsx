@@ -5,6 +5,7 @@ import type { listUserMediaLog } from '../../data/mediaItems.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { WatchedListItem } from './watched-list-item.tsx'
 import { withReturnTo } from '../back-link.ts'
+import { stackList } from '../shared/stack.ts'
 
 type LogEntries = Awaited<ReturnType<typeof listUserMediaLog>>
 
@@ -40,16 +41,7 @@ export function WatchedList(handle: Handle<WatchedListProps>) {
     if (log.length === 0 && empty) return empty
 
     return (
-      <ul
-        mix={css({
-          listStyle: 'none',
-          margin: 0,
-          padding: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        })}
-      >
+      <ul mix={css(stackList(4))}>
         {log.map((entry) => {
           const { interaction, item } = entry
           // A row whose match was never settled has no detail page to open.

@@ -13,14 +13,19 @@ import {
   setPhase,
   touchJobClaim,
   type ClaimedJob,
+  type GenerationPhase,
 } from './jobs.ts'
 import { CatalogUnavailableError, GenerationError } from './errors.ts'
 import { generateRecommendations, type GenerationCheckpoint } from './generate.ts'
 import { CIRCUIT_COOLDOWN_MS } from '../catalog/googleBooks.ts'
 import type { MediaType } from '../mediaItems.ts'
+import { rankList } from '../rankings/rank.ts'
 import type { RecommendationFilters } from './picks.ts'
+import { recordRunMetrics } from './metrics.ts'
+import type { RunOutcome } from './metricsSummary.ts'
 import { saveRunTimings } from './runs.ts'
 import { saveUnconfirmedRun } from './unconfirmed.ts'
+import type { PickTally } from './tally.ts'
 import { startTimings, summarizeTimings, type RunTimings } from './timings.ts'
 import { logger, withLogContext } from '../../log.ts'
 
@@ -67,6 +72,8 @@ export function startGenerationWorker(): GenerationWorker {
     running++
     const timings = startTimings({ queuedMs: job.queuedMs, attempt: job.attempt })
     let runId: number | null = null
+    let ended: RunOutcome = 'failed'
+    let tally: PickTally | null = null
 
     // On a timer rather than per stage. A single stage can outlast the
     // staleness window — the picks call runs for as long as the model spends on
@@ -78,7 +85,25 @@ export function startGenerationWorker(): GenerationWorker {
     }, HEARTBEAT_MS)
 
     try {
-      const { memberIds, mediaType, filters, sourceTypes, name, lucky } = job.params
+      const { memberIds, mediaType, filters, sourceTypes, name, lucky, rankItemIds } = job.params
+      const onPhase = (phase: GenerationPhase) => void setPhase(db, job.id, phase).catch(() => {})
+      const onCheckpoint = (checkpoint: GenerationCheckpoint) =>
+        void saveCheckpoint(db, job.id, checkpoint).catch(() => {})
+
+      if (rankItemIds) {
+        const rankingId = await timings.run(() =>
+          rankList(db, {
+            userId: job.userId,
+            memberIds,
+            itemIds: rankItemIds,
+            charged: (job.checkpoint as GenerationCheckpoint).charged === true,
+            onPhase,
+            onCharged: () => onCheckpoint({ charged: true }),
+          }),
+        )
+        await completeJob(db, job.id, { kind: 'ranking', rankingId })
+        return
+      }
 
       // Guessing at defaults would silently generate something nobody asked for.
       if (!Array.isArray(memberIds) || memberIds.length === 0 || !mediaType) {
@@ -95,15 +120,22 @@ export function startGenerationWorker(): GenerationWorker {
           mediaType as MediaType,
           sourceTypes as MediaType[],
           name,
-          (phase) => void setPhase(db, job.id, phase).catch(() => {}),
+          onPhase,
           job.checkpoint as GenerationCheckpoint,
-          (checkpoint) => void saveCheckpoint(db, job.id, checkpoint).catch(() => {}),
-          { lucky: lucky === true, jobId: job.id },
+          onCheckpoint,
+          {
+            lucky: lucky === true,
+            jobId: job.id,
+            onTally: (counted) => {
+              tally = counted
+            },
+          },
         ),
       )
 
       runId = outcome.kind === 'run' ? outcome.runId : null
       await completeJob(db, job.id, outcome)
+      ended = outcome.kind
     } catch (error) {
       // The catalog went quiet, but the model already answered. Rather than losing
       // that answer to a retry someone has to ask for — and that costs another
@@ -117,6 +149,7 @@ export function startGenerationWorker(): GenerationWorker {
       // has are worth spending before settling for titles nothing confirmed.
       if (error instanceof CatalogUnavailableError && job.attempt < MAX_ATTEMPTS) {
         await requeueJob(db, job.id, { delayMs: CATALOG_RETRY_DELAY_MS }).catch(() => {})
+        ended = 'retried'
         return
       }
 
@@ -133,6 +166,7 @@ export function startGenerationWorker(): GenerationWorker {
             lucky: job.params.lucky === true,
           })
           await completeJob(db, job.id, { kind: 'unconfirmed', unconfirmedRunId })
+          ended = 'unconfirmed'
           return
         } catch (saveError) {
           // Falls through to the ordinary failure below: someone waiting on a run
@@ -163,7 +197,18 @@ export function startGenerationWorker(): GenerationWorker {
       // After the job is already marked done: a person waiting on the poll
       // shouldn't wait on bookkeeping, and a failed write here would otherwise
       // turn a finished run into a failed one.
-      await recordTimings(job, runId, timings.finish()).catch(() => {})
+      const measured = timings.finish()
+      await recordTimings(job, runId, measured).catch(() => {})
+      // The metrics are of recommendation runs, whose stages a ranking doesn't have.
+      if (!job.params.rankItemIds) {
+        await recordRunMetrics(db, {
+          mediaType: job.params.mediaType as MediaType,
+          memberCount: job.params.memberIds?.length ?? 1,
+          outcome: ended,
+          timings: measured,
+          tally,
+        }).catch((error: unknown) => log.warn('run metrics could not be saved', error))
+      }
       // A slot just freed: take the next queued job now, not at the next poll.
       void wake()
     }

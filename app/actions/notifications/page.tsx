@@ -8,6 +8,7 @@ import { ExpandableText } from '../../ui/components/expandable-text.tsx'
 import { Page } from '../../ui/components/page.tsx'
 import { Link } from '../../ui/shared/form-controls.tsx'
 import { card } from '../../ui/shared/card.ts'
+import { stackList } from '../../ui/shared/stack.ts'
 import { formatDay } from '../../ui/components/dates.ts'
 
 export interface NotificationsPageProps {
@@ -51,12 +52,17 @@ function unlockedList(notification: NotificationSummary): string | null {
     .join('\n')
 }
 
+const ACTIONS: Record<Exclude<NotificationSummary['type'], 'title'>, string> = {
+  follow: 'started following you',
+  recommendation: 'ran recommendations you can view',
+  ranking: 'ranked a list for a group with you in it',
+}
+
 function describe(notification: NotificationSummary) {
   if (notification.type === 'title') return unlockedLine(notification)
   return (
     <>
-      <strong>{notification.actorLabel}</strong>{' '}
-      {notification.type === 'follow' ? 'started following you' : 'ran recommendations you can view'}
+      <strong>{notification.actorLabel}</strong> {ACTIONS[notification.type]}
     </>
   )
 }
@@ -70,19 +76,11 @@ export function NotificationsPage(handle: Handle<NotificationsPageProps>) {
         {notifications.length === 0 ? (
           <p>
             Nothing yet — you'll hear about it here when you earn a new credit, when someone follows you, or
-            when someone you follow (and who follows you back) runs a group recommendation with you in it.
+            when someone you follow (and who follows you back) runs a group recommendation or ranks a list
+            with you in it.
           </p>
         ) : (
-          <ul
-            mix={css({
-              listStyle: 'none',
-              margin: 0,
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '12px',
-            })}
-          >
+          <ul mix={css(stackList(3))}>
             {notifications.map((notification) => {
               const date = formatDay(notification.createdAt)
               const list = notification.type === 'title' ? unlockedList(notification) : null

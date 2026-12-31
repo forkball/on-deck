@@ -7,14 +7,14 @@ import type { LuckyState } from '../data/recommendations/lucky.ts'
 import { luckyRecommendationsHref, routes } from '../routes.ts'
 import { Page } from '../ui/components/page.tsx'
 import { ButtonLink, Link } from '../ui/shared/form-controls.tsx'
-import { LUCKY_PICK_LABEL, LuckyPickCard } from './lucky-pick-card.tsx'
+import { LUCKY_PICK_LABEL, LuckyDrawSpent, LuckyPickCard } from './lucky-pick-card.tsx'
 import { FEED_LIST_ID, FeedList } from './activity-feed.tsx'
 import { card } from '../ui/shared/card.ts'
 
 export interface HomeDashboard {
   displayName: string
-  // Today's draw, or the absence of one — see lucky.ts. `pick` being null is
-  // what puts the call to action on screen.
+  // Today's draw, or the absence of one — see lucky.ts. No pick and a draw left
+  // is what puts the call to action on screen.
   lucky: LuckyState
   // Recommendation runs and what people you follow have logged, already merged
   // into one list newest-first — see data/feed.ts. The page renders the first
@@ -79,7 +79,7 @@ function LuckyPickCta() {
         data-rmx-document=""
         mix={css({ display: 'inline-block', marginTop: '12px' })}
       >
-        🎲 Draw today's pick
+        Draw today's pick
       </ButtonLink>
     </div>
   )
@@ -104,8 +104,10 @@ function Dashboard(handle: Handle<{ dashboard: HomeDashboard }>) {
         <Section title={LUCKY_PICK_LABEL}>
           {lucky.pick ? (
             <LuckyPickCard pick={lucky.pick} returnTo={routes.home.href()} showLabel={false} />
-          ) : (
+          ) : lucky.available ? (
             <LuckyPickCta />
+          ) : (
+            <LuckyDrawSpent lucky={lucky} />
           )}
         </Section>
 
@@ -152,17 +154,12 @@ export function HomePage(handle: Handle<HomePageProps>) {
     const { dashboard } = handle.props
 
     return (
-      <Page
-        title={null}
-        heading={`Hey, ${dashboard.displayName}`}
-        width="wide"
-        displayName={dashboard.displayName}
-      >
+      <Page title={null} heading={`Hey, ${dashboard.displayName}`} displayName={dashboard.displayName}>
         <div mix={css({ display: 'flex', flexWrap: 'wrap', gap: '12px' })}>
           <ButtonLink href={routes.media.href()} mix={CTA_BUTTON}>
             Search for media
           </ButtonLink>
-          <ButtonLink href={routes.recommendations.index.href()} mix={CTA_BUTTON}>
+          <ButtonLink href={routes.recommendations.index.href()} variant="primary" mix={CTA_BUTTON}>
             Get recommendations
           </ButtonLink>
         </div>

@@ -30,7 +30,7 @@ export function ProfilePasswordPage(handle: Handle<ProfilePasswordPageProps>) {
         <form
           method="post"
           action={routes.profile.password.update.href()}
-          mix={css({ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '480px' })}
+          mix={css({ display: 'flex', flexDirection: 'column', gap: '16px' })}
         >
           <input type="hidden" name="_method" value="PUT" />
           <NewPasswordFields errors={errors} />

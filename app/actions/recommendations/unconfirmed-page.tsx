@@ -5,6 +5,7 @@ import { Page } from '../../ui/components/page.tsx'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { UnconfirmedPick, UnconfirmedPickList } from './unconfirmed-pick.tsx'
 import { routes } from '../../routes.ts'
+import { backLinkFrom } from '../../ui/back-link.ts'
 import type { UnconfirmedRunDetail } from '../../data/recommendations/unconfirmed.ts'
 import { LUCKY_RUN_NAME } from '../../data/recommendations/lucky.ts'
 import { Link } from '../../ui/shared/form-controls.tsx'
@@ -29,8 +30,7 @@ export function UnconfirmedRunPage(handle: Handle<UnconfirmedRunPageProps>) {
       return (
         <Page
           heading={LUCKY_RUN_NAME}
-          back={{ href: routes.recommendations.index.href(), label: '← Recommendations' }}
-          width="wide"
+          back={backLinkFrom(routes.recommendations.luckyPage.href())}
           displayName={displayName}
         >
           <p mix={css({ color: 'var(--soft)' })}>{date}</p>
@@ -52,8 +52,7 @@ export function UnconfirmedRunPage(handle: Handle<UnconfirmedRunPageProps>) {
       <Page
         title={`Unconfirmed ${noun}`}
         heading="Suggested, but not confirmed"
-        back={{ href: routes.recommendations.index.href(), label: '← Recommendations' }}
-        width="wide"
+        back={backLinkFrom(routes.recommendations.shortlist.href())}
         displayName={displayName}
       >
         {/* One quiet line rather than a warning box: the heading already says these
@@ -67,7 +66,7 @@ export function UnconfirmedRunPage(handle: Handle<UnconfirmedRunPageProps>) {
         <UnconfirmedPickList picks={run.picks} mediaType={run.mediaType} />
 
         <p mix={css({ marginTop: '24px' })}>
-          <Link href={routes.recommendations.index.href()}>Generate a new run</Link>
+          <Link href={routes.recommendations.shortlist.href()}>Generate a new run</Link>
         </p>
       </Page>
     )

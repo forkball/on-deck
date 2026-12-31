@@ -2,6 +2,9 @@ import * as http from 'node:http'
 import { createRequestListener } from 'remix/node-fetch-server'
 
 import { router } from './app/router.ts'
+import { registerBots } from './app/chatBots/register.ts'
+import { startChatWorker } from './app/chatBots/worker.ts'
+import { db } from './app/data/db.ts'
 import { startImportWorker } from './app/data/imports/worker.ts'
 import { startGenerationWorker } from './app/data/recommendations/worker.ts'
 
@@ -22,6 +25,9 @@ const server = http.createServer(
 
 server.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`)
+  // Production only, or a local server with the same keys would point the live
+  // Telegram bot at itself.
+  if (process.env.NODE_ENV === 'production') void registerBots()
 })
 
 // Every machine drains the queue. Claiming uses SKIP LOCKED, so running this
@@ -32,6 +38,8 @@ const generationWorker = startGenerationWorker()
 // Matching a staged import is the same shape of work: claimed with SKIP
 // LOCKED, so running it everywhere is safe.
 const importWorker = startImportWorker()
+
+const chatWorker = startChatWorker(db)
 
 let shuttingDown = false
 
@@ -46,6 +54,7 @@ function shutdown() {
   // for one would just delay the exit and lose it anyway.
   generationWorker.stop()
   importWorker.stop()
+  chatWorker.stop()
   server.close(() => process.exit(0))
   server.closeAllConnections()
 }
