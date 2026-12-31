@@ -34,8 +34,8 @@ function modalStyle(id: string): CSSStyle {
 // away, Back returned to the fragment and silently reopened the modal.
 //
 // The trigger is a ToggleLabel drawn as a button. On a phone a page can open
-// it from its BottomBar instead; `phone` says how the modal sits then, with
-// the rules in app.css under `[data-modal].phone-bar`.
+// it from its FloatingActions instead; `phone` says how the modal sits then,
+// with the rules in app.css under `[data-modal].phone-bar`.
 export function Modal(
   handle: Handle<{
     id: string
@@ -46,9 +46,9 @@ export function Modal(
     // and tooltip — as FloatingDropdown's `icon`.
     triggerIcon?: RemixNode
     title?: string
-    // `bar`: on a phone the page's BottomBar opens this, so the trigger here
-    // is hidden there. `barOnly`: that is the only way in, and a wider screen,
-    // which shows the content inline, has none of it.
+    // `bar`: on a phone the page's FloatingActions opens this, so the trigger
+    // here is hidden there. `barOnly`: that is the only way in, and a wider
+    // screen, which shows the content inline, has none of it.
     phone?: 'bar' | 'barOnly'
     // Renders already open. The server needs this to put a rejected modal
     // form back in front of someone — without it a 400 comes back as a page

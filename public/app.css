@@ -252,7 +252,9 @@ main h1 {
 .uk-checkbox:focus-visible,
 .uk-radio:focus-visible,
 .menu-link:focus-visible,
+.mobile-nav-item:focus-visible,
 a.media-tab:focus-visible,
+label.fab-item:focus-visible,
 button.bare:focus-visible,
 button.linkish:focus-visible,
 button.checkline:focus-visible,
@@ -333,9 +335,9 @@ details[open] > .uk-button.icon.quiet {
   border-color: var(--rule);
 }
 
-/* A Modal a page's BottomBar opens on a phone (its `phone`). There its own
-   trigger is hidden and its wrapper steps aside, leaving no gap where it was
-   placed. The width is PHONE in app/ui/shared/breakpoints.ts. */
+/* A Modal a page's FloatingActions opens on a phone (its `phone`). There its
+   own trigger is hidden and its wrapper steps aside, leaving no gap where it
+   was placed. The width is PHONE in app/ui/shared/breakpoints.ts. */
 @media (max-width: 600px) {
   [data-modal].phone-bar {
     display: contents;
@@ -352,22 +354,112 @@ details[open] > .uk-button.icon.quiet {
   }
 }
 
-/* An item of BottomBar: the icon over a short caption, the whole slot a
-   target. */
-label.bar-item {
-  flex: 1 1 0;
+/* Fixed phone navigation bar: five equal-width thumb destinations pinned to
+   the bottom of the viewport, mirroring a native app tab bar. Hidden above
+   PHONE where the top header carries the navigation. */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background-color: var(--paper);
+    border-top: 1px solid var(--rule);
+    box-shadow: 0 -4px 16px rgba(28, 34, 26, 0.06);
+    padding-bottom: env(safe-area-inset-bottom);
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+  }
+}
+
+a.mobile-nav-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  font-size: 12px;
+  gap: 4px;
+  min-height: 58px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a.mobile-nav-item:hover {
   color: var(--ink);
 }
 
-label.bar-item:active {
+a.mobile-nav-item:active {
   background-color: var(--paper-sunk);
+}
+
+a.mobile-nav-item[aria-current='page'],
+a.mobile-nav-item[aria-current='page']:hover {
+  color: var(--accent);
+  font-weight: 600;
+  background-color: var(--accent-tint);
+  box-shadow: inset 0 2.5px 0 var(--accent);
+}
+
+/* Floating action pills above the phone bottom navigation (FloatingActions). */
+label.fab-item {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule-strong);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow:
+    0 10px 24px -6px rgba(28, 34, 26, 0.24),
+    0 2px 6px rgba(28, 34, 26, 0.1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+label.fab-item svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+
+label.fab-item:active {
+  background-color: var(--paper-sunk);
+}
+
+label.fab-item.primary {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: var(--paper);
+}
+
+label.fab-item.primary svg {
+  color: var(--paper);
+}
+
+label.fab-item.primary:active {
+  border-color: var(--accent-active);
+  background-color: var(--accent-active);
 }
 
 /* ToggleLabel: a <label> that opens a modal or drawer is a control, so it

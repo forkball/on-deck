@@ -22,7 +22,7 @@ import {
   TasteVerdictPanel,
   type TasteVerdictProps,
 } from '../components/taste-verdict.tsx'
-import { BottomBar, BottomBarItem } from '../components/bottom-bar.tsx'
+import { FloatingAction, FloatingActions } from '../components/floating-actions.tsx'
 import { Collapsible } from '../shared/collapsible.tsx'
 import { Field } from '../shared/field.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
@@ -187,7 +187,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '12px 16px',
-              // With nothing logged a phone has only the bottom bar's Log to
+              // With nothing logged a phone has only the floating Log button to
               // offer, so the card steps aside and its sentence goes with it.
               ...(interaction ? {} : { [PHONE]: { display: 'contents' } }),
             })}
@@ -232,7 +232,7 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             </div>
 
             {/* Named in words rather than by an icon alone, beside the log
-                it acts on; a phone opens it from the bottom bar instead. */}
+                it acts on; a phone opens it from its floating action instead. */}
             <Modal phone="bar" id={logModalId} triggerLabel={logLabel} title={item.title}>
               <form
                 id={`edit-${mediaType}-form-${item.id}`}
@@ -376,12 +376,12 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             )}
           </div>
         </div>
-        <BottomBar>
+        <FloatingActions>
           {tasteVerdict && (
-            <BottomBarItem for={TASTE_VERDICT_MODAL_ID} icon={<SparkleIcon />} label="Would I like it?" />
+            <FloatingAction for={TASTE_VERDICT_MODAL_ID} icon={<SparkleIcon />} label="Would I like it?" />
           )}
-          <BottomBarItem for={logModalId} icon={logIcon} label={logLabel} />
-        </BottomBar>
+          <FloatingAction for={logModalId} icon={logIcon} label={logLabel} emphasis="primary" />
+        </FloatingActions>
       </Page>
     )
   }

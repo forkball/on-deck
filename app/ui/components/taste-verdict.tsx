@@ -44,8 +44,8 @@ export const TASTE_VERDICT_MODAL_ID = 'taste-verdict'
 // that takes a few seconds, so the form posts and waits rather than updating in
 // place — see the verdict action in actions/media-actions.tsx.
 //
-// On a phone the question is asked from the page's BottomBar, and the card
-// only appears once there is an answer to show.
+// On a phone the question is asked from the page's FloatingActions, and the
+// card only appears once there is an answer to show.
 export function TasteVerdictPanel(handle: Handle<TasteVerdictProps>) {
   return () => {
     const { verdict, mediaType, error } = handle.props
