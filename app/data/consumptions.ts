@@ -22,6 +22,9 @@ export interface Consumption extends TimeOpinion {
   at: number | null
 }
 
+// A UTC day, for comparing two moments by the day they fall on.
+const DAY_MS = 86_400_000
+
 // A time through as either table stores it: the log's consumed_at is typed
 // non-null though old rows hold null, an earlier time's says so.
 interface FinishedRow {
@@ -41,13 +44,15 @@ function hasFinished(interaction: { status: string; consumed_at: number | null }
 // The latest time, with what was thought of it, moves to earlier_consumptions
 // and the log takes the new one. One statement, so two quick submits can't
 // both push out the same time: the second waits on the row lock and then reads
-// what the first one wrote.
+// what the first one wrote. A backdated time then goes behind any newer one —
+// see keepNewestOnLog.
 export async function logAgain(
   interactionId: number,
   userId: number,
   opinion: TimeOpinion,
   at = Date.now(),
 ): Promise<boolean> {
+  const now = Date.now()
   const { rowCount } = await pool.query(
     `with target as (
        select id, status, consumed_at, rating, disliked, notes
@@ -56,46 +61,89 @@ export async function logAgain(
           for update
      ), pushed as (
        insert into earlier_consumptions (interaction_id, consumed_at, rating, disliked, notes, created_at)
-       select id, consumed_at, rating, disliked, notes, $3
+       select id, consumed_at, rating, disliked, notes, $7
          from target
         where status = 'consumed' or consumed_at is not null
      )
      update user_media_interactions i
-        set status = 'consumed', consumed_at = $3, updated_at = $3,
+        set status = 'consumed', consumed_at = $3, updated_at = $7,
             rating = $4, disliked = $5, notes = $6
        from target
       where i.id = target.id`,
-    [interactionId, userId, at, opinion.rating, opinion.disliked, opinion.notes],
+    [interactionId, userId, at, opinion.rating, opinion.disliked, opinion.notes, now],
   )
-  return rowCount === 1
+  if (rowCount !== 1) return false
+  await keepNewestOnLog(interactionId)
+  return true
 }
 
-// Rewrites what was thought of one time through. The latest is the log's own
-// rating and note, so changing it is editing the log, and counts as activity on
-// it; an earlier one is history, and doesn't move the log up the list.
+// Rewrites one time through: what was thought of it, and its day when `at` is
+// given. A day that comes back unchanged keeps the moment it stood for, so an
+// edit that only touched the note doesn't move a time to midnight.
+//
+// The latest is the log's own rating and note, so changing it is editing the
+// log, and counts as activity on it; an earlier one is history, and doesn't
+// move the log up the list.
 export async function updateConsumption(
   interactionId: number,
   userId: number,
   key: ConsumptionKey,
   opinion: TimeOpinion,
+  at: number | null = null,
 ): Promise<boolean> {
-  const values = [opinion.rating, opinion.disliked, opinion.notes, interactionId, userId]
+  const values = [opinion.rating, opinion.disliked, opinion.notes, interactionId, userId, at]
+  const day = `case when $6::bigint is null or consumed_at / ${DAY_MS} = $6::bigint / ${DAY_MS}
+                    then consumed_at else $6::bigint end`
   const { rowCount } =
     key === 'latest'
       ? await pool.query(
           `update user_media_interactions
-              set rating = $1, disliked = $2, notes = $3, updated_at = $6
+              set rating = $1, disliked = $2, notes = $3, consumed_at = ${day}, updated_at = $7
             where id = $4 and user_id = $5`,
           [...values, Date.now()],
         )
       : await pool.query(
           `update earlier_consumptions e
-              set rating = $1, disliked = $2, notes = $3
+              set rating = $1, disliked = $2, notes = $3, consumed_at = ${day.replaceAll('consumed_at', 'e.consumed_at')}
              from user_media_interactions i
-            where e.id = $6 and e.interaction_id = i.id and i.id = $4 and i.user_id = $5`,
+            where e.id = $7 and e.interaction_id = i.id and i.id = $4 and i.user_id = $5`,
           [...values, key],
         )
-  return rowCount === 1
+  if (rowCount !== 1) return false
+  await keepNewestOnLog(interactionId)
+  return true
+}
+
+// The log row holds the newest time through, which is what every reader of
+// the log takes it to mean. A date change or a backdated rewatch can leave an
+// earlier time newer than it; this swaps the two, date, rating and note
+// together, in one statement so both rows are read before either is written.
+// An undated time never displaces a dated one.
+export async function keepNewestOnLog(interactionId: number): Promise<void> {
+  await pool.query(
+    `with log as (
+       select id, consumed_at, rating, disliked, notes
+         from user_media_interactions where id = $1 for update
+     ), newer as (
+       select e.id, e.consumed_at, e.rating, e.disliked, e.notes
+         from earlier_consumptions e, log
+        where e.interaction_id = log.id
+          and e.consumed_at is not null
+          and (log.consumed_at is null or e.consumed_at > log.consumed_at)
+        order by e.consumed_at desc, e.id desc
+        limit 1
+     ), demoted as (
+       update earlier_consumptions e
+          set consumed_at = log.consumed_at, rating = log.rating, disliked = log.disliked, notes = log.notes
+         from log, newer
+        where e.id = newer.id
+     )
+     update user_media_interactions i
+        set consumed_at = newer.consumed_at, rating = newer.rating, disliked = newer.disliked, notes = newer.notes
+       from newer
+      where i.id = $1`,
+    [interactionId],
+  )
 }
 
 // For updateInteraction: finishing a title that is in progress and was

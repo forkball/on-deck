@@ -1,16 +1,17 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { css } from 'remix/component'
 
-import type { Consumption, TimeOpinion } from '../../data/consumptions.ts'
+import type { Consumption, ConsumptionKey, TimeOpinion } from '../../data/consumptions.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { routes } from '../../routes.ts'
 import { FrameForm } from '../../browser/frame-form.tsx'
-import { Button } from '../shared/form-controls.tsx'
+import { Button, Link } from '../shared/form-controls.tsx'
+import { DateField } from './date-field.tsx'
 import { formatDay } from './dates.ts'
+import { FloatingDropdown } from './floating-dropdown.tsx'
 import { Modal } from './modal.tsx'
 import { NotesField } from './notes-field.tsx'
 import { StarRatingInput } from './star-rating.tsx'
-import { Tabs } from './tabs.tsx'
 
 // "Watched 3 times", for a log row with earlier times through behind it.
 export function timesThrough(done: string, count: number): string {
@@ -27,8 +28,8 @@ export interface ConsumptionTimesProps {
 }
 
 // Under the log on a title's page: how many times through, and the form that
-// logs another. Each time's own rating and note are in the log's edit modal,
-// one tab per time (TimeTabs), so the page shows only the latest's.
+// logs another. Each time's own rating, note and date are in the log's edit
+// modal, one at a time (TimePanel), so the page shows only the latest's.
 export function ConsumptionTimes(handle: Handle<ConsumptionTimesProps>) {
   return () => {
     const { interactionId, times, mediaType, title, returnTo } = handle.props
@@ -60,6 +61,7 @@ export function ConsumptionTimes(handle: Handle<ConsumptionTimesProps>) {
               idPrefix={`again-${id}`}
               opinion={{ rating: latest.rating, disliked: latest.disliked, notes: null }}
             />
+            <DateField label={`${verbs.done} on`} defaultValue={Date.now()} />
             <FrameForm />
           </form>
           <div mix={css({ display: 'flex', marginTop: '12px' })}>
@@ -73,45 +75,84 @@ export function ConsumptionTimes(handle: Handle<ConsumptionTimesProps>) {
   }
 }
 
-export interface TimeTabsProps {
+// The frame in the log's edit modal that holds one time through. The picker's
+// entries load into it, so the page carries one time's form however many
+// there are.
+export const LOG_TIME_FRAME = 'log-time'
+
+export interface TimePanelProps {
   interactionId: number
   times: Consumption[]
+  // Which time to show; the latest when it names none of them.
+  selected: ConsumptionKey | null
   returnTo: string
-  // The latest time's panel: the log's own form, which the page owns since it
-  // also edits the status.
-  latestPanel: RemixNode
+  // The title's page with `?time=` set to a time: where a picked entry goes
+  // without the client runtime, and what the frame loads with it.
+  timeHref: (key: ConsumptionKey) => string
+  // The latest time's form: the log's own, which also edits the status.
+  latestForm: (removeLatest: RemixNode) => RemixNode
 }
 
-// The log's edit modal with a tab per time through, opening on the latest.
-// Each earlier tab edits that time's rating and note, or removes it.
-export function TimeTabs(handle: Handle<TimeTabsProps>) {
+// One time through in the log's edit modal, under a "Which time?" dropdown of
+// every time, newest first.
+export function TimePanel(handle: Handle<TimePanelProps>) {
   return () => {
-    const { interactionId, times, returnTo, latestPanel } = handle.props
+    const { interactionId, times, selected, returnTo, timeHref, latestForm } = handle.props
+    const time = times.find(({ key }) => key === selected) ?? times[0]
+    if (!time) return null
     const id = String(interactionId)
 
     return (
-      <Tabs
-        idPrefix={`times-${id}`}
-        tabs={times.map((time) => ({
-          // Tab ids go into selectors, so an earlier time's numeric id is prefixed.
-          id: time.key === 'latest' ? 'latest' : `t${time.key}`,
-          label: formatDay(time.at),
-          panel: (
-            <div mix={css({ paddingTop: '12px' })}>
-              {time.key === 'latest' ? (
-                <>
-                  {latestPanel}
-                  <RemoveTimeForm interactionId={id} timeId="latest" returnTo={returnTo} variant="link" />
-                </>
-              ) : (
-                <EarlierTimeForm interactionId={id} time={time} returnTo={returnTo} />
-              )}
-            </div>
-          ),
-        }))}
-      />
+      <div>
+        <div mix={css({ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' })}>
+          <span mix={css({ fontSize: '13px', color: 'var(--soft)' })}>Which time?</span>
+          <FloatingDropdown triggerLabel={timeLabel(time)} compact>
+            <ul
+              mix={css({
+                listStyle: 'none',
+                margin: 0,
+                padding: 0,
+                maxHeight: '320px',
+                overflowY: 'auto',
+                whiteSpace: 'nowrap',
+              })}
+            >
+              {times.map((entry) => (
+                <li key={String(entry.key)}>
+                  <Link
+                    href={timeHref(entry.key)}
+                    variant="menu"
+                    aria-current={entry.key === time.key ? 'true' : undefined}
+                    data-rmx-target={LOG_TIME_FRAME}
+                    data-rmx-history="replace"
+                    data-rmx-reset-scroll="manual"
+                  >
+                    {timeLabel(entry)}
+                    {ratingNote(entry)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </FloatingDropdown>
+        </div>
+        {time.key === 'latest' ? (
+          latestForm(<RemoveTimeForm interactionId={id} timeId="latest" returnTo={returnTo} variant="link" />)
+        ) : (
+          <EarlierTimeForm interactionId={id} time={time} returnTo={returnTo} />
+        )}
+      </div>
     )
   }
+}
+
+function timeLabel(time: Consumption): string {
+  return time.key === 'latest' ? `${formatDay(time.at)} (latest)` : formatDay(time.at)
+}
+
+// What was thought of it, short enough for a menu row: " · 3.5★".
+function ratingNote(time: Consumption): string {
+  if (time.disliked) return ' · not for me'
+  return time.rating == null ? '' : ` · ${time.rating}★`
 }
 
 interface EarlierTimeFormProps {
@@ -137,6 +178,7 @@ function EarlierTimeForm(handle: Handle<EarlierTimeFormProps>) {
           <input type="hidden" name="_method" value="PUT" />
           <input type="hidden" name="return_to" value={returnTo} />
           <OpinionFields idPrefix={`time-${interactionId}-${timeId}`} opinion={time} earlier />
+          <DateField label="Date" defaultValue={time.at} />
           <FrameForm />
         </form>
         {/* Remove left, save right — see media-log-edit-modal.tsx. */}

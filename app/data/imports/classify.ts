@@ -243,7 +243,9 @@ export function conflictFields(existing: LogValues, incoming: LogValues): Confli
   return fields
 }
 
-function sameDay(a: number | null, b: number | null): boolean {
+// By UTC calendar day, which is what every date on a page shows. Two missing
+// dates agree.
+export function sameDay(a: number | null, b: number | null): boolean {
   if (a == null || b == null) return a === b
   return new Date(a).toISOString().slice(0, 10) === new Date(b).toISOString().slice(0, 10)
 }

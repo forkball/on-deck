@@ -229,6 +229,77 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
     }
   })
 
+  it('changes the day of a time, keeping its moment when the day is unchanged', async () => {
+    const LATEST = FIRST + 10 * DAY + 3_600_000
+    await logAgain(interactionId, me.id, UNRATED, LATEST)
+    const [, earlier] = await listConsumptions(db, (await db.find(userMediaInteractions, interactionId))!)
+
+    assert.equal(await updateConsumption(interactionId, me.id, 'latest', UNRATED, FIRST + 10 * DAY), true)
+    assert.equal(await updateConsumption(interactionId, me.id, earlier.key, UNRATED, FIRST - DAY), true)
+    assert.deepEqual(await times(), [LATEST, FIRST - DAY])
+  })
+
+  it('keeps the newest time on the log when a date passes another', async () => {
+    await logAgain(interactionId, me.id, { rating: 4, disliked: false, notes: 'second' }, FIRST + DAY)
+    await updateConsumption(
+      interactionId,
+      me.id,
+      'latest',
+      { rating: 4, disliked: false, notes: 'second' },
+      FIRST - DAY,
+    )
+
+    assert.deepEqual(await times(), [FIRST, FIRST - DAY])
+    assert.deepEqual(await opinions(), [
+      [null, null, null],
+      [4, false, 'second'],
+    ])
+    const log = await db.find(userMediaInteractions, interactionId)
+    assert.equal(log!.consumed_at, FIRST)
+  })
+
+  it('puts a backdated rewatch behind the newer time', async () => {
+    await logAgain(interactionId, me.id, { rating: 3, disliked: false, notes: 'years ago' }, FIRST - 30 * DAY)
+    assert.deepEqual(await times(), [FIRST, FIRST - 30 * DAY])
+    assert.deepEqual((await opinions())[1], [3, false, 'years ago'])
+  })
+
+  it('redates the log through its own form', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', consumedAt: FIRST + 5 * DAY })
+    assert.deepEqual(await times(), [FIRST + 5 * DAY])
+  })
+
+  it('loads one time into the edit modal, and dates through the routes', async () => {
+    await logAgain(interactionId, me.id, { rating: 2, disliked: false, notes: 'second' }, FIRST + DAY)
+    const [, earlier] = await listConsumptions(db, (await db.find(userMediaInteractions, interactionId))!)
+
+    const page = await get(`/movies/${itemId}`, cookie)
+    assert.match(page.body, /Which time\?/)
+    // One time's form on the page, however many times there are.
+    assert.equal(page.body.match(/Remove this time/g)?.length, 1)
+
+    const panel = await get(`/movies/${itemId}?time=${earlier.key}`, cookie, { 'X-Remix-Target': 'log-time' })
+    assert.equal(panel.status, 200)
+    assert.match(panel.body, /Which time\?/)
+    assert.match(panel.body, /value="2024-01-01"/)
+    assert.doesNotMatch(panel.body, /<html/i)
+
+    const redate = await post(
+      `/interactions/${interactionId}/times/${earlier.key}`,
+      { _method: 'PUT', rating: '2', notes: '', date: '2023-06-01' },
+      cookie,
+    )
+    assert.equal(redate.status, 303)
+    assert.deepEqual(await times(), [FIRST + DAY, Date.UTC(2023, 5, 1)])
+
+    const bad = await post(
+      `/interactions/${interactionId}/again`,
+      { rating: '', notes: '', date: '2023-02-30' },
+      cookie,
+    )
+    assert.equal(bad.status, 400)
+  })
+
   it('logs again and takes it back through the routes', async () => {
     const again = await post(`/interactions/${interactionId}/again`, { rating: '4', notes: 'again' }, cookie)
     assert.equal(again.status, 303)

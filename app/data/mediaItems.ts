@@ -2,7 +2,13 @@ import { and, eq, inList } from 'remix/data-table'
 
 import { parseMediaMetadata, type MediaMetadata } from './mediaMetadata.ts'
 
-import { foldConsumptionsInto, isRefinish, recordEarlierConsumption } from './consumptions.ts'
+import {
+  foldConsumptionsInto,
+  isRefinish,
+  keepNewestOnLog,
+  recordEarlierConsumption,
+} from './consumptions.ts'
+import { sameDay } from './imports/classify.ts'
 import { pool, type Db } from './db.ts'
 import {
   INTERACTION_STATUSES,
@@ -327,8 +333,13 @@ export async function updateInteraction(
   const now = Date.now()
   const refinish = isRefinish(existing, input.status)
   if (refinish) await recordEarlierConsumption(db, interactionId, existing)
+  // A date field sends a day; the one it was shown keeps the moment it stood for.
+  const chosen =
+    input.consumedAt !== undefined && !sameDay(input.consumedAt, existing.consumed_at ?? null)
+      ? input.consumedAt
+      : undefined
 
-  return db.update(userMediaInteractions, interactionId, {
+  const updated = await db.update(userMediaInteractions, interactionId, {
     status: input.status,
     // Same three-state rule as logInteraction: undefined leaves it, null clears
     // it. Spread rather than assigned, because a key that is present but
@@ -337,12 +348,14 @@ export async function updateInteraction(
     ...(input.disliked !== undefined ? { disliked: input.disliked } : {}),
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
     consumed_at: refinish
-      ? now
+      ? (chosen ?? now)
       : input.status === 'consumed'
-        ? (existing.consumed_at ?? now)
+        ? (chosen ?? existing.consumed_at ?? now)
         : (existing.consumed_at ?? undefined),
     updated_at: now,
   })
+  if (chosen !== undefined) await keepNewestOnLog(interactionId)
+  return updated
 }
 
 export async function deleteInteraction(db: Db, interactionId: number, userId: number): Promise<boolean> {

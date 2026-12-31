@@ -17,7 +17,11 @@ export const FloatingDropdownCloser = clientEntry(import.meta.url, function Floa
           'click',
           (event) => {
             if (!details.open) return
-            if (details.contains(event.target as Node)) return
+            const target = event.target as Element
+            // A click inside leaves it open, since it's usually a form being
+            // filled in, unless it followed a link: that is the choice made,
+            // and a link loaded into a frame leaves the page, and this, in place.
+            if (details.contains(target) && !target.closest('a[href]')) return
             details.open = false
           },
           { signal },
