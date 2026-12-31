@@ -2,16 +2,17 @@ import type { Handle } from 'remix/component'
 import { css } from 'remix/component'
 
 import { routes } from '../../../routes.ts'
+import type { LinkPreview } from '../../../ui/components/link-preview.tsx'
 import { Page } from '../../../ui/components/page.tsx'
 import { Field } from '../../../ui/shared/field.tsx'
 import { Button, Link, TextInput } from '../../../ui/shared/form-controls.tsx'
 
-export function LoginPage(handle: Handle<{ error?: string; next?: string }>) {
+export function LoginPage(handle: Handle<{ error?: string; next?: string; preview?: LinkPreview }>) {
   return () => {
-    const { error, next } = handle.props
+    const { error, next, preview } = handle.props
 
     return (
-      <Page heading="Log in" width="narrow" chrome="auth">
+      <Page heading="Log in" width="narrow" chrome="auth" preview={preview}>
         {error && <p mix={css({ color: 'var(--danger)' })}>{error}</p>}
         <form
           method="post"
