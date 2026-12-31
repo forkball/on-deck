@@ -50,12 +50,12 @@ export function BrandMark() {
   )
 }
 
-function NavIconSvg(handle: Handle<{ children?: RemixNode }>) {
+function NavIconSvg(handle: Handle<{ children?: RemixNode; size?: number }>) {
   return () => (
     <svg
       viewBox="0 0 24 24"
-      width={20}
-      height={20}
+      width={handle.props.size ?? 20}
+      height={handle.props.size ?? 20}
       aria-hidden="true"
       fill="none"
       stroke="currentColor"
@@ -86,9 +86,10 @@ function SearchIcon() {
   )
 }
 
+// Larger than the other icons because its tab has no label under it.
 function PicksIcon() {
   return () => (
-    <NavIconSvg>
+    <NavIconSvg size={28}>
       <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" />
       <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" />
     </NavIconSvg>
