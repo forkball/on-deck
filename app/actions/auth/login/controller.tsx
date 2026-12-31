@@ -11,6 +11,7 @@ import { logIn } from '../../../middleware/auth.ts'
 import { routes } from '../../../routes.ts'
 import { hashPassword, needsRehash, verifyPassword } from '../password.ts'
 import { LoginPage } from './page.tsx'
+import { loadSharedTitlePreview } from './shared-title.ts'
 import { formReturnPath, safeReturnPath } from '../../../ui/back-link.ts'
 
 const loginSchema = f.object({
@@ -54,9 +55,10 @@ const passwordProvider = createCredentialsAuthProvider<{ identifier: string; pas
 
 export default createController(routes.auth.login, {
   actions: {
-    index(context) {
+    async index(context) {
       const next = safeReturnPath(context.url.searchParams.get('next'))
-      return context.render(<LoginPage next={next ?? undefined} />)
+      const preview = await loadSharedTitlePreview(db, next)
+      return context.render(<LoginPage next={next ?? undefined} preview={preview ?? undefined} />)
     },
     async action(context) {
       const user = await verifyCredentials(passwordProvider, context)

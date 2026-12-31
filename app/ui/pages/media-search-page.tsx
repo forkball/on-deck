@@ -17,7 +17,7 @@ import {
 import { Toast } from '../components/toast.tsx'
 import { Page } from '../components/page.tsx'
 import { MediaItemCard } from '../components/media-item-card.tsx'
-import { markdownToPlainText } from '../components/markdown.tsx'
+import { summarize } from '../components/summarize.ts'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
 import { withSearchParams } from '../back-link.ts'
 import { HeadingCount } from '../components/heading-count.tsx'
@@ -40,23 +40,6 @@ export interface MediaSearchPageProps {
   interactionsByItemId: Map<number, Awaited<ReturnType<typeof getUserInteractionForItem>>>
   message?: string
   displayName: string
-}
-
-// Two lines of blurb, give or take. Cut on the server rather than clamped in CSS
-// because a description runs to several hundred words, and all of it would otherwise
-// travel to the browser twenty times over to be hidden on arrival.
-//
-// Cut at a word, but only where that leaves most of the budget: a space at character
-// 40 of 200 is not worth throwing away 160 characters to land on.
-const SUMMARY_MAX = 200
-
-function summarize(overview: string): string {
-  const text = markdownToPlainText(overview).replace(/\s+/g, ' ').trim()
-  if (text.length <= SUMMARY_MAX) return text
-
-  const cut = text.slice(0, SUMMARY_MAX)
-  const lastSpace = cut.lastIndexOf(' ')
-  return `${(lastSpace > SUMMARY_MAX * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`
 }
 
 // What every card on the page needs to know besides its own item.

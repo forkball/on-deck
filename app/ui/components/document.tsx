@@ -3,6 +3,7 @@ import { unsafeHTML } from 'remix/component'
 import { ImportMap } from 'remix/component/server'
 
 import { assetServer } from '../../assets.ts'
+import { LinkPreviewTags, type LinkPreview } from './link-preview.tsx'
 
 export interface DocumentProps {
   children?: RemixNode
@@ -10,6 +11,8 @@ export interface DocumentProps {
   // The page's own title; the app name is appended here. Absent, the tab reads
   // just the app name.
   title?: string
+  // What a link to this page shows when shared. Absent, it is the app's own.
+  preview?: LinkPreview
 }
 
 const APP_NAME = readAppDisplayName('On%20Deck')
@@ -32,7 +35,7 @@ const entry = await assetServer.getScriptEntry(ENTRY)
 
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    let { children, head, title } = handle.props
+    let { children, head, title, preview } = handle.props
 
     return (
       <html lang="en">
@@ -53,6 +56,7 @@ export function Document(handle: Handle<DocumentProps>) {
             href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&display=swap"
           />
           <title>{title ? `${title} | ${APP_NAME}` : APP_NAME}</title>
+          <LinkPreviewTags appName={APP_NAME} preview={preview} />
           {/* UIkit goes in a cascade layer ranked below `rmx`, the layer every
               css() rule is written into, so a call site's layout beats UIkit's
               element defaults (its heading and paragraph margins, list padding)
