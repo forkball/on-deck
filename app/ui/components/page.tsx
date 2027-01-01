@@ -4,6 +4,7 @@ import { css } from 'remix/component'
 import type { BackLink } from '../back-link.ts'
 import { routes } from '../../routes.ts'
 import { Document } from './document.tsx'
+import type { LinkPreview } from './link-preview.tsx'
 import { BrandMark, Nav, NAV_WIDTH } from './nav.tsx'
 import { PHONE } from '../shared/breakpoints.ts'
 import { Link } from '../shared/form-controls.tsx'
@@ -79,6 +80,8 @@ export interface PageProps {
   displayName?: string
   // Anything that belongs in <head> beyond the title (a page's own script).
   head?: RemixNode
+  // What a link to this page shows when shared, when that isn't the app's own.
+  preview?: LinkPreview
 }
 
 // Every page's frame: nav, the centred column, the back link and the heading,
@@ -96,11 +99,12 @@ export function Page(handle: Handle<PageProps>) {
       chrome = 'default',
       displayName,
       head,
+      preview,
     } = handle.props
 
     if (chrome === 'auth') {
       return (
-        <Document title={title ?? undefined} head={head}>
+        <Document title={title ?? undefined} head={head} preview={preview}>
           <div class="auth-wrap">
             <div class="auth-bg" aria-hidden="true">
               <span class="auth-blob auth-blob-1" />
@@ -129,7 +133,7 @@ export function Page(handle: Handle<PageProps>) {
     const authed = displayName !== undefined
 
     return (
-      <Document title={title ?? undefined} head={head}>
+      <Document title={title ?? undefined} head={head} preview={preview}>
         <Nav
           authed={authed}
           displayName={displayName}
