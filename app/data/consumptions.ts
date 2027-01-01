@@ -17,6 +17,38 @@ export interface TimeOpinion {
   notes: string | null
 }
 
+// What an earlier time through said of the title, without its note: enough to
+// show whether liking it has grown or faded.
+export interface EarlierRating {
+  rating: number | null
+  disliked: boolean | null
+}
+
+// One time's answer in a trajectory: the rating, or which of the other two
+// answers it was.
+type TimeVerdict = number | 'disliked' | 'unrated'
+
+// Every time through, oldest first and ending with the latest on the log, for
+// a title finished more than once; null for one finished once, which has no
+// trajectory to show. Notes stay out: only the latest time's note is shared.
+export function ratingsOverTime(entry: {
+  interaction: EarlierRating
+  earlierRatings?: readonly EarlierRating[]
+}): TimeVerdict[] | null {
+  if (!entry.earlierRatings?.length) return null
+  return [...entry.earlierRatings, entry.interaction].map(({ rating, disliked }) =>
+    disliked ? 'disliked' : (rating ?? 'unrated'),
+  )
+}
+
+// The trajectory as one field of a log's signature or fingerprint, or no field
+// at all for a title finished once, so that one signs as it did before
+// trajectories were sent and no stored taste profile goes stale on deploy.
+export function trajectoryField(entry: Parameters<typeof ratingsOverTime>[0]): string[] {
+  const trajectory = ratingsOverTime(entry)
+  return trajectory ? [trajectory.join(',')] : []
+}
+
 export interface Consumption extends TimeOpinion {
   key: ConsumptionKey
   at: number | null

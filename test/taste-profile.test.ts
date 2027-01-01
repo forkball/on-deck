@@ -26,9 +26,14 @@ const entry = (
     rating?: number | null
     disliked?: boolean | null
     notes?: string | null
+    // Each earlier time through as [rating, disliked], oldest first.
+    earlier?: [number | null, boolean | null][]
   } = {},
 ): Entry =>
   ({
+    ...(over.earlier
+      ? { earlierRatings: over.earlier.map(([rating, disliked]) => ({ rating, disliked })) }
+      : {}),
     interaction: {
       status: over.status ?? 'consumed',
       rating: over.rating ?? null,
@@ -65,6 +70,16 @@ describe('logSignature', () => {
     assert.notEqual(base, logSignature([entry({ rating: 4 })], ALL))
     assert.notEqual(base, logSignature([entry({ disliked: true })], ALL))
     assert.notEqual(base, logSignature([entry({ status: 'want_to_consume' })], ALL))
+  })
+
+  it('changes when a title is finished again, and not for one finished once', () => {
+    const once = logSignature([entry({ rating: 4 })], ALL)
+    assert.equal(once, logSignature([entry({ rating: 4, earlier: [] })], ALL))
+    assert.notEqual(once, logSignature([entry({ rating: 4, earlier: [[4, null]] })], ALL))
+    assert.notEqual(
+      logSignature([entry({ rating: 4, earlier: [[5, null]] })], ALL),
+      logSignature([entry({ rating: 4, earlier: [[3, null]] })], ALL),
+    )
   })
 
   it('changes when the settings change, since they decide what the prompt holds', () => {
@@ -121,6 +136,41 @@ describe('buildProfilePrompt', () => {
         '\n{"title":"Dune","status":"consumed"}\n{"title":"Solaris","status":"consumed","rating":4,"notes":"Slow."}\n',
       ),
     )
+  })
+
+  it("shows a repeated title's ratings in order, oldest first, and explains them", () => {
+    const rows = [
+      entry({
+        title: 'Heat',
+        rating: 3,
+        earlier: [
+          [4.5, null],
+          [null, null],
+        ],
+      }),
+      entry({ id: 2, title: 'Cats', disliked: true, earlier: [[2, null]] }),
+    ]
+    const prompt = buildProfilePrompt(profilePromptRows(rows, ALL), 'movie', ALL)
+    assert.ok(
+      prompt.includes(
+        '{"title":"Heat","status":"consumed","rating":3,"ratings_over_time":[4.5,"unrated",3]}',
+      ),
+    )
+    assert.ok(prompt.includes('"ratings_over_time":[2,"disliked"]'))
+    assert.ok(prompt.includes('worn on them'))
+  })
+
+  it('says nothing of trajectories when no title was finished twice', () => {
+    const rows = [entry({ title: 'Heat', rating: 3, earlier: [] })]
+    const prompt = buildProfilePrompt(profilePromptRows(rows, ALL), 'movie', ALL)
+    assert.ok(!prompt.includes('ratings_over_time'))
+    assert.deepEqual(Object.keys(profilePromptRows(rows, ALL)[0]), [
+      'title',
+      'status',
+      'rating',
+      'disliked',
+      'notes',
+    ])
   })
 
   it('says more exists further back, without sending it', () => {
@@ -254,6 +304,24 @@ describe('hasMovedOn', () => {
     const withNote = (notes: string | null) => [entry({ id: 1, rating: 3, notes }), ...log.slice(1)]
     assert.equal(hasMovedOn(before, withNote(null), ALL), true)
     assert.equal(hasMovedOn(before, withNote('Edited'), ALL), true)
+  })
+
+  it('counts finishing a title again as a change', () => {
+    const small = log.slice(0, 20)
+    assert.equal(
+      hasMovedOn(
+        fingerprintLog(small, ALL),
+        small.map((row) => ({ ...row, earlierRatings: [] })),
+        ALL,
+      ),
+      false,
+    )
+    const rewatched = [
+      { ...small[1], earlierRatings: [{ rating: 3, disliked: null }] },
+      ...small.slice(2),
+      small[0],
+    ]
+    assert.equal(hasMovedOn(fingerprintLog(small, ALL), rewatched, ALL), true)
   })
 
   it('does not take an entry pushed past the limit for a removed one', () => {

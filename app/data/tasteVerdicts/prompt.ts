@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto'
 
 import { parseMediaMetadata } from '../mediaMetadata.ts'
 import type { MediaType, UserLogEntry } from '../mediaItems.ts'
-import { profilePromptRows, type TasteProfileSettings } from '../recommendations/tasteProfile.ts'
+import {
+  explainTrajectories,
+  profilePromptRows,
+  type TasteProfileSettings,
+} from '../recommendations/tasteProfile.ts'
 import type { TasteSummary } from '../recommendations/picks.ts'
 import { TASTE_VERDICTS, type MediaItem } from '../schema.ts'
 import { stripPublisherPromo } from '../catalog/blurb.ts'
@@ -132,7 +136,8 @@ export function describeSource({ mediaType, profile, examples }: VerdictSource):
     `Tags for what they don't: ${profile.disliked_tags.join(', ') || '(none)'}\n\n` +
     `${plural} they rated highly (ratings run 0.5 to 5):\n${JSON.stringify(examples.liked, null, 2)}\n\n` +
     `${plural} they disliked, rated low, or turned down without trying:\n` +
-    JSON.stringify(examples.disliked, null, 2)
+    JSON.stringify(examples.disliked, null, 2) +
+    explainTrajectories([...examples.liked, ...examples.disliked], '\n\n')
   )
 }
 

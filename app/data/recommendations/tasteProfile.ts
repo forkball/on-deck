@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { requestStructured, wasTooMuchToAnswer } from './claude.ts'
 import { GenerationError } from './errors.ts'
 import { fingerprintLog, hasMovedOn, type LogFingerprints } from './logChanges.ts'
+import { ratingsOverTime, trajectoryField, type EarlierRating } from '../consumptions.ts'
 import type { Db } from '../db.ts'
 import { listUserMediaLog, type MediaType, type UserLogEntry } from '../mediaItems.ts'
 import { userTasteProfiles, type UserTasteProfile } from '../schema.ts'
@@ -97,15 +98,37 @@ export interface RegeneratedTasteProfile extends UpsertTasteProfileInput {
 export function profilePromptRows(log: LogEntry[], settings: TasteProfileSettings) {
   const scoped = settings.logLimit == null ? log : log.slice(0, settings.logLimit)
 
-  return scoped.map(({ interaction, item }) => ({
-    title: item?.title ?? 'Unknown title',
-    status: interaction.status,
-    rating: interaction.rating,
-    disliked: interaction.disliked,
-    // Left out entirely rather than sent as null — a column of nulls is a claim
-    // about the person rather than about what they chose to share.
-    ...(settings.useNotes ? { notes: interaction.notes } : {}),
-  }))
+  return scoped.map((entry) => {
+    const trajectory = ratingsOverTime(entry)
+    return {
+      title: entry.item?.title ?? 'Unknown title',
+      status: entry.interaction.status,
+      rating: entry.interaction.rating,
+      disliked: entry.interaction.disliked,
+      // Left out entirely rather than sent as null — a column of nulls is a claim
+      // about the person rather than about what they chose to share.
+      ...(settings.useNotes ? { notes: entry.interaction.notes } : {}),
+      // Left out for a title finished once, for the same reason, and because the
+      // verdict prompt prints these rows whole.
+      ...(trajectory ? { ratings_over_time: trajectory } : {}),
+    }
+  })
+}
+
+// What ratings_over_time means, for any prompt that prints these rows, with
+// `before` put ahead of it; said only when one of them carries it, as the
+// field list names notes only when they are sent.
+export function explainTrajectories(
+  rows: readonly ReturnType<typeof profilePromptRows>[number][],
+  before = ' ',
+): string {
+  if (!rows.some((row) => row.ratings_over_time)) return ''
+  return (
+    `${before}A title they finished more than once has ratings_over_time: what they gave it each time, ` +
+    `oldest first, ending with the current rating ("unrated" where they gave none). A run that ` +
+    `falls means it has worn on them, and one that rises means it grew on them: weigh the ` +
+    `direction, not only the latest number.`
+  )
 }
 
 // Most of a long log is unrated and has no note, so the empty fields would be
@@ -141,7 +164,7 @@ export function buildProfilePrompt(
 
   return (
     `Here is a person's ${noun} log (${fields}), one entry per line. A field is left out where there is ` +
-    `nothing to put in it. ${ordering}\n` +
+    `nothing to put in it.${explainTrajectories(loggedItems)} ${ordering}\n` +
     `${loggedItems.map(promptLine).join('\n')}\n\n` +
     `Write a short (2-4 sentence) natural-language summary of their taste, grounded only ` +
     `in what's above — no invented facts. Also derive liked_tags and disliked_tags: short, ` +
@@ -249,7 +272,10 @@ export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
   }
 }
 
-type LogEntry = UserLogEntry
+// A log entry as the profile reads it. earlierRatings comes with every log
+// listUserMediaLog returns; optional so a caller holding bare entries still fits.
+export type ProfileLogEntry = UserLogEntry & { earlierRatings?: readonly EarlierRating[] }
+type LogEntry = ProfileLogEntry
 
 // What someone chose to share, as part of the signature and kept beside it.
 function settingsKey(settings: TasteProfileSettings): string {
@@ -265,16 +291,18 @@ export function logSignature(log: LogEntry[], settings: TasteProfileSettings): s
   const scoped = settings.logLimit == null ? log : log.slice(0, settings.logLimit)
 
   const rows = scoped
-    .map(({ interaction, item }) =>
-      [
+    .map((entry) => {
+      const { interaction, item } = entry
+      return [
         item?.id ?? 0,
         item?.title ?? '',
         interaction.status,
         interaction.rating ?? '',
         interaction.disliked ?? '',
         settings.useNotes ? (interaction.notes ?? '') : '',
-      ].join('\u0001'),
-    )
+        ...trajectoryField(entry),
+      ].join('\u0001')
+    })
     .sort()
     .join('\u0002')
 
