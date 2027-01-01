@@ -22,7 +22,10 @@ import { Link, Textarea } from '../shared/form-controls.tsx'
 // it so would thread that flag through every surface, and the wording is true
 // whether notes are on or off. The bio field carries the opposite hint — see
 // profile/edit.
-export function NotesField(handle: Handle<{ defaultValue?: string | null }>) {
+//
+// `earlier` is for a time through before the latest, whose note the taste
+// profile never reads: it reads the log, which holds the latest time's.
+export function NotesField(handle: Handle<{ defaultValue?: string | null; earlier?: boolean }>) {
   return () => (
     <div>
       <Field label="Notes">
@@ -38,8 +41,14 @@ export function NotesField(handle: Handle<{ defaultValue?: string | null }>) {
           line of text away from the border below it — closer here reads as
           "attached to this field" rather than "starting a new one". */}
       <p mix={[hintStyle, css({ marginTop: '1px' })]}>
-        Notes feed your taste profile unless you've turned them off in{' '}
-        <Link href={routes.profile.edit.index.href()}>settings</Link>.
+        {handle.props.earlier ? (
+          "Only your latest time's note feeds your taste profile."
+        ) : (
+          <>
+            Notes feed your taste profile unless you've turned them off in{' '}
+            <Link href={routes.profile.edit.index.href()}>settings</Link>.
+          </>
+        )}
       </p>
     </div>
   )

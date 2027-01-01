@@ -116,7 +116,7 @@ where things are and the rules that reach across modules.
   run. Their webhooks are `app/actions/bots/`; what they store is
   `app/data/chat/`.
 - `app/data/` is persistence and the services built on it:
-  - root: `db`, `schema`, `mediaItems`, `mediaMetadata`, `users`, `follows`,
+  - root: `db`, `schema`, `mediaItems`, `consumptions`, `mediaMetadata`, `users`, `follows`,
     `notifications`, `feed`, `mediaSummary`, `watchProviders`, `watchRegion`,
     `titles`, `mail`
   - `catalog/`: the external metadata providers behind `CatalogProvider`

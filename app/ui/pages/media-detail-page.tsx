@@ -1,21 +1,22 @@
 import type { Handle } from 'remix/component'
-import { css } from 'remix/component'
+import { css, Frame } from 'remix/component'
 
+import type { Consumption, ConsumptionKey } from '../../data/consumptions.ts'
 import type { MediaItem, UserMediaInteraction } from '../../data/schema.ts'
 import { MEDIA_TYPE_UI, type ActiveMediaType } from '../../mediaTypes.ts'
 import { statusLabelsFor } from '../../interactionStatus.ts'
 import { routes } from '../../routes.ts'
-import { FrameForm } from '../../browser/frame-form.tsx'
 import { Page } from '../components/page.tsx'
 import { PencilIcon, PlusIcon, SparkleIcon } from '../components/trigger-icons.tsx'
 import { ExpandableText } from '../components/expandable-text.tsx'
 import { ImageCarousel } from '../components/image-carousel.tsx'
 import { Modal } from '../components/modal.tsx'
+import { ConsumptionTimes, LOG_TIME_FRAME } from '../components/consumption-times.tsx'
+import { logFormId, timeHref } from '../components/log-time-panel.tsx'
+import { MediaLogForm } from '../components/media-log-form.tsx'
 import { PosterLightbox } from '../components/poster-lightbox.tsx'
-import { NotesField } from '../components/notes-field.tsx'
 import { hasMediaFacts, MediaFacts, releaseYears } from '../components/media-facts.tsx'
 import { CastList } from '../components/cast-list.tsx'
-import { StatusSelect } from '../components/status-select.tsx'
 import { WhereToWatch, type WhereToWatchProps } from '../components/where-to-watch.tsx'
 import {
   TASTE_VERDICT_MODAL_ID,
@@ -28,7 +29,7 @@ import { Field } from '../shared/field.tsx'
 import { parseMediaMetadata } from '../../data/mediaMetadata.ts'
 import { stripPublisherPromo } from '../../data/catalog/blurb.ts'
 import { catalogPageFor } from '../../data/catalog/links.ts'
-import { Rated, StarRatingInput } from '../components/star-rating.tsx'
+import { Rated } from '../components/star-rating.tsx'
 import { backLinkFrom, withReturnTo } from '../back-link.ts'
 import { Button, Link, TextInput } from '../shared/form-controls.tsx'
 import { MediaTypeTag } from '../components/media-type-tag.tsx'
@@ -40,6 +41,10 @@ export interface MediaDetailPageProps {
   mediaType: ActiveMediaType
   item: MediaItem
   interaction: UserMediaInteraction | null
+  // Every time through the title, newest first — see data/consumptions.ts.
+  times: Consumption[]
+  // The time the log's edit modal shows, from `?time=`; the latest when unset.
+  openTime?: ConsumptionKey | null
   from?: string
   displayName: string
   // Repointing a media_items row changes it for everyone who logged that work,
@@ -64,6 +69,8 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
       mediaType,
       item,
       interaction,
+      times,
+      openTime,
       from,
       displayName,
       canRematch,
@@ -225,6 +232,13 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
                       />
                     </div>
                   )}
+                  <ConsumptionTimes
+                    interactionId={interaction.id}
+                    times={times}
+                    mediaType={mediaType}
+                    title={item.title}
+                    returnTo={returnTo}
+                  />
                 </>
               ) : (
                 <p mix={css({ margin: 0, color: 'var(--soft)' })}>You haven't logged this one yet.</p>
@@ -234,74 +248,24 @@ export function MediaDetailPage(handle: Handle<MediaDetailPageProps>) {
             {/* Named in words rather than by an icon alone, beside the log
                 it acts on; a phone opens it from its floating action instead. */}
             <Modal phone="bar" id={logModalId} triggerLabel={logLabel} title={item.title}>
-              <form
-                id={`edit-${mediaType}-form-${item.id}`}
-                method="post"
-                action={
-                  interaction
-                    ? routes.interactions.update.href({ interactionId: String(interaction.id) })
-                    : ui.hrefs.log(item.id)
-                }
-                mix={css({ display: 'flex', flexDirection: 'column', gap: '12px' })}
-              >
-                {interaction && <input type="hidden" name="_method" value="PUT" />}
-                <input type="hidden" name="return_to" value={returnTo} />
-                <Field label="Status">
-                  <StatusSelect
-                    mediaType={mediaType}
-                    name="status"
-                    defaultValue={interaction?.status ?? 'want_to_consume'}
-                  />
-                </Field>
-                <div class="watched-only-fields" mix={css({ flexDirection: 'column', gap: '12px' })}>
-                  <div>
-                    <p mix={css({ margin: '0 0 4px' })}>Rating</p>
-                    <StarRatingInput
-                      name="rating"
-                      idPrefix={`rating-${item.id}`}
-                      defaultValue={interaction?.rating ?? null}
-                      disliked={interaction?.disliked ?? null}
-                    />
-                  </div>
-                  <NotesField defaultValue={interaction?.notes} />
-                </div>
-                <FrameForm />
-              </form>
-              {/* Delete left, save right — see media-log-edit-modal.tsx.
-                Delete only exists once something is logged, which is why
-                Save is pushed right with a margin rather than by
-                space-between: with nothing to delete it would otherwise
-                slide back to the left edge. */}
-              <div
-                mix={css({
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  marginTop: '12px',
-                })}
-              >
-                {interaction && (
-                  <form
-                    method="post"
-                    action={routes.interactions.destroy.href({ interactionId: String(interaction.id) })}
-                  >
-                    <input type="hidden" name="_method" value="DELETE" />
-                    <input type="hidden" name="return_to" value={returnTo} />
-                    <Button type="submit" variant="danger">
-                      Delete log
-                    </Button>
-                    <FrameForm />
-                  </form>
-                )}
-                <Button
-                  type="submit"
-                  variant="primary"
-                  form={`edit-${mediaType}-form-${item.id}`}
-                  mix={css({ marginLeft: 'auto' })}
-                >
-                  {interaction ? 'Update' : 'Save'}
-                </Button>
-              </div>
+              {/* With several times through, one at a time: the frame
+                  holds the one picked, which the page's own request for it
+                  renders (LogTimePanel). */}
+              {interaction && times.length > 1 ? (
+                <Frame name={LOG_TIME_FRAME} src={timeHref(item, from, openTime ?? 'latest')} />
+              ) : (
+                <MediaLogForm
+                  mediaType={mediaType}
+                  interaction={interaction}
+                  action={
+                    interaction
+                      ? routes.interactions.update.href({ interactionId: String(interaction.id) })
+                      : ui.hrefs.log(item.id)
+                  }
+                  formId={logFormId(mediaType, item)}
+                  returnTo={returnTo}
+                />
+              )}
             </Modal>
           </div>
           {/* Spaced by its own gap, so none of the panels in it carry an outer

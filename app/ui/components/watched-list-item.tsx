@@ -11,6 +11,7 @@ import { Rated } from './star-rating.tsx'
 import { Link } from '../shared/form-controls.tsx'
 import { card } from '../shared/card.ts'
 import { Poster } from '../shared/poster.tsx'
+import { timesThrough } from './consumption-times.tsx'
 import { formatDay } from './dates.ts'
 
 export interface WatchedListItemProps {
@@ -18,6 +19,9 @@ export interface WatchedListItemProps {
   item: MediaItem | null
   detailHref: string
   actions?: RemixNode
+  // Times through before the latest, which a finished row counts in its
+  // status: "Watched 3 times".
+  earlierCount?: number
   // Set when the row is someone else's log rather than the viewer's own — the
   // home page's feed of what people you follow have logged. One fact, because
   // it decides two things together: the status line becomes a sentence about a
@@ -28,13 +32,15 @@ export interface WatchedListItemProps {
 
 export function WatchedListItem(handle: Handle<WatchedListItemProps>) {
   return () => {
-    const { interaction, item, detailHref, actions, actor } = handle.props
+    const { interaction, item, detailHref, actions, actor, earlierCount = 0 } = handle.props
     const { posterUrl, platforms } = item
       ? parseMediaMetadata(item.metadata)
       : { posterUrl: null, platforms: [] }
     // Derived from the row's own item rather than threaded in: a logged
     // book must read "Read", not "Watched".
-    const status = statusLabel(interaction.status, item?.type)
+    const label = statusLabel(interaction.status, item?.type)
+    const status =
+      interaction.status === 'consumed' && earlierCount > 0 ? timesThrough(label, earlierCount + 1) : label
     const loggedDate = formatDay(interaction.updated_at)
 
     return (

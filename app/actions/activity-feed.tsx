@@ -36,6 +36,7 @@ function FeedRow(handle: Handle<{ item: FeedItem }>) {
         detailHref={
           item.entry.item ? mediaTypeUiFor(item.entry.item.type).hrefs.show(item.entry.item.id) : '#'
         }
+        earlierCount={item.entry.earlierCount}
         actor={item.entry.actor}
       />
     )

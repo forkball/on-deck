@@ -27,3 +27,26 @@ const RANGE_FORMAT = new Intl.DateTimeFormat(LOCALE, DAY)
 export function formatDayRange(from: number, to: number): string {
   return RANGE_FORMAT.formatRange(new Date(from), new Date(to))
 }
+
+// A day as an <input type="date"> holds it, "2026-12-12", in UTC like every
+// day above. Empty for a missing date, so the field starts blank.
+const DAY_MS = 86_400_000
+
+export function dayInputValue(at: number | null): string {
+  return at == null ? '' : new Date(at).toISOString().slice(0, 10)
+}
+
+// The day a date field sent, as the UTC midnight that starts it. Null when it
+// sent nothing; NaN for anything that isn't a real day up to tomorrow, which
+// the caller refuses. Tomorrow because "today" in the viewer's zone can already
+// be tomorrow in UTC.
+export function parseDayInput(raw: string): number | null {
+  const value = raw.trim()
+  if (value === '') return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return Number.NaN
+  const [year, month, day] = match.slice(1).map(Number)
+  const at = Date.UTC(year, month - 1, day)
+  const real = new Date(at).getUTCMonth() === month - 1 && year >= 1900
+  return real && at <= Date.now() + DAY_MS ? at : Number.NaN
+}

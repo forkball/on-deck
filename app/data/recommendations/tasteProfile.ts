@@ -4,7 +4,7 @@ import { requestStructured, wasTooMuchToAnswer } from './claude.ts'
 import { GenerationError } from './errors.ts'
 import { fingerprintLog, hasMovedOn, type LogFingerprints } from './logChanges.ts'
 import type { Db } from '../db.ts'
-import { listUserMediaLog, type MediaType } from '../mediaItems.ts'
+import { listUserMediaLog, type MediaType, type UserLogEntry } from '../mediaItems.ts'
 import { userTasteProfiles, type UserTasteProfile } from '../schema.ts'
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import { logger } from '../../log.ts'
@@ -88,7 +88,7 @@ const PROFILE_SCHEMA = {
 }
 
 export interface RegeneratedTasteProfile extends UpsertTasteProfileInput {
-  log: Awaited<ReturnType<typeof listUserMediaLog>>
+  log: LogEntry[]
 }
 
 // Not the whole log once someone has narrowed it. Callers still need the log
@@ -249,7 +249,7 @@ export function parseStoredProfile(profile: UserTasteProfile): StoredProfile {
   }
 }
 
-type LogEntry = Awaited<ReturnType<typeof listUserMediaLog>>[number]
+type LogEntry = UserLogEntry
 
 // What someone chose to share, as part of the signature and kept beside it.
 function settingsKey(settings: TasteProfileSettings): string {

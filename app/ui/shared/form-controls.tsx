@@ -217,7 +217,7 @@ export function ToggleLabel(handle: Handle<ToggleLabelProps>) {
 type InputAttributes = Omit<Props<'input'>, 'type' | 'role'>
 
 type TextInputProps = InputAttributes & {
-  type?: 'text' | 'email' | 'password' | 'search'
+  type?: 'text' | 'email' | 'password' | 'search' | 'date'
 }
 
 export function TextInput(handle: Handle<TextInputProps>) {

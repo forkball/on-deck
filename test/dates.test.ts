@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { formatDay, formatDayRange } from '../app/ui/components/dates.ts'
+import { dayInputValue, formatDay, formatDayRange, parseDayInput } from '../app/ui/components/dates.ts'
 
 // The locale and zone are pinned in dates.ts, so these hold on any machine,
 // whatever its own locale or TZ.
@@ -38,5 +38,21 @@ describe('formatDayRange', () => {
       formatDayRange(Date.UTC(2026, 11, 30), Date.UTC(2027, 0, 2)),
       '30 Dec 2026\u2009–\u20092 Jan 2027',
     )
+  })
+})
+
+describe('date fields', () => {
+  it('round-trips a day through the input', () => {
+    const at = Date.UTC(2023, 2, 2)
+    assert.equal(dayInputValue(at), '2023-03-02')
+    assert.equal(parseDayInput('2023-03-02'), at)
+    assert.equal(dayInputValue(null), '')
+  })
+
+  it('reads an empty field as no answer, and refuses one that is not a day', () => {
+    assert.equal(parseDayInput(' '), null)
+    for (const raw of ['2023-02-30', '02/03/2023', '1850-01-01', '2999-01-01']) {
+      assert.ok(Number.isNaN(parseDayInput(raw)), raw)
+    }
   })
 })

@@ -14,14 +14,15 @@ import {
 } from '../data/catalog/provider.ts'
 import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
 import { upsertSeriesItem } from '../data/catalog/series.ts'
+import { listConsumptions } from '../data/consumptions.ts'
 import type { Db } from '../data/db.ts'
 import {
   getMediaItemDetail,
   getUserInteractionForItem,
   getUserInteractionsForItems,
   logInteraction,
-  parseRatingSubmission,
 } from '../data/mediaItems.ts'
+import { sameDay } from '../data/imports/classify.ts'
 import { checkTitleUnlocksQuietly } from '../data/profileTitles/unlocks.ts'
 import {
   getTasteVerdictAllowance,
@@ -30,8 +31,9 @@ import {
 } from '../data/recommendations/dailyLimit.ts'
 import { describeMissingLogs, findMembersMissingSourceLogs } from '../data/recommendations/missingLogs.ts'
 import { askTasteVerdict, loadTasteVerdict } from '../data/tasteVerdicts/verdicts.ts'
-import { INTERACTION_SOURCES, INTERACTION_STATUSES, type MediaItem, type User } from '../data/schema.ts'
+import { INTERACTION_SOURCES, type MediaItem, type User } from '../data/schema.ts'
 import type { AuthedControllerContext, MediaItemControllerContext } from '../middleware/context.ts'
+import { parseLogForm } from './log-form.ts'
 import { notFound, parseIdParam } from './route-params.ts'
 import { displayLabel } from '../data/users.ts'
 import { formatDuration, logger } from '../log.ts'
@@ -39,6 +41,8 @@ import { MEDIA_TYPE_UI, parseMediaOrder, parseMediaTypes, type ActiveMediaType }
 import { parseMediaMetadata } from '../data/mediaMetadata.ts'
 import { loadWatchProviders } from '../data/watchProviders.ts'
 import { guessWatchRegion, parseWatchRegion } from '../data/watchRegion.ts'
+import { LOG_TIME_FRAME } from '../ui/components/consumption-times.tsx'
+import { LogTimePanel } from '../ui/components/log-time-panel.tsx'
 import { MediaDetailPage } from '../ui/pages/media-detail-page.tsx'
 import { MediaSearchPage, type SearchResult } from '../ui/pages/media-search-page.tsx'
 import { formReturnPath, RETURN_TO_PARAM, withReturnTo, withSearchParams } from '../ui/back-link.ts'
@@ -55,12 +59,6 @@ const verdictLog = logger('verdict')
 class VerdictLimitReached extends Error {}
 
 const SEARCH_INITIAL_VISIBLE = 10
-
-const logSchema = f.object({
-  status: f.field(s.enum_(INTERACTION_STATUSES)),
-  rating: f.field(s.defaulted(s.string(), '')),
-  notes: f.field(s.defaulted(s.string(), '')),
-})
 
 // Which of the member's tastes to judge the title by: the form's checkboxes.
 const verdictSchema = f.object({
@@ -215,6 +213,26 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       if (!loaded) return notFound()
       const { identity, db, item } = loaded
       const mediaItemId = item.id
+      const from = context.url.searchParams.get(RETURN_TO_PARAM) || undefined
+      const timeParam = context.url.searchParams.get('time') ?? undefined
+      const openTime = timeParam === 'latest' ? timeParam : parseIdParam(timeParam)
+
+      // The log's edit modal asking for one time through: just that, with
+      // none of the page around it.
+      if (context.headers.get('X-Remix-Target') === LOG_TIME_FRAME) {
+        const interaction = await getUserInteractionForItem(db, identity.id, mediaItemId)
+        if (!interaction) return notFound()
+        return context.render(
+          <LogTimePanel
+            mediaType={mediaType}
+            item={item}
+            interaction={interaction}
+            times={await listConsumptions(db, interaction)}
+            selected={openTime}
+            from={from}
+          />,
+        )
+      }
 
       // Scheduled, not awaited: the credit line is all this fills in and the
       // page renders without it, so it lands on the next view rather than making
@@ -233,12 +251,12 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       // off the interaction alone, which still leaves it running alongside the
       // watch-provider fetch, the slow part.
       const interactionRead = getUserInteractionForItem(db, identity.id, mediaItemId)
-      const [interaction, availability, verdict] = await Promise.all([
+      const [interaction, availability, verdict, times] = await Promise.all([
         interactionRead,
         loadWatchProviders(item, region),
         interactionRead.then((found) => (found ? null : loadTasteVerdict(db, identity.id, item, mediaType))),
+        interactionRead.then((found) => (found ? listConsumptions(db, found) : [])),
       ])
-      const from = context.url.searchParams.get(RETURN_TO_PARAM) || undefined
       const watch = availability && { region, providers: availability.providers }
       const tasteVerdict = interaction
         ? null
@@ -254,6 +272,8 @@ export function createMediaActions(mediaType: ActiveMediaType) {
           mediaType={mediaType}
           item={item}
           interaction={interaction}
+          times={times}
+          openTime={openTime}
           from={from}
           displayName={displayLabel(identity)}
           canRematch={identity.is_admin}
@@ -360,20 +380,16 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       if (mediaItemId == null) return notFound()
 
       const formData = context.get(FormData)
-      const parsed = s.parseSafe(logSchema, formData)
-
-      if (!parsed.success) {
-        return new Response('Invalid log input', { status: 400 })
-      }
-
-      const { rating, disliked } = parseRatingSubmission(parsed.value.rating)
+      const log = parseLogForm(formData)
+      if (!log) return new Response('Invalid log input', { status: 400 })
 
       const db: Db = context.get(Database)
       await logInteraction(db, identity.id, mediaItemId, {
-        status: parsed.value.status,
-        rating,
-        disliked,
-        notes: parsed.value.notes || null,
+        status: log.status,
+        ...log.opinion,
+        // Today, as the form starts, means now: logInteraction dates the
+        // row's activity by it, and midnight would sort it under today's others.
+        consumedAt: log.at == null || sameDay(log.at, Date.now()) ? undefined : log.at,
         // A person, at the keyboard. Recorded so an importer that later touches
         // this row can't mistake it for one of its own and take it back.
         source: INTERACTION_SOURCES.manual,
