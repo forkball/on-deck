@@ -146,13 +146,15 @@ export async function keepNewestOnLog(interactionId: number): Promise<void> {
   )
 }
 
-// For updateInteraction: finishing a title that is in progress and was
-// finished before is finishing it again, as logAgain would record it.
+// For updateInteraction: finishing a title that was finished before and has
+// since been moved off finished (back in progress, onto the watchlist, set
+// aside) is finishing it again, as logAgain would record it. Saving a log that
+// is already finished is an edit of the latest time.
 export function isRefinish(
   existing: Pick<UserMediaInteraction, 'status' | 'consumed_at'>,
   nextStatus: UserMediaInteraction['status'],
 ): boolean {
-  return nextStatus === 'consumed' && existing.status === 'in_progress' && existing.consumed_at != null
+  return nextStatus === 'consumed' && existing.status !== 'consumed' && existing.consumed_at != null
 }
 
 export async function recordEarlierConsumption(

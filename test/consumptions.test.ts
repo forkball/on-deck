@@ -167,6 +167,24 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
     assert.equal((await times()).length, 2)
   })
 
+  it('counts finishing again from the watchlist as another time through', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', rating: 3, notes: 'first watch' })
+    await updateInteraction(db, interactionId, me.id, { status: 'want_to_consume' })
+    // Back on the watchlist, the times through stay.
+    assert.deepEqual(await times(), [FIRST])
+    await updateInteraction(db, interactionId, me.id, {
+      status: 'consumed',
+      rating: 5,
+      notes: 'better the second time',
+      consumedAt: FIRST + 10 * DAY,
+    })
+    assert.deepEqual(await times(), [FIRST + 10 * DAY, FIRST])
+    assert.deepEqual(await opinions(), [
+      [5, null, 'better the second time'],
+      [3, null, 'first watch'],
+    ])
+  })
+
   it('records nothing for a title never finished', async () => {
     await pool.query(
       "update user_media_interactions set status = 'want_to_consume', consumed_at = null where id = $1",
