@@ -97,6 +97,22 @@ describe('tasteExamples', () => {
     assert.doesNotMatch(prompt(false), /a private aside/)
     assert.match(prompt(true), /a private aside/)
   })
+
+  it('shows and explains how a rewatched title was rated each time', () => {
+    const rewatched = {
+      ...entry({ id: 1, title: 'Heat', rating: 4 }),
+      earlierRatings: [{ rating: 5, disliked: null }],
+    }
+    const prompt = (log: UserLogEntry[]) =>
+      buildVerdictPrompt({
+        mediaType: 'movie',
+        sources: [{ mediaType: 'movie', profile: SCIFI_PROFILE, examples: tasteExamples(log, ALL, 99) }],
+        item: verdictItemFacts(item({}), 'movie'),
+      })
+    assert.match(prompt([rewatched]), /"ratings_over_time": \[\s*5,\s*4\s*\]/)
+    assert.match(prompt([rewatched]), /worn on them/)
+    assert.doesNotMatch(prompt([entry({ id: 1, rating: 4 })]), /ratings_over_time/)
+  })
 })
 
 describe('itemSignature', () => {

@@ -75,6 +75,10 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
 
     const [entry] = await listUserMediaLog(db, me.id)
     assert.equal(entry.earlierCount, 2)
+    assert.deepEqual(entry.earlierRatings, [
+      { rating: null, disliked: null },
+      { rating: null, disliked: null },
+    ])
     assert.equal(entry.interaction.consumed_at, FIRST + 2 * DAY)
   })
 
@@ -274,6 +278,22 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
     ])
     const log = await db.find(userMediaInteractions, interactionId)
     assert.equal(log!.consumed_at, FIRST)
+  })
+
+  it('lists each earlier rating with the log, oldest first', async () => {
+    await updateInteraction(db, interactionId, me.id, { status: 'consumed', rating: 4.5 })
+    await logAgain(interactionId, me.id, { rating: 3, disliked: null, notes: null }, FIRST + DAY)
+    await logAgain(interactionId, me.id, { rating: null, disliked: true, notes: null }, FIRST + 2 * DAY)
+    // Backdated before the first: still listed in the order watched.
+    await logAgain(interactionId, me.id, { rating: 5, disliked: null, notes: null }, FIRST - DAY)
+
+    const [entry] = await listUserMediaLog(db, me.id)
+    assert.deepEqual(entry.earlierRatings, [
+      { rating: 5, disliked: null },
+      { rating: 4.5, disliked: null },
+      { rating: 3, disliked: null },
+    ])
+    assert.equal(entry.interaction.disliked, true)
   })
 
   it('puts a backdated rewatch behind the newer time', async () => {

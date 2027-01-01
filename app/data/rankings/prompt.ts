@@ -1,6 +1,10 @@
 import { mediaTypeUiFor } from '../../mediaTypes.ts'
 import type { MediaType, UserLogEntry } from '../mediaItems.ts'
-import { profilePromptRows, type TasteProfileSettings } from '../recommendations/tasteProfile.ts'
+import {
+  explainTrajectories,
+  profilePromptRows,
+  type TasteProfileSettings,
+} from '../recommendations/tasteProfile.ts'
 import { describeSource, type VerdictSource, type verdictItemFacts } from '../tasteVerdicts/prompt.ts'
 
 // Database-free: what the model is asked about a list, and reading its answer.
@@ -75,7 +79,11 @@ function describeMember(member: RankingMember, index: number, items: RankingItem
     `# Person ${index + 1}: ${member.label}\n\n` +
     member.sources.map(describeSource).join('\n\n') +
     (said.length > 0
-      ? `\n\n## What they have already logged about titles on the list\n${JSON.stringify(said, null, 2)}`
+      ? `\n\n## What they have already logged about titles on the list\n${JSON.stringify(said, null, 2)}` +
+        explainTrajectories(
+          member.said.map(({ entry }) => entry),
+          '\n\n',
+        )
       : '')
   )
 }

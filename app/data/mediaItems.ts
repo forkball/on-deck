@@ -7,6 +7,7 @@ import {
   isRefinish,
   keepNewestOnLog,
   recordEarlierConsumption,
+  type EarlierRating,
 } from './consumptions.ts'
 import { sameDay } from './imports/classify.ts'
 import { pool, type Db } from './db.ts'
@@ -419,7 +420,9 @@ export function matchesLogFilter(entry: UserLogEntry, filter: UserLogFilter): bo
 // same two tables can't select a subset toLogEntry then reads as null.
 const LOG_SELECT = `select i.id, i.user_id, i.media_item_id, i.status, i.rating, i.disliked, i.notes,
             i.consumed_at, i.created_at, i.updated_at,
-            (select count(*)::int from earlier_consumptions e where e.interaction_id = i.id) as earlier_count,
+            (select coalesce(json_agg(json_build_object('rating', e.rating, 'disliked', e.disliked)
+                                      order by e.consumed_at asc nulls first, e.id), '[]'::json)
+               from earlier_consumptions e where e.interaction_id = i.id) as earlier_ratings,
             m.id as m_id, m.type as m_type, m.external_source as m_external_source,
             m.external_id as m_external_id, m.title as m_title, m.metadata as m_metadata,
             m.popularity_score as m_popularity_score, m.created_at as m_created_at`
@@ -459,7 +462,8 @@ interface LogRow {
   consumed_at: number | null
   created_at: number
   updated_at: number
-  earlier_count: number
+  // Oldest first; undated times are from before dates were kept, so the oldest.
+  earlier_ratings: EarlierRating[]
   m_id: number | null
   m_type: MediaType | null
   m_external_source: string | null
@@ -471,14 +475,17 @@ interface LogRow {
 }
 
 // A log entry as the lists show it: with how many times through came before
-// the latest, so a row can say "Watched 3 times".
+// the latest, so a row can say "Watched 3 times", and what each of them was
+// rated, so the taste profile can see whether liking it grew or faded.
 export interface ListedLogEntry extends UserLogEntry {
   earlierCount: number
+  earlierRatings: EarlierRating[]
 }
 
 function toLogEntry(row: LogRow): ListedLogEntry {
   return {
-    earlierCount: row.earlier_count,
+    earlierCount: row.earlier_ratings.length,
+    earlierRatings: row.earlier_ratings,
     interaction: {
       id: row.id,
       user_id: row.user_id,
