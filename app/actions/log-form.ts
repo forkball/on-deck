@@ -32,7 +32,12 @@ export function parseLogForm(formData: FormData): (TimeForm & { status: Interact
   const parsed = s.parseSafe(logSchema, formData)
   if (!parsed.success) return null
   const time = toTimeForm(parsed.value)
-  return time && { ...time, status: parsed.value.status }
+  if (!time) return null
+  // The date box only shows for a finished status, but the browser still sends
+  // whatever it holds. Kept for any other status, a day picked and then left
+  // behind would backdate the log's activity and sort it too low in the list.
+  const at = parsed.value.status === 'consumed' ? time.at : null
+  return { ...time, at, status: parsed.value.status }
 }
 
 function toTimeForm(value: { rating: string; notes: string; date: string }): TimeForm | null {

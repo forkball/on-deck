@@ -300,6 +300,18 @@ describe('logging a title again', { skip: skipWithoutDatabase }, () => {
     assert.equal(bad.status, 400)
   })
 
+  it('ignores a date sent with a status that is not finished', async () => {
+    await pool.query('delete from user_media_interactions where user_id = $1', [me.id])
+    const before = Date.now()
+    const log = await post(`/movies/${itemId}/log`, { status: 'want_to_consume', date: '2023-06-01' }, cookie)
+    assert.equal(log.status, 303)
+
+    const row = await db.findOne(userMediaInteractions, { where: { user_id: me.id, media_item_id: itemId } })
+    assert.equal(row!.status, 'want_to_consume')
+    assert.equal(row!.consumed_at, null)
+    assert.ok(row!.updated_at >= before, 'the new log sorts as just logged, not backdated')
+  })
+
   it('logs again and takes it back through the routes', async () => {
     const again = await post(`/interactions/${interactionId}/again`, { rating: '4', notes: 'again' }, cookie)
     assert.equal(again.status, 303)
