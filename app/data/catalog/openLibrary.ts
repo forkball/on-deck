@@ -1,11 +1,18 @@
 import { stripPublisherPromo } from './blurb.ts'
+import { hasMatch, hasNamesake, rankByRelevance, type BookFacts } from './bookRelevance.ts'
+import { createProviderCircuit } from './circuit.ts'
+import { queryWords, type CatalogQuery } from './query.ts'
 import { fetchWithRetry } from './retry.ts'
 import type { TmdbSearchResult as CatalogSearchResult } from './tmdb.ts'
+import { withoutBracketedAsides } from '../titles.ts'
+import { logger } from '../../log.ts'
+
+const log = logger('catalog')
 
 // Open Library allows anonymous callers 1 request/second and identified ones 3,
 // and asks for a contact so they can reach a heavy caller instead of throttling
-// it silently. The 3x only matters for imports, where hundreds of books resolve
-// back to back — interactive search comes nowhere near either limit.
+// it silently. The 3x matters for imports, where hundreds of books resolve
+// back to back.
 //
 // A plus-alias rather than the plain address, so anything arriving through it is
 // filterable and can be retired on its own. Safe to keep in the source while
@@ -27,13 +34,18 @@ const SEARCH_FIELDS = [
   'title',
   'subtitle',
   'author_name',
+  'author_alternative_name',
   'first_publish_year',
   'cover_i',
   'readinglog_count',
   'ratings_count',
   'number_of_pages_median',
   'subject',
-  'isbn',
+  'series_name',
+  // The edition that best fits the query: what an English reader calls a book filed
+  // under its original title.
+  'editions',
+  'editions.title',
 ].join(',')
 
 // Subjects are free-form and unbounded (15-44 per book, mixing BISAC codes,
@@ -86,7 +98,9 @@ interface OpenLibraryDoc {
   cover_i?: number
   readinglog_count?: number
   ratings_count?: number
-  isbn?: string[]
+  author_alternative_name?: string[]
+  series_name?: string[]
+  editions?: { docs?: { title?: string }[] }
   number_of_pages_median?: number
   subject?: string[]
 }
@@ -111,7 +125,7 @@ function coverUrl(coverId: number | undefined): string | null {
 // separate them (students give them more readers than most novels), so they're
 // matched on the one consistent thing: title shape.
 const STUDY_AID_TITLE =
-  /^\s*(summary|study guide|workbook|analysis|conversation starters|key takeaways|sparknotes)\b|\bstudy guide\b/i
+  /^\s*(summary|study guide|workbook|analysis|conversation starters|key takeaways|sparknotes)\b|\b(study guide|workbook)\b/i
 
 // Sold alongside a book and not the book: a box of several, or something to colour in.
 // A set has no single year, author or page count to be right about.
@@ -124,21 +138,34 @@ const NOT_THE_BOOK_TITLE =
 // No one filter is enough: a missing cover marks index junk (real books have ~94%
 // coverage) and takes most summaries with it, the study-aid pattern catches the ones
 // that do have covers, and the pattern above catches what was never a book to read.
-export function looksReal(doc: OpenLibraryDoc): boolean {
+//
+// `query` is what was searched for: someone asking for a workbook or a box set is
+// shown them.
+export function looksReal(doc: OpenLibraryDoc, query = ''): boolean {
   if (!doc.cover_i) return false
 
   // Subtitle too: Open Library splits titles inconsistently, so "Fourth Wing" can
   // carry "The Official Coloring Book" in the field next to it.
   const whole = `${doc.title ?? ''} ${doc.subtitle ?? ''}`
-  return !STUDY_AID_TITLE.test(doc.title ?? '') && !NOT_THE_BOOK_TITLE.test(whole)
+  const unwanted = (pattern: RegExp, title: string) => pattern.test(title) && !pattern.test(query)
+  return !unwanted(STUDY_AID_TITLE, doc.title ?? '') && !unwanted(NOT_THE_BOOK_TITLE, whole)
+}
+
+// A title with no Latin letter in it, which the edition's stands in for: The Brothers
+// Karamazov is filed as "Братья Карамазовы". Any other title is kept, in whatever
+// language, since the edition depends on the query and a row's title must not.
+const NO_LATIN = /^\P{Script=Latin}*\p{L}\P{Script=Latin}*$/u
+
+function displayTitle(doc: OpenLibraryDoc): string {
+  const edition = doc.editions?.docs?.[0]?.title
+  if (edition && NO_LATIN.test(doc.title ?? '')) return edition
+  return doc.subtitle ? `${doc.title}: ${doc.subtitle}` : (doc.title ?? 'Untitled')
 }
 
 function toResult(doc: OpenLibraryDoc): CatalogSearchResult {
-  const title = doc.subtitle ? `${doc.title}: ${doc.subtitle}` : (doc.title ?? 'Untitled')
-
   return {
     externalId: toExternalId(doc.key),
-    title,
+    title: displayTitle(doc),
     releaseYear: doc.first_publish_year ?? null,
     tags: deriveGenres(doc.subject),
     posterUrl: coverUrl(doc.cover_i),
@@ -153,7 +180,22 @@ function toResult(doc: OpenLibraryDoc): CatalogSearchResult {
     // Every author, for telling an anthology's printings apart from different
     // books of one name (editions.ts) — each printing credits someone else first.
     creators: doc.author_name ?? [],
+    // The registry's source for books is Google Books.
+    sourceOverride: 'openlibrary',
   }
+}
+
+// Long enough for a slow answer, short enough to leave time to ask Google Books.
+const SEARCH_DEADLINE_MS = 8_000
+
+// Just over a third of a second, for the 3 requests a second it allows us.
+const SEARCH_GAP_MS = 350
+let nextSlot = 0
+
+async function waitForSlot(): Promise<void> {
+  const wait = nextSlot - Date.now()
+  nextSlot = Math.max(nextSlot, Date.now()) + SEARCH_GAP_MS
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
 }
 
 async function searchOpenLibrary(query: string, limit: number): Promise<OpenLibraryDoc[]> {
@@ -161,11 +203,14 @@ async function searchOpenLibrary(query: string, limit: number): Promise<OpenLibr
   url.searchParams.set('q', query)
   url.searchParams.set('fields', SEARCH_FIELDS)
   url.searchParams.set('limit', String(limit))
+  // Which edition `editions` prefers; it filters nothing out.
+  url.searchParams.set('lang', 'en')
 
   // Open Library resets connections often — measured two ECONNRESETs in three
   // consecutive identical requests — so without the retry a wobble fails a
   // search page or kills an import mid-way.
-  const response = await fetchWithRetry(url, 'Open Library', { 'User-Agent': USER_AGENT })
+  await waitForSlot()
+  const response = await fetchWithRetry(url, 'Open Library', { 'User-Agent': USER_AGENT }, SEARCH_DEADLINE_MS)
   if (!response.ok) {
     throw new Error(`Open Library search failed: ${response.status} ${await response.text()}`)
   }
@@ -174,12 +219,9 @@ async function searchOpenLibrary(query: string, limit: number): Promise<OpenLibr
   return data.docs ?? []
 }
 
-// Deliberately keeps Open Library's own relevance ordering. Sorting by
-// readership instead destroys it outright — `sort=readinglog` on a search for
-// "project hail mary" returns Romeo and Juliet.
 // Open Library's own ids, as media_items.external_id holds them: a bare work key.
-// Rows carrying one predate the switch to Google Books, or came through the
-// fallback below, and there are more of them than Google-sourced rows.
+// Rows carrying one predate the switch to Google Books, or came from a
+// search, and there are more of them than Google-sourced rows.
 const WORK_KEY = /^OL\d+W$/
 
 export function parseOpenLibraryWorkId(input: string): string | null {
@@ -217,26 +259,201 @@ export async function getWorkById(externalId: string): Promise<CatalogSearchResu
 
   const description = typeof work.description === 'string' ? work.description : work.description?.value
 
+  // The work record names its authors only by key, so the index is asked for the
+  // rest. Worth a request, not worth failing for: a row made from a pasted link or an
+  // import's picker would otherwise have no author.
+  const [indexed] = await searchOpenLibrary(`key:"/works/${key}"`, 1).catch((error: unknown) => {
+    log.warn(`Open Library index lookup failed for ${key}`, error)
+    return []
+  })
+  const found = indexed ? toResult(indexed) : null
+
   return {
     externalId: key,
-    title: work.title ?? 'Untitled',
-    releaseYear: Number(work.first_publish_date?.match(/\d{4}/)?.[0]) || null,
+    title: found?.title ?? work.title ?? 'Untitled',
+    releaseYear: Number(work.first_publish_date?.match(/\d{4}/)?.[0]) || found?.releaseYear || null,
     tags: deriveGenres(work.subjects),
-    posterUrl: coverUrl(work.covers?.[0]),
-    // The work record carries no readership figure; the search index is where
-    // popularity comes from, and a lookup never competes with search hits.
-    popularity: 0,
+    posterUrl: coverUrl(work.covers?.[0]) ?? found?.posterUrl ?? null,
+    popularity: found?.popularity ?? 0,
     overview: description ? stripPublisherPromo(description) : null,
     runtimeMinutes: null,
-    pageCount: null,
-    creator: null,
+    pageCount: found?.pageCount ?? null,
+    creator: found?.creator ?? null,
+    creators: found?.creators ?? [],
     // Keeps upserts pointed at the row this came from rather than minting a
     // google-books twin of it.
     sourceOverride: 'openlibrary',
   }
 }
 
-export async function searchBooks(query: string): Promise<CatalogSearchResult[]> {
-  const docs = await searchOpenLibrary(query, 20)
-  return docs.filter(looksReal).map(toResult)
+// Open when its search is down, so that a search goes straight to Google Books
+// rather than waiting out the deadline first.
+const circuit = createProviderCircuit('Open Library', 3, 60_000)
+
+const SEARCH_LIMIT = 20
+
+// What Lucene would read as an operator: "Dune: House Atreides" asks for a field
+// called Dune. A hyphen or apostrophe inside a word stays.
+function plainWords(text: string): string {
+  return text
+    .replace(/[:"()[\]{}^~*?\\/!+|]|&&/g, ' ')
+    .replace(/(^|\s)-+/g, '$1')
+    .replace(/\b(AND|OR|NOT)\b/g, (word) => word.toLowerCase())
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// "jk rowling" as "j k rowling", which is how the index splits "J. K. Rowling". Two
+// or three consonants are initials unless they are a title.
+const INITIALS = /\b(?!(?:dr|mr|mrs|st)\b)[b-df-hj-np-tv-xz]{2,3}\b/gi
+
+function withInitialsApart(name: string): string {
+  return name.replace(INITIALS, (initials) => initials.split('').join(' '))
+}
+
+// The ways to ask for a book, first choice first. One way may be several queries,
+// whose answers are read together.
+//
+// Confined to a field first: those answer in a fraction of the time, and free text is
+// what Open Library times out on — "the women" failed every time that way. Free text
+// is for what the fields miss: a title worded differently from the index, or an author
+// typed somewhere other than the end.
+export function openLibraryQueries(query: CatalogQuery): string[][] {
+  if (query.isbn) return [[`isbn:${query.isbn}`]]
+  const words = plainWords(wantedWords(query))
+  if (!words) return []
+  if (query.title) {
+    const title = plainWords(withoutSeriesTag(query.title))
+    const creator = plainWords(query.creator ?? '')
+    return [[creator ? titleBy(title, creator) : `title:(${title})`], [words]]
+  }
+
+  const ways = [`title:(${words})`, `author:(${withInitialsApart(words)})`, titleThenAuthor(words)]
+  return [ways.filter((way) => way !== null), [words]]
+}
+
+function titleBy(title: string, creator: string): string {
+  return `(title:(${title}) AND author:(${withInitialsApart(creator)}))`
+}
+
+// "it stephen king": typed words whose last one or two are the author. Null for a
+// single word.
+function titleThenAuthor(words: string): string | null {
+  const all = words.split(' ')
+  const splits = [1, 2]
+    .filter((count) => count < all.length)
+    .map((count) => titleBy(all.slice(0, -count).join(' '), all.slice(-count).join(' ')))
+  return splits.length > 0 ? splits.join(' OR ') : null
+}
+
+// Goodreads writes the series into the title, "Iron Flame (The Empyrean, #2)", which
+// no catalog's title has.
+function withoutSeriesTag(title: string): string {
+  return withoutBracketedAsides(title) || title
+}
+
+function wantedWords(query: CatalogQuery): string {
+  const title = query.title ? withoutSeriesTag(query.title) : queryWords(query)
+  return [title, query.creator?.trim()].filter(Boolean).join(' ')
+}
+
+function describe(doc: OpenLibraryDoc): BookFacts {
+  const whole = doc.subtitle ? `${doc.title}: ${doc.subtitle}` : doc.title
+  return {
+    titles: [whole, ...(doc.editions?.docs ?? []).map((edition) => edition.title)].filter(
+      (title): title is string => !!title,
+    ),
+    creators: [...(doc.author_name ?? []), ...(doc.author_alternative_name ?? [])],
+    series: doc.series_name,
+    readers: doc.readinglog_count ?? 0,
+  }
+}
+
+export interface OpenLibraryAnswer {
+  results: CatalogSearchResult[]
+  // Whether any of them answers the query. When not, they are only the closest it has.
+  matched: boolean
+  // Whether one is called what was asked for, so that asking another way could not
+  // find better.
+  named: boolean
+}
+
+const NOTHING: OpenLibraryAnswer = { results: [], matched: false, named: false }
+
+// How long the first way of asking gets before the second is started alongside it.
+const SECOND_WAY_AFTER_MS = 2_000
+
+// Ranked and with the unrelated dropped — see bookRelevance.ts. Throws only when
+// every way of asking failed.
+export async function searchOpenLibraryBooks(query: CatalogQuery): Promise<OpenLibraryAnswer> {
+  const [first, second] = openLibraryQueries(query)
+  if (!first) return NOTHING
+  if (circuit.isOpen()) throw new Error('Open Library is not answering — search skipped')
+
+  return circuit.run(() => {
+    const ask = async (way: string[]) => judge(query, await searchTogether(way))
+    return second
+      ? bestOf(
+          () => ask(first),
+          () => ask(second),
+        )
+      : ask(first)
+  })
+}
+
+// Every query's results, each book once. Fails only when all of them did.
+async function searchTogether(queries: string[]): Promise<OpenLibraryDoc[]> {
+  const answers = await Promise.allSettled(queries.map((sent) => searchOpenLibrary(sent, SEARCH_LIMIT)))
+  const answered = answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : []))
+  if (answered.length === 0) throw (answers[0] as PromiseRejectedResult).reason
+  return [...new Map(answered.flat().map((doc) => [doc.key, doc])).values()]
+}
+
+// The first answer to name the book. With none, the second way's match, then the
+// first's, then whatever either found.
+async function bestOf(
+  askFirst: () => Promise<OpenLibraryAnswer>,
+  askSecond: () => Promise<OpenLibraryAnswer>,
+): Promise<OpenLibraryAnswer> {
+  type Outcome = OpenLibraryAnswer & { error?: unknown }
+  const quietly = (answer: Promise<OpenLibraryAnswer>): Promise<Outcome> =>
+    answer.catch((error: unknown) => ({ ...NOTHING, error }))
+
+  const first = quietly(askFirst())
+  const waited = new Promise<null>((resolve) => setTimeout(() => resolve(null), SECOND_WAY_AFTER_MS))
+  const early = await Promise.race([first, waited])
+  if (early?.named) return early
+
+  const second = quietly(askSecond())
+  const named = await Promise.race([
+    first.then((answer) => (answer.named ? answer : second)),
+    second.then((answer) => (answer.named ? answer : first)),
+  ])
+  if (named.named) return named
+
+  const [one, two] = await Promise.all([first, second])
+  const answered = [two, one].filter(({ error }) => error === undefined)
+  if (answered.length === 0) throw one.error
+  return (
+    answered.find(({ matched }) => matched) ??
+    answered.find(({ results }) => results.length > 0) ??
+    answered[0]
+  )
+}
+
+function judge(query: CatalogQuery, docs: OpenLibraryDoc[]): OpenLibraryAnswer {
+  // The identifier has already decided it, cover or not.
+  if (query.isbn) {
+    const byReaders = docs.sort((a, b) => (b.readinglog_count ?? 0) - (a.readinglog_count ?? 0))
+    return { results: byReaders.map(toResult), matched: docs.length > 0, named: docs.length > 0 }
+  }
+
+  const wanted = wantedWords(query)
+  const real = docs.filter((doc) => looksReal(doc, wanted))
+  return {
+    // Two queries' worth was asked for; each result shown is also a row written.
+    results: rankByRelevance(wanted, real, describe).slice(0, SEARCH_LIMIT).map(toResult),
+    matched: hasMatch(wanted, real, describe),
+    named: hasNamesake(wanted, real, describe),
+  }
 }

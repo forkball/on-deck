@@ -189,6 +189,35 @@ export function collapseEditions<T>(results: T[], describe: (result: T) => Editi
   return kept
 }
 
+// The books on someone's log that are an edition of something found, for adding to
+// the results ahead of collapseEditions, which then shows the logged one. The two
+// catalogs hold one book under two ids, so a book logged from one is otherwise shown
+// as unlogged when the other answers the search.
+//
+// Only those collapseEditions is sure to fold in: same title, and a shared surname.
+export function loggedEditionsOf<T>(
+  found: T[],
+  logged: T[],
+  describe: (item: T) => Pick<EditionFacts, 'title' | 'creators'>,
+): T[] {
+  const facts = found.map((item) => {
+    const { title, creators } = describe(item)
+    return { key: editionTitleKey(title), run: parseRun(title), surnames: creators.map(surnameKey) }
+  })
+  return logged.filter((item) => {
+    const { title, creators } = describe(item)
+    const key = editionTitleKey(title)
+    if (!key) return false
+    const surnames = new Set(creators.map(surnameKey).filter(Boolean))
+    return facts.some(
+      (fact) =>
+        fact.key === key &&
+        sameRun(fact.run, parseRun(title)) &&
+        fact.surnames.some((name) => surnames.has(name)),
+    )
+  })
+}
+
 // Strictly better only, so a tie leaves the earlier — better-ranked — edition held.
 function outranks(candidate: EditionFacts, held: EditionFacts): boolean {
   if (candidate.logged !== held.logged) return candidate.logged

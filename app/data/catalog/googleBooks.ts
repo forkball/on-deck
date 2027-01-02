@@ -3,10 +3,6 @@ import { queryWords, type CatalogQuery } from './query.ts'
 import { createProviderCircuit } from './circuit.ts'
 import { fetchWithRetry } from './retry.ts'
 import type { TmdbSearchResult as CatalogSearchResult } from './tmdb.ts'
-import { searchBooks as searchOpenLibraryBooks } from './openLibrary.ts'
-import { logger } from '../../log.ts'
-
-const log = logger('catalog')
 
 const GOOGLE_BOOKS_BASE = 'https://www.googleapis.com/books/v1'
 
@@ -135,7 +131,7 @@ function requireApiKey(): string {
 
 // Three failures in a row is a provider that is down, not three bad queries.
 // Deliberately per-provider rather than on the registry: this one is cheap
-// because searchBooks has a free fallback, and IGDB's revoked-token throw is
+// because a book search has a second catalog to ask (bookSearch.ts), and IGDB's revoked-token throw is
 // meant to be recovered by the very next call.
 // Exported for the recommendation worker, which waits this long before retrying a
 // run the open circuit refused.
@@ -144,9 +140,8 @@ const circuit = createProviderCircuit('Google Books', 3, CIRCUIT_COOLDOWN_MS)
 
 const SEARCH_MAX_RESULTS = 20
 
-// One request to Google Books, with no Open Library fallback and no circuit of
-// its own: searchBooks tries each phrasing through this inside one circuit.run,
-// and falls back once for all of them.
+// One request to Google Books, with no circuit of its own: searchGoogleBooks tries
+// each phrasing through this inside one circuit.run.
 async function searchGoogleBooksOnly(query: string, language?: string): Promise<CatalogSearchResult[]> {
   const apiKey = requireApiKey()
 
@@ -192,9 +187,8 @@ export function fieldedBookQuery({ title, creator, isbn }: CatalogQuery): string
   return terms.join(' ')
 }
 
-// The unqualified form, for two jobs: the retry when the qualified query finds
-// nothing, and Open Library, which has neither qualifier and would search for the
-// words "intitle" and "inauthor".
+// The unqualified form: the retry when the qualified query finds nothing, and the
+// words a result is judged against (bookRelevance.ts).
 export function plainBookQuery(query: CatalogQuery): string {
   if (query.isbn) return `isbn:${query.isbn}`
 
@@ -203,53 +197,35 @@ export function plainBookQuery(query: CatalogQuery): string {
   return named ? `${words} ${named}` : words
 }
 
-export async function searchBooks(query: CatalogQuery): Promise<CatalogSearchResult[]> {
+// Google Books alone. Which catalog a search asks, and in what order, is
+// bookSearch.ts. Throws when it is down; an empty answer may also be a key past its
+// daily quota, which is served HTTP 200 with `totalItems: 0`.
+export async function searchGoogleBooks(query: CatalogQuery): Promise<CatalogSearchResult[]> {
   const plain = plainBookQuery(query)
   const fielded = fieldedBookQuery(query)
 
   // Qualified first, then unqualified if it found nothing. The qualified query is
   // strictly narrower, so an empty answer means one of three things: the title is
   // spelled differently here than Google files it, the author is, or Google returned
-  // an empty `items` for a query that works — which it does intermittently, to both
-  // shapes, often enough to see twice in twenty measured searches. Free text is what
-  // used to find the book in all three cases.
+  // an empty `items` for a query that works — which it does intermittently, and which
+  // other developers report of every qualified query since October 2026. Free text is
+  // what finds the book in all three cases.
   //
   // An isbn renders the same either way and free text has nothing to qualify, so both
   // make one request rather than two.
   const attempts = fielded == null || fielded === plain ? [plain] : [fielded, plain]
 
   // Skipped rather than tried once per pick: the rest of a run's fan-out would
-  // each pay three attempts and a second of sleeping for the same answer.
-  if (!circuit.isOpen()) {
-    try {
-      const results = await circuit.run(async () => {
-        for (const attempt of attempts) {
-          const found = await searchGoogleBooksOnly(attempt, query.language)
-          if (found.length > 0) return found
-        }
-        return []
-      })
-      if (results.length > 0) return results
+  // each wait out the same failure.
+  if (circuit.isOpen()) throw new Error('Google Books is not answering — search skipped')
 
-      // Nothing found is not the same as Google having answered, and the difference
-      // is invisible from here. A key past its daily quota is served HTTP 200 with
-      // `totalItems: 0` — no error, no status to read, nothing to throw — so the
-      // catch below never ran, the circuit never opened (an empty answer is not a
-      // failure to count), and every book search in the app returned nothing at all
-      // while Open Library sat there able to answer. Measured on 2026-10-02: the same
-      // query keyless returned `429 Quota exceeded … 'Queries per day'`, keyed
-      // returned 200 and no items.
-      //
-      // So an empty answer falls through too. The cost when Google simply doesn't
-      // hold the book is one Open Library request, which is free and may well have it.
-      log.warn('Google Books returned nothing — asking Open Library, which may be a quota wall')
-    } catch (error) {
-      log.error('Google Books search failed, falling back to Open Library', error)
+  return circuit.run(async () => {
+    for (const attempt of attempts) {
+      const found = await searchGoogleBooksOnly(attempt, query.language)
+      if (found.length > 0) return found
     }
-  }
-
-  const fallback = await searchOpenLibraryBooks(plain)
-  return fallback.map((result) => ({ ...result, sourceOverride: 'openlibrary' }))
+    return []
+  })
 }
 
 export async function getBookById(externalId: string): Promise<CatalogSearchResult | null> {
