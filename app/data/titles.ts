@@ -172,16 +172,17 @@ export function withoutStoreYearTag(title: string): string {
 // Words that say how a work is sold or shelved rather than which work it is.
 // These take any title and give back a normalised one.
 
-// How a printing is packaged: "Batman Noir: The Long Halloween" is the same pages
-// in black and white, "… Deluxe Edition" and "… 30th Anniversary Edition" the
-// same book bound again, "Pen & Ink" Noir under another name. Removed wherever
-// it falls, since packaging words land mid-title as often as at the end.
+// How a printing is packaged: "… Deluxe Edition" and "… 30th Anniversary Edition"
+// are the same book bound again, "… Noir Edition" and "Pen & Ink" the same pages in
+// black and white. Removed wherever it falls, since packaging words land mid-title
+// as often as at the end.
 //
-// Not a rule to trust alone: "Spider-Man Noir" is not Spider-Man, which is why
-// editions.ts only drops packaging when the author agrees too. "Absolute" alone
-// is not here — Absolute Batman is a series of its own.
+// Not a rule to trust alone, so editions.ts only drops packaging when the author
+// agrees too. "Noir" and "Absolute" alone are not here — Spider-Man Noir and
+// Absolute Batman are series of their own — which leaves "Batman Noir: The Long
+// Halloween" a book apart from the one it reprints.
 const PRINT_PACKAGING =
-  /\b(?:(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|noir|absolute|special|collectors?|expanded|definitive|new)\s+edition\b|\bnoir\b|\bpen and ink\b|\b(?:hardcover|paperback)\b/g
+  /\b(?:(?:\d+(?:st|nd|rd|th)\s+)?anniversary|deluxe|noir|absolute|special|collectors?|expanded|definitive|new)\s+edition\b|\bpen and ink\b|\b(?:hardcover|paperback)\b/g
 
 export function withoutPrintPackaging(title: string): string {
   return normalizeTitle(normalizeTitle(title).replace(PRINT_PACKAGING, ' '))
@@ -249,7 +250,7 @@ const NAME_SUFFIX = new Set(['jr', 'sr', 'ii', 'iii', 'iv'])
 
 // Whether a word of a name is a generational suffix ("Jr.", "III") rather than
 // the surname it follows.
-export function isNameSuffix(word: string): boolean {
+function isNameSuffix(word: string): boolean {
   return NAME_SUFFIX.has(normalizeTitle(word))
 }
 

@@ -280,6 +280,8 @@ describe('the Long Halloween search', () => {
     )
     assert.deepEqual(shown, [
       'Batman: The Long Halloween < 2 issues',
+      // Its own card: "Noir" alone can name another book, as in Spider-Man Noir.
+      'Batman Noir: The Long Halloween',
       'Batman: The Long Halloween Special (2021) #1',
       // #1, #2 — the Noir Edition's #1 is the same issue repackaged, so one.
       'Batman The Long Halloween: The Last Halloween < 2 issues',
@@ -294,10 +296,14 @@ describe('the Long Halloween search', () => {
 describe('edition title rules', () => {
   it('reads packaging as the same book', () => {
     const plain = editionTitleKey('Batman: The Long Halloween')
-    assert.equal(editionTitleKey('Batman Noir: The Long Halloween'), plain)
+    assert.equal(editionTitleKey('Batman: The Long Halloween Noir Edition'), plain)
     assert.equal(editionTitleKey('Batman: The Long Halloween Deluxe Edition'), plain)
     assert.equal(editionTitleKey('Batman: The Long Halloween 30th Anniversary Edition'), plain)
     assert.equal(editionTitleKey('Animal Pound Pen & Ink'), editionTitleKey('Animal Pound'))
+  })
+
+  it('keeps a title with only "Noir" in it apart', () => {
+    assert.notEqual(editionTitleKey('Spider-Man Noir'), editionTitleKey('Spider-Man'))
   })
 
   it('reads a store year tag as part of no title', () => {
@@ -451,94 +457,16 @@ describe('the runs of a series', () => {
   })
 })
 
+// Credits don't tell untagged runs apart: one run's issues credit its writer on one
+// and its artist on the next.
 describe('two untagged runs of one title', () => {
-  interface Hit {
-    title: string
-    creators: string[]
-    year?: number
-    comic?: boolean
-  }
-  const arrange = (hits: Hit[]) =>
-    arrangeBookResults(hits, (h) => ({
-      title: h.title,
-      creators: h.creators,
-      hasCover: true,
-      logged: false,
-      comic: h.comic ?? true,
-      year: h.year ?? null,
-    }))
-  const shown = (hits: Hit[]) =>
-    arrange(hits).map((entry) =>
-      entry.kind === 'single'
-        ? entry.issues
-          ? `${entry.result.title} < ${entry.issues.map((i) => i.title).join(', ')}`
-          : entry.result.title
-        : `${entry.series}: ${entry.issues.map((i) => i.title).join(', ')}`,
-    )
-  const snyder = ['Scott Snyder', 'Greg Capullo']
-  const king = ['Tom King', 'David Finch']
-
-  it('parts them by who made them when an issue number turns up twice, each named for its most credited', () => {
-    assert.deepEqual(
-      shown([
-        { title: 'Batman #1', creators: king },
-        { title: 'Batman #1', creators: snyder },
-        { title: 'Batman #2', creators: ['Greg Capullo'] },
-        // Joined to King's through Finch, though King isn't credited.
-        { title: 'Batman #2', creators: ['David Finch', 'Mikel Janin'] },
-      ]),
-      // Finch is on both of King's issues and King on one, so Finch names it.
-      ['Batman (Finch): Batman #1, Batman #2', 'Batman (Capullo): Batman #1, Batman #2'],
-    )
-    const [kings] = arrange([
-      { title: 'Batman #1', creators: king },
-      { title: 'Batman #1', creators: snyder },
-      { title: 'Batman #2', creators: ['David Finch'] },
-    ])
-    assert.deepEqual(kings.kind === 'issues' && kings.issues.map((i) => i.creators), [king, ['David Finch']])
-  })
-
-  it('leaves one run whole, however its credits disagree, while no number repeats', () => {
-    assert.deepEqual(
-      shown([
-        { title: 'Baltimore: The Plague Ships #1', creators: ['Christopher Golden'] },
-        { title: 'Baltimore: The Plague Ships #2', creators: ['Mike Mignola'] },
-      ]),
-      ['Baltimore: The Plague Ships: Baltimore: The Plague Ships #1, Baltimore: The Plague Ships #2'],
-    )
-  })
-
-  it('reads a repeated number that shares a credit as one issue printed twice', () => {
-    assert.deepEqual(
-      shown([
-        { title: 'Batman #1', creators: ['Tom King'] },
-        { title: 'Batman #1', creators: ['Tom King', 'Mikel Janin'], year: 2017 },
-      ]).length,
-      1,
-    )
-  })
-
-  it('puts a collected volume under the run it shares a credit with', () => {
-    assert.deepEqual(
-      shown([
-        { title: 'Batman #1', creators: king },
-        { title: 'Batman #1', creators: snyder },
-        { title: 'Batman #2', creators: king },
-        { title: 'Batman #2', creators: snyder },
-        { title: 'Batman Vol. 1', creators: ['Scott Snyder'] },
-      ]),
-      ['Batman (King): Batman #1, Batman #2', 'Batman Vol. 1 < Batman #1, Batman #2'],
-    )
-  })
-
-  it('drops a suffix from the name it is named for', () => {
-    assert.deepEqual(
-      shown([
-        { title: 'Spawn #1', creators: ['Todd McFarlane'] },
-        { title: 'Spawn #1', creators: ['Robert Kirkman Jr.'] },
-        { title: 'Spawn #2', creators: ['Robert Kirkman Jr.', 'Greg Capullo'] },
-      ]),
-      ['Spawn #1', 'Spawn (Kirkman): Spawn #1, Spawn #2'],
-    )
+  it('are one series, whoever they credit', () => {
+    const hits = [
+      { title: 'Batman #1', creators: ['Tom King', 'David Finch'] },
+      { title: 'Batman #1', creators: ['Scott Snyder'] },
+      { title: 'Batman #2', creators: ['Greg Capullo'] },
+    ]
+    const entries = arrangeBookResults(hits, (h) => ({ ...h, hasCover: true, logged: false, comic: true }))
+    assert.deepEqual(entries, [{ kind: 'issues', series: 'Batman', issues: hits }])
   })
 })

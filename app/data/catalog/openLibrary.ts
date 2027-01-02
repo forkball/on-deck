@@ -123,9 +123,10 @@ function coverUrl(coverId: number | undefined): string | null {
 
 // Self-published study aids that shadow popular books. Readership can't
 // separate them (students give them more readers than most novels), so they're
-// matched on the one consistent thing: title shape.
+// matched on the one consistent thing: title shape. "Summary" and "Analysis" need the
+// "of": Summary Justice is a novel.
 const STUDY_AID_TITLE =
-  /^\s*(summary|study guide|workbook|analysis|conversation starters|key takeaways|sparknotes)\b|\b(study guide|workbook)\b/i
+  /^\s*((summary|analysis)( (and|&) (summary|analysis))? of|study guide|workbook|conversation starters|key takeaways|sparknotes)\b|\b(study guide|workbook)\b/i
 
 // Sold alongside a book and not the book: a box of several, or something to colour in.
 // A set has no single year, author or page count to be right about.
