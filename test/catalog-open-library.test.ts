@@ -27,6 +27,8 @@ describe('looksReal', () => {
 
   it('drops a study aid that does have one', () => {
     assert.equal(looksReal(doc("Summary of Andy Weir's Project Hail Mary")), false)
+    assert.equal(looksReal(doc('Summary & Analysis of Atomic Habits')), false)
+    assert.equal(looksReal(doc('Summary Justice')), true)
     assert.equal(looksReal(doc('Study Guide -- The Other Wes Moore by Wes Moore')), false)
   })
 

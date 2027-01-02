@@ -16,7 +16,6 @@
 // Database-free, like titles.ts, so the rules are tested directly.
 
 import {
-  isNameSuffix,
   normalizeTitle,
   sameWorkKey,
   STORE_YEAR_TAG,
@@ -91,7 +90,7 @@ function isPackaged(title: string): boolean {
 }
 
 // The title two printings of one book share: without a store's year tag, edition
-// packaging ("Noir", "Deluxe Edition"), a first-volume marker ("Vol. 1") or
+// packaging ("Deluxe Edition"), a first-volume marker ("Vol. 1") or
 // publisher filler ("A Novel"), as a word set. Packaging is only safe to drop
 // because collapseEditions has the author agree too.
 //
@@ -268,9 +267,6 @@ export interface IssueFacts {
   // The year it came out, for placing an issue or a volume with no year tag in a
   // run that has one. Left out, it goes by its title alone.
   year?: number | null
-  // Every credited name, for telling two untagged runs of one title apart. See
-  // splitByCredits.
-  creators?: string[]
 }
 
 // Only results tagged as comics count as issues. The title pattern alone also fits
@@ -285,9 +281,9 @@ export interface IssueFacts {
 // The run is the store's year tag, which is what keeps Snyder's "Batman
 // (2011-2016)" apart from King's "Batman (2016-)". An issue without one joins the
 // run of its title whose years hold its own, when exactly one does; otherwise it
-// is grouped by title alone, as every issue was before the tag was read —
-// unless that leaves one issue number there twice, which is two runs no tag
-// named; splitByCredits then parts them by who made them.
+// is grouped by title alone, so two runs no tag names are one series here. Nothing
+// else tells them apart: Google Books credits a run's issues to its writer on one
+// and its artist on the next, so parting them by credit can break up a single run.
 //
 // Where the collected edition came back too — "Baltimore Volume I: The Plague
 // Ships" for issues of "Baltimore: The Plague Ships", the same title once the
@@ -321,9 +317,6 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
     return seriesRunKey(titleKey, holding.length === 1 ? holding[0] : null)
   })
 
-  const surnames = facts.map((fact) => new Set((fact.creators ?? []).map(surnameKey).filter(Boolean)))
-  const split = splitByCredits(keys, titleKeys, parsed, surnames)
-
   const members = new Map<string, number[]>()
   keys.forEach((key, index) => {
     if (key) members.set(key, [...(members.get(key) ?? []), index])
@@ -338,10 +331,7 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
     const titleKey = titleKeys[indexes[0]]
     groupsOf.set(titleKey, [...(groupsOf.get(titleKey) ?? []), key])
   }
-  //
-  // Two runs parted by credits are told apart the same way: the volume goes
-  // under the one it shares a credited name with, when only one does.
-  const boundGroup = ({ title, year }: IssueFacts, credited: Set<string>): string | undefined => {
+  const boundGroup = ({ title, year }: IssueFacts): string | undefined => {
     const titleKey = editionTitleKey(title)
     const groups = groupsOf.get(titleKey) ?? []
     const run = parseRun(title)
@@ -351,19 +341,14 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
       .filter((r) => year != null && r.start <= year)
       .sort((a, b) => b.start - a.start)[0]
     const key = started ? seriesRunKey(titleKey, started) : titleKey
-    if (groups.includes(key)) return key
-    const sharing = groups.filter(
-      (group) =>
-        split.has(group) && members.get(group)!.some((m) => [...surnames[m]].some((n) => credited.has(n))),
-    )
-    return sharing.length === 1 ? sharing[0] : undefined
+    return groups.includes(key) ? key : undefined
   }
 
   // The first comic that isn't itself an issue and names the same work.
   const collectedBy = new Map<string, number>()
   facts.forEach((fact, index) => {
     if (!fact.comic || parsed[index]) return
-    const key = boundGroup(fact, surnames[index])
+    const key = boundGroup(fact)
     if (key && !collectedBy.has(key)) collectedBy.set(key, index)
   })
   const collects = new Map([...collectedBy].map(([key, index]) => [index, key]))
@@ -389,75 +374,16 @@ export function groupSingleIssues<T>(results: T[], describe: (result: T) => Issu
       collected === undefined
         ? {
             kind: 'issues',
-            series: split.has(key)
-              ? creditedName(
-                  seriesName(
-                    group.map((m) => parsed[m]!),
-                    key,
-                  ),
-                  group.map((m) => facts[m].creators ?? []),
-                )
-              : seriesName(
-                  group.map((m) => parsed[m]!),
-                  key,
-                ),
+            series: seriesName(
+              group.map((m) => parsed[m]!),
+              key,
+            ),
             issues: inNumberOrder(key),
           }
         : { kind: 'single', result: results[collected], issues: inNumberOrder(key) },
     )
   })
   return entries
-}
-
-// Two runs of one title the store tagged neither of. Snyder's Batman and King's
-// both open with a #1, and with no year tag both are plain "Batman" — so when an
-// issue number turns up twice under one untagged title, the issues are parted
-// by credit: those sharing a credited name, directly or through a third, are
-// one run. Only then: credits are what Google Books gets wrong, an
-// issue credited to its artist alone on one and its writer on the next, and
-// used on every series they would break one run into several.
-//
-// An issue credited to no one, or to no one the others share, comes out as a run
-// of its own; a run of one is shown as an ordinary result, so it is only loose,
-// not mislabeled. Rewrites `keys` in place and returns the keys it made.
-function splitByCredits(
-  keys: string[],
-  titleKeys: string[],
-  parsed: (ParsedIssue | null)[],
-  surnames: Set<string>[],
-): Set<string> {
-  const untagged = new Map<string, number[]>()
-  keys.forEach((key, index) => {
-    if (key && key === titleKeys[index]) untagged.set(key, [...(untagged.get(key) ?? []), index])
-  })
-
-  const made = new Set<string>()
-  for (const [key, indexes] of untagged) {
-    const numbers = indexes.map((index) => parsed[index]!.number)
-    if (new Set(numbers).size === numbers.length) continue
-
-    const parent = new Map(indexes.map((index) => [index, index]))
-    const find = (index: number): number => {
-      while (parent.get(index) !== index) index = parent.get(index)!
-      return index
-    }
-    for (const a of indexes) {
-      for (const b of indexes) {
-        if (a < b && [...surnames[a]].some((name) => surnames[b].has(name))) {
-          parent.set(find(b), find(a))
-        }
-      }
-    }
-    const roots = [...new Set(indexes.map(find))]
-    if (roots.length < 2) continue
-    for (const index of indexes) {
-      // Numbered by the run's best-ranked issue, so the key is the same however
-      // the loop above happened to join them.
-      keys[index] = `${key} ~${roots.indexOf(find(index))}`
-      made.add(keys[index])
-    }
-  }
-  return made
 }
 
 // What a group of issues is called: the best-ranked issue's series, unless that
@@ -468,33 +394,6 @@ function seriesName(issues: ParsedIssue[], key: string): string {
   const name = (issues.find((issue) => !isPackaged(issue.series)) ?? issues[0]).series
   const run = issues.find((issue) => issue.run && key.endsWith(` ${runLabel(issue.run)}`))?.run
   return run ? `${name} ${runLabel(run)}` : name
-}
-
-// A run parted by credits, named after the name credited on most of its issues
-// — "Batman (King)" — since it has no year tag to be named by. The name is what
-// its series row is keyed on (seriesIdentity), so it has to come out the same on
-// the next search: the most credited name is the steadiest thing the issues
-// carry, though not certain, since Google may credit the artist on more of
-// them. Two runs parted this way share no credited name, so never a name here.
-// A run credited to no one keeps the plain title.
-function creditedName(series: string, credits: string[][]): string {
-  const counts = new Map<string, { count: number; shown: string }>()
-  for (const names of credits) {
-    for (const name of new Set(names)) {
-      const key = surnameKey(name)
-      if (!key) continue
-      const words = name.trim().split(/\s+/)
-      while (words.length > 1 && isNameSuffix(words.at(-1)!)) words.pop()
-      const held = counts.get(key)
-      counts.set(key, { count: (held?.count ?? 0) + 1, shown: held?.shown ?? words.at(-1)! })
-    }
-  }
-  // Ties go to the name met first, which is the best-ranked issue's.
-  const top = [...counts.values()].reduce<{ count: number; shown: string } | null>(
-    (best, entry) => (best && best.count >= entry.count ? best : entry),
-    null,
-  )
-  return top ? `${series} (${top.shown})` : series
 }
 
 // What the book search page shows: printings collapsed to one card per book,
