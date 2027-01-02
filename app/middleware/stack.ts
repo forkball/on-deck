@@ -11,6 +11,7 @@ import { asyncContext } from 'remix/middleware/async-context'
 
 import { assetServer } from '../assets.ts'
 import { loadDatabase } from '../data/db.ts'
+import { logger } from '../log.ts'
 import { accessLog } from './accessLog.ts'
 import { canonicalHost } from './canonicalHost.ts'
 import { loadAuth } from './auth.ts'
@@ -21,6 +22,7 @@ import { sessionCookie, sessionStorage, upgradeLegacySessionCookie } from './ses
 // build time: on a page compressed per request it cost the profile ~200ms of
 // CPU over gzip, and browsers ask for brotli first. 5 is a few percent bigger.
 const BROTLI_QUALITY = 5
+const renderLog = logger('render')
 
 // The router's middleware, in the order it runs. Kept out of router.ts so
 // context.ts can derive AppContext from it: router.ts imports the controllers,
@@ -48,7 +50,12 @@ export const appMiddleware = createMiddleware(
   accessLog(),
   inPlace(),
   // Frames, and the script URLs and import map entries of hydrated components.
-  render({ assets: assetServer }),
+  render({
+    assets: assetServer,
+    onError(error) {
+      renderLog.error('render failed', error)
+    },
+  }),
   // Default max file size (2 MiB) is too small for some ratings.csv exports.
   formData({ maxFileSize: 25 * 1024 * 1024 }),
   methodOverride(),
