@@ -57,6 +57,18 @@ describe('a book already logged under the other catalog', { skip: skipWithoutDat
     assert.deepEqual(await withLoggedEditions(db, userId, [sequel]), [sequel])
   })
 
+  it('takes a fuller title for a stored row, and never a shorter one', async () => {
+    const full = await upsertMediaItem(
+      db,
+      'book',
+      { ...openLibraryDune, title: 'Dune: Part One' },
+      'openlibrary',
+    )
+    assert.equal(full.title, 'Dune: Part One')
+    assert.equal((await upsertMediaItem(db, 'book', openLibraryDune, 'openlibrary')).title, 'Dune: Part One')
+    await pool.query("update media_items set title = 'Dune' where id = $1", [found.id])
+  })
+
   it('files an imported row, found by ISBN, under the logged edition', async () => {
     const provider = {
       search: async ({ isbn }: { isbn?: string | null }) => (isbn ? [openLibraryDune] : []),

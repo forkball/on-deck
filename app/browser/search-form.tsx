@@ -1,4 +1,4 @@
-import { clientEntry, css, on } from 'remix/component'
+import { clientEntry, css, on, ref } from 'remix/component'
 
 import { SuggestInput } from './shared/suggest-input.tsx'
 import type { Suggestion } from './shared/suggestions.ts'
@@ -42,6 +42,11 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
       .replace(SEARCH_FROM_PLACEHOLDER, encodeURIComponent(from))
   }
 
+  function setSubmitting(next: boolean) {
+    submitting = next
+    void handle.update()
+  }
+
   return () => {
     const { searchHref, suggestHref, label, placeholder } = handle.props
 
@@ -51,9 +56,20 @@ export const SearchForm = clientEntry<SearchFormProps>(import.meta.url, function
         action={searchHref}
         mix={[
           css({ display: 'flex', alignItems: 'stretch', gap: '8px', marginBottom: '16px' }),
-          on('submit', () => {
-            submitting = true
-            void handle.update()
+          on('submit', () => setSubmitting(true)),
+          // The runtime swaps the results in around this form, which stays as it was:
+          // still submitting, unless told the search is over.
+          on('rmx:navigation', async (event, signal) => {
+            try {
+              await event.finished
+            } catch {
+              // The runtime reports a failed navigation.
+            }
+            if (!signal.aborted) setSubmitting(false)
+          }),
+          // Coming back from the back/forward cache restores the page mid-submit.
+          ref((_, signal) => {
+            window.addEventListener('pageshow', () => setSubmitting(false), { signal })
           }),
         ]}
       >

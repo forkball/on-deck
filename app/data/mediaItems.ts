@@ -19,6 +19,7 @@ import {
   type UserMediaInteraction,
 } from './schema.ts'
 import type { TmdbSearchResult } from './catalog/tmdb.ts'
+import { mainTitle } from './titles.ts'
 import { displayLabel } from './users.ts'
 
 export type MediaType = MediaItem['type']
@@ -76,7 +77,14 @@ export async function upsertMediaItem(
   const metadata = buildMetadata(result, existing?.metadata, fromDetailLookup)
 
   const item = existing
-    ? await db.update(mediaItems, existing.id, { metadata, popularity_score: result.popularity })
+    ? await db.update(mediaItems, existing.id, {
+        metadata,
+        popularity_score: result.popularity,
+        // A fuller title for a row stored under the bare one: "Batman" that is now
+        // "Batman: the long Halloween". Never a shorter or a different one, so a title
+        // doesn't change under the people who logged it.
+        ...(mainTitle(result.title) === existing.title ? { title: result.title } : {}),
+      })
     : await db.create(
         mediaItems,
         {

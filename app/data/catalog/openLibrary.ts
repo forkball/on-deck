@@ -4,7 +4,7 @@ import { createProviderCircuit } from './circuit.ts'
 import { queryWords, type CatalogQuery } from './query.ts'
 import { fetchWithRetry } from './retry.ts'
 import type { TmdbSearchResult as CatalogSearchResult } from './tmdb.ts'
-import { withoutBracketedAsides } from '../titles.ts'
+import { normalizeTitle, subtitleCuts, withoutBracketedAsides } from '../titles.ts'
 import { logger } from '../../log.ts'
 
 const log = logger('catalog')
@@ -37,6 +37,8 @@ const SEARCH_FIELDS = [
   'author_alternative_name',
   'first_publish_year',
   'cover_i',
+  'cover_edition_key',
+  'publish_year',
   'readinglog_count',
   'ratings_count',
   'number_of_pages_median',
@@ -46,6 +48,7 @@ const SEARCH_FIELDS = [
   // under its original title.
   'editions',
   'editions.title',
+  'editions.cover_i',
 ].join(',')
 
 // Subjects are free-form and unbounded (15-44 per book, mixing BISAC codes,
@@ -96,11 +99,14 @@ interface OpenLibraryDoc {
   author_name?: string[]
   first_publish_year?: number
   cover_i?: number
+  // The edition the cover belongs to. Absent when no edition has it.
+  cover_edition_key?: string
+  publish_year?: number[]
   readinglog_count?: number
   ratings_count?: number
   author_alternative_name?: string[]
   series_name?: string[]
-  editions?: { docs?: { title?: string }[] }
+  editions?: { docs?: { title?: string; cover_i?: number }[] }
   number_of_pages_median?: number
   subject?: string[]
 }
@@ -162,13 +168,37 @@ function displayTitle(doc: OpenLibraryDoc): string {
   return doc.subtitle ? `${doc.title}: ${doc.subtitle}` : (doc.title ?? 'Untitled')
 }
 
+// A cover no edition has is usually still the book's. When the edition that fits the
+// query does have one, that is the safer of the two: Arkham Asylum's work carries the
+// cover of a 1920 play.
+function bestCover(doc: OpenLibraryDoc): number | undefined {
+  return doc.cover_edition_key ? doc.cover_i : (doc.editions?.docs?.[0]?.cover_i ?? doc.cover_i)
+}
+
+// first_publish_year is the earliest year on any edition, so one misdated edition
+// decides it: a 2019 Arkham Asylum entered as 1920 makes the book sixty-nine years
+// older than it is. A first year this far ahead of a run of others is taken for a slip.
+// Wide enough to leave Sanditon its 1925, with nothing after it until 1975.
+const MISDATED_GAP_YEARS = 55
+
+export function firstPublished(
+  doc: Pick<OpenLibraryDoc, 'first_publish_year' | 'publish_year'>,
+): number | null {
+  const first = doc.first_publish_year ?? null
+  const later = [...new Set(doc.publish_year)]
+    .filter((year) => first !== null && year > first)
+    .sort((a, b) => a - b)
+  const misdated = first !== null && later.length >= 3 && later[0] - first > MISDATED_GAP_YEARS
+  return misdated ? later[0] : first
+}
+
 function toResult(doc: OpenLibraryDoc): CatalogSearchResult {
   return {
     externalId: toExternalId(doc.key),
     title: displayTitle(doc),
-    releaseYear: doc.first_publish_year ?? null,
+    releaseYear: firstPublished(doc),
     tags: deriveGenres(doc.subject),
-    posterUrl: coverUrl(doc.cover_i),
+    posterUrl: coverUrl(bestCover(doc)),
     // How many people have this on a shelf.
     popularity: doc.readinglog_count ?? doc.ratings_count ?? 0,
     // The search index has no description; the works endpoint does, but that's
@@ -266,14 +296,15 @@ export async function getWorkById(externalId: string): Promise<CatalogSearchResu
     log.warn(`Open Library index lookup failed for ${key}`, error)
     return []
   })
-  const found = indexed ? toResult(indexed) : null
+  const [named] = await withCoverNames(indexed ? [indexed] : [])
+  const found = named ? toResult(named) : null
 
   return {
     externalId: key,
     title: found?.title ?? work.title ?? 'Untitled',
     releaseYear: Number(work.first_publish_date?.match(/\d{4}/)?.[0]) || found?.releaseYear || null,
     tags: deriveGenres(work.subjects),
-    posterUrl: coverUrl(work.covers?.[0]) ?? found?.posterUrl ?? null,
+    posterUrl: found?.posterUrl ?? coverUrl(work.covers?.[0]),
     popularity: found?.popularity ?? 0,
     overview: description ? stripPublisherPromo(description) : null,
     runtimeMinutes: null,
@@ -391,7 +422,7 @@ export async function searchOpenLibraryBooks(query: CatalogQuery): Promise<OpenL
   if (circuit.isOpen()) throw new Error('Open Library is not answering — search skipped')
 
   return circuit.run(() => {
-    const ask = async (way: string[]) => judge(query, await searchTogether(way))
+    const ask = async (way: string[]) => judge(query, await withCoverNames(await searchTogether(way)))
     return second
       ? bestOf(
           () => ask(first),
@@ -399,6 +430,63 @@ export async function searchOpenLibraryBooks(query: CatalogQuery): Promise<OpenL
         )
       : ask(first)
   })
+}
+
+// How long the names are worth waiting for: a search is right without them.
+const COVER_NAMES_DEADLINE_MS = 2_000
+
+// What each cover's edition adds to its title. Never changes, so it is asked once.
+const coverNames = new Map<string, string | null>()
+const COVER_NAMES_MAX = 2_000
+
+interface EditionDetails {
+  title?: string
+  subtitle?: string
+}
+
+// Comics filed under the character alone, given the name on their cover. Open Library
+// has The Long Halloween as plain "Batman" by Jeph Loeb, which reads as some other book
+// and can't be told for a second entry of one it also has in full.
+async function withCoverNames(docs: OpenLibraryDoc[]): Promise<OpenLibraryDoc[]> {
+  const bare = docs.filter(
+    (doc) => doc.cover_edition_key && !doc.subtitle && deriveGenres(doc.subject).includes('graphic novel'),
+  )
+  const unknown = bare.filter((doc) => !coverNames.has(doc.cover_edition_key!))
+  if (unknown.length > 0) {
+    try {
+      const url = new URL(`${OPEN_LIBRARY_BASE}/api/books`)
+      url.searchParams.set('bibkeys', unknown.map((doc) => `OLID:${doc.cover_edition_key}`).join(','))
+      url.searchParams.set('jscmd', 'details')
+      url.searchParams.set('format', 'json')
+      const response = await fetchWithRetry(
+        url,
+        'Open Library',
+        { 'User-Agent': USER_AGENT },
+        COVER_NAMES_DEADLINE_MS,
+      )
+      if (!response.ok) throw new Error(`Open Library responded ${response.status}`)
+      const found = (await response.json()) as Record<string, { details?: EditionDetails }>
+      if (coverNames.size > COVER_NAMES_MAX) coverNames.clear()
+      for (const doc of unknown) {
+        const details = found[`OLID:${doc.cover_edition_key}`]?.details
+        coverNames.set(doc.cover_edition_key!, details ? nameOnCover(doc.title ?? '', details) : null)
+      }
+    } catch (error) {
+      log.warn('Open Library cover names failed', error)
+    }
+  }
+  return docs.map((doc) => {
+    const name = bare.includes(doc) ? coverNames.get(doc.cover_edition_key!) : null
+    return name ? { ...doc, subtitle: name } : doc
+  })
+}
+
+// The edition's subtitle, when its title is the work's: "the long Halloween" for
+// "Batman". Null for an edition called something else, or nothing more.
+export function nameOnCover(workTitle: string, { title, subtitle }: EditionDetails): string | null {
+  const whole = withoutBracketedAsides(subtitle ? `${title}: ${subtitle}` : (title ?? ''))
+  const cut = subtitleCuts(whole).find(({ main }) => normalizeTitle(main) === normalizeTitle(workTitle))
+  return cut?.subtitle.replace(/[\s.]+$/, '') || null
 }
 
 // Every query's results, each book once. Fails only when all of them did.

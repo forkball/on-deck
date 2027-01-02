@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { looksReal } from '../app/data/catalog/openLibrary.ts'
+import { firstPublished, looksReal, nameOnCover } from '../app/data/catalog/openLibrary.ts'
 
 // Open Library's index is open, so it carries everything anyone has ever catalogued
 // next to the book someone actually wants. Three signals sort that out, and each was
@@ -50,5 +50,36 @@ describe('looksReal', () => {
   it('keeps a companion, which is a real book', () => {
     assert.equal(looksReal(doc('The Hobbit companion')), true)
     assert.equal(looksReal(doc('A Dune Companion')), true)
+  })
+})
+
+describe('firstPublished', () => {
+  const years = (...publish_year: number[]) =>
+    firstPublished({ first_publish_year: Math.min(...publish_year), publish_year })
+
+  it('skips one misdated edition far ahead of the rest', () => {
+    assert.equal(years(1920, 1989, 1990, 1997, 2004), 1989)
+    assert.equal(years(1861, 1974, 1976, 1977), 1974)
+  })
+
+  it('keeps an old first year that others follow, or that little follows', () => {
+    assert.equal(years(1851, 1892, 1900, 1901), 1851)
+    assert.equal(years(1925, 1975, 1976, 1989), 1925)
+    assert.equal(years(1920, 1989), 1920)
+  })
+})
+
+describe('nameOnCover', () => {
+  it("takes what the edition adds to the work's title, however it is split", () => {
+    assert.equal(
+      nameOnCover('Batman', { title: 'Batman', subtitle: 'the long Halloween' }),
+      'the long Halloween',
+    )
+    assert.equal(nameOnCover('Batman', { title: 'Batman: The Long Halloween' }), 'The Long Halloween')
+  })
+
+  it('takes nothing from an edition with no more to say, or another title', () => {
+    assert.equal(nameOnCover('Batman', { title: 'Batman' }), null)
+    assert.equal(nameOnCover('Nightwalker', { title: 'Batman: Nightwalker (DC Icons series)' }), null)
   })
 })
