@@ -73,9 +73,6 @@ export function SuggestInput(handle: Handle<SuggestInputProps>) {
               },
               { signal },
             )
-            // A search replaces the suggestions, including any still on their way,
-            // which would open over its results.
-            node.closest('form')?.addEventListener('submit', () => fetcher.query(''), { signal })
           }),
         ]}
       >

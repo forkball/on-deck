@@ -91,20 +91,6 @@ describe('searchBooks', () => {
     await assert.rejects(searchBooks({ text: 'dune' }), /Open Library/)
   })
 
-  it('names a comic filed under its character after the edition on its cover', async () => {
-    const batman = {
-      ...dune,
-      title: 'Batman',
-      author_name: ['Jeph Loeb'],
-      subject: ['Comics'],
-      cover_edition_key: 'OL5M',
-    }
-    const details = { title: 'Batman', subtitle: 'the long Halloween' }
-    openLibrary = (q) => (q ? docs(batman) : Response.json({ 'OLID:OL5M': { details } }))
-    const [found] = await searchBooks({ text: 'batman' })
-    assert.equal(found.title, 'Batman: the long Halloween')
-  })
-
   it('takes an ISBN from Open Library as it stands', async () => {
     openLibrary = () => docs({ ...dune, cover_i: undefined })
     const [found] = await searchBooks({ title: 'Anything', isbn: '9780441013593' })

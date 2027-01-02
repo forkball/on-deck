@@ -12,7 +12,7 @@ import {
   suggestCatalog,
   upsertCatalogItem,
 } from '../data/catalog/provider.ts'
-import { arrangeBookResults, collapseEditions, type SearchEntry } from '../data/catalog/editions.ts'
+import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
 import { bookCredit, withLoggedEditions } from '../data/catalog/loggedBooks.ts'
 import { upsertSeriesItem } from '../data/catalog/series.ts'
 import { listConsumptions } from '../data/consumptions.ts'
@@ -179,17 +179,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       // Through the cache, not the provider: this fires while someone is still
       // typing, so it is the heaviest caller in the app and the one whose
       // answer the submitted search is about to want anyway.
-      const answered = await suggestCatalog(mediaType, query)
-      // One line per book, as on the results page (see search above).
-      const results =
-        mediaType === 'book'
-          ? collapseEditions(answered, ({ title, creators, creator, posterUrl }) => ({
-              title,
-              creators: creators?.length ? creators : [creator ?? ''],
-              hasCover: posterUrl != null,
-              logged: false,
-            }))
-          : answered
+      const results = await suggestCatalog(mediaType, query)
       // Who made it, next to the year. A year alone does not separate two books with
       // the same name, and books are full of them: searching "Strata" offers one from
       // 1981 and one from 2011, and only the author says which is the Pratchett.
