@@ -13,9 +13,8 @@
 // (recommendations/matching.ts). Without one a row is excluded from both, so 170 rows
 // were sitting in people's shelves unable to take part in anything.
 //
-// Not one-off: book search still falls back to Open Library when Google Books
-// answers nothing or is over quota (googleBooks.ts), so new rows without a
-// description keep arriving. Asking Open Library costs nothing anyone else is
+// Not one-off: book search asks Open Library first (bookSearch.ts), so new rows
+// without a description keep arriving. Asking Open Library costs nothing anyone else is
 // competing for.
 //
 // Dry run by default. --apply writes, --limit=N caps the rows, --production reads

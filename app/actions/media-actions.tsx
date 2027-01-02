@@ -13,6 +13,7 @@ import {
   upsertCatalogItem,
 } from '../data/catalog/provider.ts'
 import { arrangeBookResults, type SearchEntry } from '../data/catalog/editions.ts'
+import { bookCredit, withLoggedEditions } from '../data/catalog/loggedBooks.ts'
 import { upsertSeriesItem } from '../data/catalog/series.ts'
 import { listConsumptions } from '../data/consumptions.ts'
 import type { Db } from '../data/db.ts'
@@ -103,8 +104,9 @@ export function createMediaActions(mediaType: ActiveMediaType) {
       const identity: User = auth.identity
 
       const query = context.url.searchParams.get('q')?.trim() ?? ''
-      const found = query ? await searchAndImport(db, mediaType, query) : []
+      const searched = query ? await searchAndImport(db, mediaType, query) : []
       const importedAt = Date.now()
+      const found = mediaType === 'book' ? await withLoggedEditions(db, identity.id, searched) : searched
 
       const interactionsByItemId = await getUserInteractionsForItems(
         db,
@@ -121,9 +123,7 @@ export function createMediaActions(mediaType: ActiveMediaType) {
           ? arrangeBookResults(found, (item) => {
               const metadata = parseMediaMetadata(item.metadata)
               return {
-                title: item.title,
-                // Rows from before the full list was stored have only the first.
-                creators: metadata.creators.length ? metadata.creators : [metadata.creator ?? ''],
+                ...bookCredit(item),
                 hasCover: metadata.posterUrl != null,
                 logged: interactionsByItemId.has(item.id),
                 comic: metadata.tags.includes('graphic novel'),

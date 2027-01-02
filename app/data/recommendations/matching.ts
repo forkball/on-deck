@@ -314,7 +314,7 @@ export type CatalogSearch = (mediaType: MediaType, query: CatalogQuery) => Promi
 // which of them a provider can use is the provider's own answer, given in the
 // registry — TMDB and IGDB search titles only, so they drop the creator there.
 export function searchQueryFor(_mediaType: MediaType, pick: Pick): CatalogQuery {
-  return { title: pick.title, creator: pick.creator, language: PICK_LANGUAGE }
+  return { title: pick.title, creator: pick.creator, language: PICK_LANGUAGE, wantsOverview: true }
 }
 
 // One search per pick the local catalog didn't already answer for, bounded —

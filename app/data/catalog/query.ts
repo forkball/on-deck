@@ -22,6 +22,10 @@ export interface CatalogQuery {
   // Only editions in this language, where the provider can filter by it. For a
   // title we chose ourselves; a title someone typed or imported may be in any.
   language?: string
+  // Whether the results will be checked against a description, as a pick's are
+  // (verifyPicksAgainstOverviews). Only Google Books' search carries one, so for
+  // books it decides which catalog is asked first — see bookSearch.ts.
+  wantsOverview?: boolean
 }
 
 // What picks are written and shown in.

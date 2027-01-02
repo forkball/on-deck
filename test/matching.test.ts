@@ -825,11 +825,13 @@ describe('searchQueryFor', () => {
       title: 'Iron Flame',
       creator: 'Rebecca Yarros',
       language: 'en',
+      wantsOverview: true,
     })
     assert.deepEqual(searchQueryFor('movie', pick('Dune', 'Denis Villeneuve')), {
       title: 'Dune',
       creator: 'Denis Villeneuve',
       language: 'en',
+      wantsOverview: true,
     })
   })
 
@@ -838,6 +840,7 @@ describe('searchQueryFor', () => {
       title: 'Iron Flame',
       creator: undefined,
       language: 'en',
+      wantsOverview: true,
     })
   })
 })

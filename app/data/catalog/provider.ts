@@ -8,13 +8,8 @@ import {
   type RematchMediaItemResult,
 } from '../mediaItems.ts'
 import type { MediaItem } from '../schema.ts'
-import {
-  BOOK_GENRES,
-  BOOK_SERIES_TYPES,
-  getBookById,
-  parseGoogleBooksId,
-  searchBooks,
-} from './googleBooks.ts'
+import { BOOK_GENRES, BOOK_SERIES_TYPES, getBookById, parseGoogleBooksId } from './googleBooks.ts'
+import { searchBooks } from './bookSearch.ts'
 import { getWorkById, parseOpenLibraryWorkId } from './openLibrary.ts'
 import {
   GAME_GENRES,
@@ -130,7 +125,7 @@ const CATALOG_PROVIDERS: Record<string, CatalogProvider> = {
     search: searchBooks,
     // Routed by the id itself, because books are the one medium whose rows come
     // from two catalogs: 549 of 744 rows still carry an Open Library work key,
-    // from before the switch and from the fallback in searchBooks. Asking Google
+    // from before the switch and from search (bookSearch.ts). Asking Google
     // about one of those can only fail — it did, eleven times in one run, and a
     // failed lookup was read as "not the genre you asked for".
     getById: (externalId) =>

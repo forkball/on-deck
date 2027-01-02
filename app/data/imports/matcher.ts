@@ -12,10 +12,11 @@ import {
   type CatalogProvider,
   type CatalogSearchResult,
 } from '../catalog/provider.ts'
+import { loadLoggedBooks, loggedEditionOr } from '../catalog/loggedBooks.ts'
 import type { CatalogQuery } from '../catalog/query.ts'
 import type { Db } from '../db.ts'
 import type { MediaType } from '../mediaItems.ts'
-import { INTERACTION_SOURCES, type ImportBatch, type ImportRow } from '../schema.ts'
+import { INTERACTION_SOURCES, type ImportBatch, type ImportRow, type MediaItem } from '../schema.ts'
 import {
   finishMatching,
   loadPastAnswers,
@@ -82,10 +83,8 @@ const byYear: MatchStrategy = {
 
       if (row.isbn) {
         results = await searchQuietly(provider, { title: row.raw_title, isbn: row.isbn })
-        // `isbn:` is a Google Books qualifier. The Open Library fallback has no
-        // such qualifier and reads it as text, so its hits are not identifications.
-        identified = results.length > 0 && results.every((result) => result.sourceOverride == null)
-        if (!identified) results = []
+        // Both catalogs read `isbn:` as the identifier, so whatever answers is the book.
+        identified = results.length > 0
       }
 
       if (results.length === 0) {
@@ -133,9 +132,14 @@ function strategyFor(source: string): MatchStrategy {
   return source === INTERACTION_SOURCES.steam ? byExactTitle : byYear
 }
 
+// Open Library serves 3 requests a second (openLibrary.ts paces itself to that). More
+// rows than that at once would only queue, and hold up anyone searching meanwhile.
+const BOOK_CONCURRENCY = 3
+
 // IGDB serves 4 requests a second, which the other catalogs' ceiling would
 // only turn into a stream of 429s.
 function concurrencyFor(mediaType: MediaType): number {
+  if (mediaType === 'book') return BOOK_CONCURRENCY
   return mediaType === 'game' ? IGDB_MAX_CONCURRENCY : CONCURRENCY
 }
 
@@ -181,15 +185,18 @@ export async function matchBatch(
 
   // One upsert per distinct film rather than per row: an import of a series
   // resolves hundreds of rows onto far fewer catalog entries.
-  const itemIds = new Map<string, number>()
+  // Books come from two catalogs, so one already logged may be there under the
+  // other's id; the row goes to that entry rather than making a second.
+  const logged = mediaType === 'book' ? await loadLoggedBooks(db, batch.user_id) : []
+  const items = new Map<string, MediaItem>()
   for (const outcome of outcomes) {
-    if (!outcome.chosen || itemIds.has(outcome.chosen.externalId)) continue
+    if (!outcome.chosen || items.has(outcome.chosen.externalId)) continue
 
     const detail = details.get(outcome.chosen.externalId)
     if (!detail) continue
 
     const item = await upsertCatalogItem(db, mediaType, detail)
-    itemIds.set(outcome.chosen.externalId, item.id)
+    items.set(outcome.chosen.externalId, loggedEditionOr(item, logged))
   }
 
   await touchClaim(db, batch.id)
@@ -206,14 +213,14 @@ export async function matchBatch(
   await addCreators(provider, [...alternates.values()])
 
   for (const outcome of outcomes) {
-    const externalId = outcome.chosen?.externalId ?? null
+    const item = outcome.chosen ? items.get(outcome.chosen.externalId) : undefined
     await recordMatch(db, outcome.rowId, {
       alternates: alternates.get(outcome.rowId) ?? null,
       state: outcome.verdict.state,
       reason: outcome.verdict.reason,
       yearDelta: outcome.verdict.yearDelta,
-      externalId,
-      mediaItemId: externalId == null ? null : (itemIds.get(externalId) ?? null),
+      externalId: item?.external_id ?? outcome.chosen?.externalId ?? null,
+      mediaItemId: item?.id ?? null,
     })
   }
 

@@ -15,8 +15,8 @@ are matched against the catalogs in the background, then you review the
 uncertain matches, conflicts and duplicates before anything is written to your
 log.
 
-Metadata comes from TMDB (movies, TV), Google Books with an Open Library
-fallback (books), and IGDB (games); recommendations and taste-profile summaries
+Metadata comes from TMDB (movies, TV), Open Library and Google
+Books (books), and IGDB (games); recommendations and taste-profile summaries
 come from the Anthropic API.
 
 ## Requirements

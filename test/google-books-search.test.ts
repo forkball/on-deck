@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 
-import { searchBooks } from '../app/data/catalog/googleBooks.ts'
+import { searchGoogleBooks } from '../app/data/catalog/googleBooks.ts'
 
-describe('searchBooks language', () => {
+describe('searchGoogleBooks language', () => {
   const realFetch = globalThis.fetch
   const realKey = process.env.GOOGLE_BOOKS_API_KEY
   let requested: URL[] = []
@@ -31,14 +31,14 @@ describe('searchBooks language', () => {
   const languages = () => requested.map((url) => url.searchParams.get('langRestrict'))
 
   it('restricts every phrasing when asked for a language', async () => {
-    const [found] = await searchBooks({ title: 'Black Hammer', creator: 'Jeff Lemire', language: 'en' })
+    const [found] = await searchGoogleBooks({ title: 'Black Hammer', creator: 'Jeff Lemire', language: 'en' })
 
     assert.deepEqual(languages(), ['en', 'en'])
     assert.equal(found.language, 'en')
   })
 
   it('leaves a title someone imported open to any language', async () => {
-    await searchBooks({ title: 'Black Hammer', creator: 'Jeff Lemire' })
+    await searchGoogleBooks({ title: 'Black Hammer', creator: 'Jeff Lemire' })
 
     assert.deepEqual(languages(), [null, null])
   })

@@ -11,6 +11,12 @@ const log = logger('catalog')
 const FETCH_ATTEMPTS = 6
 const RETRY_BASE_MS = 250
 
+// How long a call may take, attempts and waits together. A refusal that comes back
+// in milliseconds still gets all six tries inside it; a provider that takes ten
+// seconds to say 503, as Open Library does when its search is down, gets one or two
+// rather than holding a page for a minute.
+const DEADLINE_MS = 15_000
+
 // A 5xx body is where a provider says which 5xx this is. Google Books answers
 // an exhausted quota and a genuinely overloaded backend with the same 503, and
 // only the body tells them apart — the status alone sends you looking for an
@@ -61,15 +67,19 @@ export async function fetchWithRetry(
   url: URL,
   provider: string,
   headers?: Record<string, string>,
+  deadlineMs = DEADLINE_MS,
 ): Promise<Response> {
   let lastError: unknown
+  // One signal for every attempt. It also covers reading the body of the response
+  // handed back, so a stalled download ends too.
+  const signal = AbortSignal.timeout(deadlineMs)
 
   for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
     const startedAt = Date.now()
     let detail: string
 
     try {
-      const response = await fetch(url, headers ? { headers } : undefined)
+      const response = await fetch(url, { headers, signal })
       // 5xx is worth another go; a 4xx means the request itself is wrong.
       if (response.ok || response.status < 500) return response
       detail = await describeResponse(response)
@@ -88,6 +98,7 @@ export async function fetchWithRetry(
       `${provider} attempt ${attempt}/${FETCH_ATTEMPTS} failed after ${Date.now() - startedAt}ms: ${detail}`,
     )
 
+    if (signal.aborted) break
     if (attempt < FETCH_ATTEMPTS) {
       await new Promise((resolve) => setTimeout(resolve, backoffMs()))
     }
